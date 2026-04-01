@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Настройки автоответчика</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: var(--tg-theme-bg-color, #ffffff);
+    --text: var(--tg-theme-text-color, #000000);
+    --hint: var(--tg-theme-hint-color, #707579);
+    --link: var(--tg-theme-link-color, #2481cc);
+    --btn: var(--tg-theme-button-color, #2481cc);
+    --btn-text: var(--tg-theme-button-text-color, #ffffff);
+    --secondary: var(--tg-theme-secondary-bg-color, #f1f1f1);
+    --border: rgba(0,0,0,0.1);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 15px; }
+  .container { padding: 16px; max-width: 480px; margin: 0 auto; }
+  .section { background: var(--secondary); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+  .section-title { font-size: 13px; font-weight: 600; color: var(--hint); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px; }
+  .info-box { background: rgba(36,129,204,0.1); border: 1px solid rgba(36,129,204,0.3); border-radius: 10px; padding: 12px; font-size: 13px; color: var(--link); margin-bottom: 16px; line-height: 1.5; }
+  .item { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .item:last-child { border-bottom: none; }
+  .item-check { margin-top: 2px; width: 18px; height: 18px; accent-color: var(--btn); cursor: pointer; flex-shrink: 0; }
+  .item-body { flex: 1; cursor: pointer; }
+  .item-name { font-weight: 500; }
+  .item-meta { font-size: 12px; color: var(--hint); margin-top: 2px; }
+  .price-badge { display: inline-block; background: rgba(67,160,71,0.15); color: #43a047; border-radius: 6px; padding: 1px 6px; font-size: 12px; font-weight: 600; }
+  .empty { text-align: center; padding: 32px 16px; color: var(--hint); }
+  .empty a { color: var(--link); text-decoration: none; }
+  #loading { text-align: center; padding: 40px; color: var(--hint); }
+  .select-all-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .select-all-btn { background: none; border: none; color: var(--link); font-size: 13px; cursor: pointer; }
+  .count-badge { font-size: 13px; color: var(--hint); }
+</style>
+</head>
+<body>
+<div class="container">
+  <div id="loading">Загружаю прайс...</div>
+  <div id="content" style="display:none">
+
+    <div class="info-box">
+      🤖 Автоответчик отвечает <b>только при 100% совпадении</b> запроса с позицией из твоего прайса.<br>
+      При «сборном» заказе отвечает только по тем позициям, которые есть в наличии.
+    </div>
+
+    <div class="section">
+      <div class="section-title">Выбери позиции для автоответа</div>
+      <div class="select-all-row">
+        <span class="count-badge" id="sel-count">0 выбрано</span>
+        <button class="select-all-btn" onclick="toggleAll()">Выбрать все</button>
+      </div>
+      <div id="items-list">Загрузка...</div>
+    </div>
+
+  </div>
+  <div id="empty-state" style="display:none">
+    <div class="empty">
+      📭 Прайс пуст.<br><br>
+      Добавь товары в раздел<br>«Мои прайсы и Услуги»
+    </div>
+  </div>
+</div>
+
+<script>
+const tg = window.Telegram.WebApp;
+tg.ready();
+tg.expand();
+
+const uid = new URLSearchParams(location.search).get('uid') || '';
+const BASE = location.origin;
+let allItems = [];
+let selectedItems = new Set();
+let allSelected = false;
+
+async function loadData() {
+  try {
+    const [priceRes, settingsRes] = await Promise.all([
+      fetch(`${BASE}/api/pricelist/${uid}`),
+      fetch(`${BASE}/api/autoreply/${uid}`),
+    ]);
+    allItems = await priceRes.json();
+    const settings = await settingsRes.json();
+    const enabledIds = new Set((settings.rules || []).map(String));
+    selectedItems = new Set(enabledIds);
+
+    if (!allItems.length) {
+      document.getElementById('loading').style.display = 'none';
+      document.getElementById('empty-state').style.display = 'block';
+      return;
+    }
+
+    renderItems();
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('content').style.display = 'block';
+  } catch (e) {
+    document.getElementById('loading').textContent = 'Ошибка загрузки';
+  }
+}
+
+function renderItems() {
+  const el = document.getElementById('items-list');
+  el.innerHTML = allItems.map(item => {
+    const name = [item.brand, item.product, item.model].filter(Boolean).join(' ') || item.description || 'Позиция #' + item.id;
+    const curr = item.currency === 'USD' ? '$' : '₽';
+    const priceHtml = item.price > 0 ? `<span class="price-badge">${Number(item.price).toLocaleString()} ${curr}</span>` : '';
+    const desc = item.description ? `<div class="item-meta">${item.description}</div>` : '';
+    const checked = selectedItems.has(String(item.id)) ? 'checked' : '';
+    return `
+      <div class="item">
+        <input type="checkbox" class="item-check" id="item_${item.id}" value="${item.id}"
+               ${checked} onchange="toggleItem(this)">
+        <div class="item-body" onclick="document.getElementById('item_${item.id}').click()">
+          <div class="item-name">${name} ${priceHtml}</div>
+          ${desc}
+        </div>
+      </div>`;
+  }).join('');
+  updateCount();
+}
+
+function toggleItem(cb) {
+  if (cb.checked) selectedItems.add(cb.value);
+  else selectedItems.delete(cb.value);
+  updateCount();
+}
+
+function updateCount() {
+  document.getElementById('sel-count').textContent = `${selectedItems.size} выбрано`;
+}
+
+function toggleAll() {
+  allSelected = !allSelected;
+  document.querySelectorAll('.item-check').forEach(cb => {
+    cb.checked = allSelected;
+    if (allSelected) selectedItems.add(cb.value);
+    else selectedItems.delete(cb.value);
+  });
+  updateCount();
+}
+
+tg.MainButton.setText('💾 Сохранить правила');
+tg.MainButton.show();
+tg.MainButton.onClick(() => {
+  const data = {
+    type: 'autoreply_settings',
+    enabled_items: [...selectedItems].map(Number),
+  };
+  tg.sendData(JSON.stringify(data));
+});
+
+loadData();
+</script>
+</body>
+</html>

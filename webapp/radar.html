@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Настройки фильтров радара</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: var(--tg-theme-bg-color, #ffffff);
+    --text: var(--tg-theme-text-color, #000000);
+    --hint: var(--tg-theme-hint-color, #707579);
+    --link: var(--tg-theme-link-color, #2481cc);
+    --btn: var(--tg-theme-button-color, #2481cc);
+    --btn-text: var(--tg-theme-button-text-color, #ffffff);
+    --secondary: var(--tg-theme-secondary-bg-color, #f1f1f1);
+    --border: rgba(0,0,0,0.1);
+    --green: #27ae60;
+    --red: #e74c3c;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 15px; }
+  .container { padding: 12px 16px 100px; max-width: 480px; margin: 0 auto; }
+
+  /* Tabs */
+  .tabs { display: flex; background: var(--secondary); border-radius: 12px; padding: 4px; margin-bottom: 14px; gap: 2px; }
+  .tab { flex: 1; text-align: center; padding: 8px 4px; border-radius: 9px; font-size: 13px; cursor: pointer; color: var(--hint); transition: all 0.15s; user-select: none; }
+  .tab.active { background: var(--bg); color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,0.12); }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* Section */
+  .section { background: var(--secondary); border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+  .section-title { font-size: 12px; font-weight: 600; color: var(--hint); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 10px; }
+
+  /* Tri-state filter items */
+  .filter-grid { display: flex; flex-direction: column; gap: 4px; }
+  .filter-item {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 9px 12px; border-radius: 9px; cursor: pointer;
+    background: var(--bg); border: 1.5px solid var(--border);
+    transition: all 0.15s; user-select: none;
+  }
+  .filter-item.include { background: rgba(39,174,96,0.12); border-color: var(--green); }
+  .filter-item.exclude { background: rgba(231,76,60,0.10); border-color: var(--red); }
+  .filter-item-label { font-size: 14px; flex: 1; }
+  .filter-item-badge {
+    font-size: 13px; font-weight: 600; width: 28px; text-align: center;
+    color: var(--hint);
+  }
+  .filter-item.include .filter-item-badge { color: var(--green); }
+  .filter-item.exclude .filter-item-badge { color: var(--red); }
+
+  /* Legend */
+  .legend { display: flex; gap: 12px; margin-bottom: 10px; font-size: 12px; color: var(--hint); }
+  .legend span { display: flex; align-items: center; gap: 4px; }
+
+  /* Toggle rows */
+  .toggle-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .toggle-row:last-child { border-bottom: none; }
+  .toggle-label { flex: 1; }
+  .toggle-sub { font-size: 12px; color: var(--hint); }
+  input[type=checkbox].toggle { width: 44px; height: 24px; appearance: none; background: #ccc; border-radius: 12px; position: relative; cursor: pointer; transition: background 0.2s; flex-shrink: 0; }
+  input[type=checkbox].toggle:checked { background: var(--btn); }
+  input[type=checkbox].toggle::after { content: ''; position: absolute; width: 20px; height: 20px; background: white; border-radius: 50%; top: 2px; left: 2px; transition: left 0.2s; }
+  input[type=checkbox].toggle:checked::after { left: 22px; }
+
+  .hint { font-size: 12px; color: var(--hint); margin-top: 5px; }
+
+  /* Tag input */
+  .tag-input-wrap { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; min-height: 44px; cursor: text; }
+  .tag-input-wrap:focus-within { border-color: var(--btn); }
+  .tag { display: inline-flex; align-items: center; gap: 4px; background: #E3F2FD; color: #1565C0; border-radius: 16px; padding: 3px 10px 3px 12px; font-size: 13px; cursor: default; }
+  .tag.editing { background: #BBDEFB; outline: 2px solid #1565C0; }
+  .tag-label { cursor: pointer; }
+  .tag-remove { background: none; border: none; color: #999; cursor: pointer; font-size: 14px; line-height: 1; padding: 0 2px; }
+  .tag-remove:hover { color: var(--red); }
+  .tag-edit-input { border: none; outline: none; background: transparent; font-size: 13px; color: #1565C0; min-width: 60px; max-width: 160px; padding: 0; font-family: inherit; width: auto; }
+  .tag-text-input { border: none; outline: none; background: transparent; font-size: 14px; color: var(--text); min-width: 100px; flex: 1; padding: 2px 0; font-family: inherit; }
+
+  /* Close button */
+  .close-btn { width: 100%; padding: 13px; background: none; border: 1px solid var(--border); border-radius: 12px; color: var(--hint); font-size: 15px; font-family: inherit; cursor: pointer; }
+  .close-btn:active { background: var(--secondary); }
+
+  /* Reset button */
+  .reset-btn { width: 100%; padding: 13px; background: rgba(231,76,60,0.08); border: 1.5px solid var(--red); border-radius: 12px; color: var(--red); font-size: 15px; font-family: inherit; cursor: pointer; font-weight: 600; margin-bottom: 8px; }
+  .reset-btn:active { background: rgba(231,76,60,0.18); }
+
+  #loading { text-align: center; padding: 40px; color: var(--hint); }
+  #error { color: #e53935; text-align: center; padding: 20px; display: none; }
+
+  /* Presets */
+  .preset-item { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .preset-item:last-child { border-bottom: none; }
+  .preset-cb-wrap { flex-shrink: 0; }
+  input[type=checkbox].preset-cb { width: 20px; height: 20px; accent-color: var(--btn); cursor: pointer; }
+  .preset-name { flex: 1; font-size: 14px; cursor: pointer; color: var(--text); }
+  .preset-name:hover { color: var(--link); }
+  .preset-active { font-weight: 600; color: var(--btn); }
+  .preset-edit { background: none; border: none; color: var(--hint); font-size: 14px; cursor: pointer; padding: 2px 6px; border-radius: 6px; }
+  .preset-edit:hover { color: var(--link); background: rgba(36,129,204,0.1); }
+  .preset-del { background: none; border: none; color: var(--hint); font-size: 16px; cursor: pointer; padding: 2px 6px; border-radius: 6px; }
+  .preset-del:hover { color: var(--red); background: rgba(231,76,60,0.1); }
+  .presets-hint { font-size: 12px; color: var(--hint); margin-bottom: 8px; }
+
+  /* Chat checkboxes */
+  .chat-item { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--border); }
+  .chat-item:last-child { border-bottom: none; }
+  .chat-item label { display: flex; align-items: center; gap: 10px; cursor: pointer; flex: 1; font-size: 14px; }
+  input[type=checkbox].chat-cb { width: 20px; height: 20px; accent-color: var(--btn); cursor: pointer; flex-shrink: 0; }
+  .chat-hint { font-size: 12px; color: var(--hint); margin-bottom: 8px; }
+
+  /* Schedule */
+  .schedule-times { display: flex; gap: 12px; align-items: flex-end; margin-top: 12px; }
+  .schedule-times > div { flex: 1; }
+  .schedule-times .sep { color: var(--hint); padding-bottom: 10px; font-size: 18px; font-weight: 300; }
+  .time-label { font-size: 12px; color: var(--hint); margin-bottom: 5px; }
+  .time-input {
+    width: 100%; padding: 10px 12px; border: 1.5px solid var(--border);
+    border-radius: 9px; background: var(--bg); color: var(--text);
+    font-size: 16px; font-family: inherit; outline: none; appearance: none;
+  }
+  .time-input:focus { border-color: var(--btn); }
+  .warn-box {
+    background: rgba(255,152,0,0.10); border: 1px solid rgba(255,152,0,0.35);
+    border-radius: 9px; padding: 10px 13px; font-size: 13px;
+    color: #b45309; line-height: 1.45; margin-top: 10px;
+  }
+  .info-note {
+    background: rgba(36,129,204,0.08); border: 1px solid rgba(36,129,204,0.2);
+    border-radius: 9px; padding: 9px 13px; font-size: 13px;
+    color: var(--link); line-height: 1.45; margin-top: 8px;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <div id="loading">Загружаю настройки...</div>
+  <div id="error">Ошибка загрузки. Попробуй снова.</div>
+  <div id="content" style="display:none">
+
+    <!-- Запустить радар -->
+    <div class="section">
+      <div class="toggle-row" style="border-bottom:none">
+        <div class="toggle-label">
+          <div style="font-weight:600">🎯 Запустить радар</div>
+          <div class="toggle-sub">Включить перехват запросов из чатов</div>
+        </div>
+        <input type="checkbox" class="toggle" id="radar_active">
+      </div>
+    </div>
+
+    <!-- Тип сообщений -->
+    <div class="section">
+      <div class="section-title">Тип сообщений</div>
+      <div class="toggle-row">
+        <div class="toggle-label">
+          <div>🔵 Спрос (Куплю / WTB)</div>
+          <div class="toggle-sub">Заявки на покупку</div>
+        </div>
+        <input type="checkbox" class="toggle" id="show_wtb">
+      </div>
+      <div class="toggle-row" style="border-bottom:none">
+        <div class="toggle-label">
+          <div>🟠 Предложения (Продам / WTS)</div>
+          <div class="toggle-sub">Прайсы продавцов</div>
+        </div>
+        <input type="checkbox" class="toggle" id="show_wts">
+      </div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="tabs">
+      <div class="tab active" onclick="switchTab('categories')">📂 Категории</div>
+      <div class="tab" onclick="switchTab('brands')">🏷️ Бренды</div>
+      <div class="tab" onclick="switchTab('services')">🛠️ Услуги</div>
+    </div>
+
+    <!-- Legend -->
+    <div class="legend">
+      <span>Нажми чтобы переключить:</span>
+      <span style="color:var(--hint)">— нейтрально</span>
+      <span style="color:var(--green)">✅ показывать</span>
+      <span style="color:var(--red)">❌ скрывать</span>
+    </div>
+
+    <!-- Tab: Категории -->
+    <div id="tab-categories" class="tab-panel active">
+      <div class="section">
+        <div class="section-title">Категории товаров</div>
+        <div class="filter-grid" id="cats-list">Загрузка...</div>
+      </div>
+    </div>
+
+    <!-- Tab: Бренды -->
+    <div id="tab-brands" class="tab-panel">
+      <div class="section">
+        <div class="section-title">Бренды</div>
+        <div class="filter-grid" id="brands-list"></div>
+      </div>
+    </div>
+
+    <!-- Tab: Услуги -->
+    <div id="tab-services" class="tab-panel">
+      <div class="section">
+        <div class="section-title">Услуги рынка</div>
+        <div class="filter-grid" id="services-list"></div>
+      </div>
+    </div>
+
+    <!-- Плюс / минус слова -->
+    <div class="section">
+      <div class="section-title">Плюс-слова — хотя бы одно должно быть в тексте</div>
+      <div class="tag-input-wrap" id="plus-wrap" onclick="document.getElementById('plus-input').focus()">
+        <input class="tag-text-input" id="plus-input" placeholder="iPhone, AirPods...">
+      </div>
+      <div class="hint">Enter или запятая — добавить. Двойной тап по тегу — редактировать. Пусто — все сообщения</div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Минус-слова — сообщения с ними скрывать</div>
+      <div class="tag-input-wrap" id="minus-wrap" onclick="document.getElementById('minus-input').focus()">
+        <input class="tag-text-input" id="minus-input" placeholder="ремонт, сломан...">
+      </div>
+      <div class="hint">Enter или запятая — добавить. Двойной тап по тегу — редактировать. Пусто — фильтр не применяется</div>
+    </div>
+
+    <!-- Сохранённые фильтры -->
+    <div class="section" id="presets-section">
+      <div class="section-title">Сохранённые фильтры</div>
+      <div class="presets-hint">☑️ Отметь нужные наборы — радар будет ловить запросы по любому из них</div>
+      <div id="presets-list" style="margin-bottom:10px"></div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <input id="preset-name-input" type="text" placeholder="Название набора..."
+          style="flex:1;padding:9px 12px;border:1px solid var(--border);border-radius:9px;background:var(--bg);color:var(--text);font-size:14px;font-family:inherit;outline:none">
+        <button onclick="savePreset()"
+          style="padding:9px 14px;background:var(--btn);color:var(--btn-text);border:none;border-radius:9px;font-size:14px;cursor:pointer;white-space:nowrap">
+          💾 Сохранить
+        </button>
+      </div>
+    </div>
+
+    <!-- Чаты для мониторинга -->
+    <div class="section">
+      <div class="section-title">Чаты для мониторинга</div>
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
+        <div class="chat-hint" style="margin-bottom:0">Выбери чаты для уведомлений. Если ничего не выбрано — все доступные.</div>
+        <button onclick="selectAllChats()" style="flex-shrink:0;margin-left:10px;padding:6px 11px;background:none;border:1px solid var(--btn);border-radius:8px;color:var(--btn);font-size:13px;cursor:pointer;font-family:inherit;white-space:nowrap">☑️ Все</button>
+      </div>
+      <div id="chats-list">Загрузка...</div>
+    </div>
+
+    <!-- Расписание работы -->
+    <div class="section">
+      <div class="section-title">Расписание работы</div>
+      <div class="toggle-row" style="border-bottom:none">
+        <div class="toggle-label">
+          <div style="font-weight:600">Выбрать время работы</div>
+          <div class="toggle-sub">Уведомления и автоответчик — только в указанное время</div>
+        </div>
+        <input type="checkbox" class="toggle" id="schedule_enabled" onchange="onScheduleToggle()">
+      </div>
+
+      <div id="schedule-allday" class="warn-box">
+        ⚠️ Не рекомендуем ставить круглосуточный режим на каждый день. Не забывайте обновлять прайсы.
+      </div>
+
+      <div id="schedule-times" style="display:none">
+        <div class="schedule-times">
+          <div>
+            <div class="time-label">Начало работы</div>
+            <input type="time" class="time-input" id="schedule_start" value="10:00">
+          </div>
+          <div class="sep">—</div>
+          <div>
+            <div class="time-label">Конец работы</div>
+            <input type="time" class="time-input" id="schedule_end" value="20:00">
+          </div>
+        </div>
+      </div>
+
+      <div class="info-note">
+        🤖 <b>Для автоответчика расписание обязательно</b> — укажите время работы, иначе автоответы отправляться не будут.
+      </div>
+    </div>
+
+    <button class="reset-btn" onclick="resetAllFilters()">🗑 Сбросить все фильтры</button>
+    <button class="close-btn" onclick="tg.close()">✕ Закрыть без сохранения</button>
+
+  </div>
+</div>
+
+<script>
+const tg = window.Telegram.WebApp;
+tg.ready();
+tg.expand();
+
+const uid = parseInt(new URLSearchParams(location.search).get('uid') || '0');
+const BASE = location.origin;
+
+// ── Tag input helper ──────────────────────────────────────────
+function makeTagInput(wrapId, inputId) {
+  const wrap = document.getElementById(wrapId);
+  const input = document.getElementById(inputId);
+  const tags = [];
+
+  function buildChip(word) {
+    const chip = document.createElement('span');
+    chip.className = 'tag';
+    chip.dataset.value = word;
+
+    const label = document.createElement('span');
+    label.className = 'tag-label';
+    label.textContent = word;
+
+    const removeBtn = document.createElement('button');
+    removeBtn.className = 'tag-remove';
+    removeBtn.type = 'button';
+    removeBtn.textContent = '✕';
+    removeBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      wrap.removeChild(chip);
+      tags.splice(tags.indexOf(chip.dataset.value), 1);
+    });
+
+    chip.appendChild(label);
+    chip.appendChild(removeBtn);
+
+    // Double-click → inline edit
+    chip.addEventListener('dblclick', (e) => {
+      if (chip.classList.contains('editing')) return;
+      chip.classList.add('editing');
+      const oldVal = chip.dataset.value;
+
+      label.style.display = 'none';
+      removeBtn.style.display = 'none';
+
+      const editInput = document.createElement('input');
+      editInput.type = 'text';
+      editInput.value = oldVal;
+      editInput.className = 'tag-edit-input';
+      chip.insertBefore(editInput, removeBtn);
+      editInput.focus();
+      editInput.select();
+
+      function commit() {
+        const newVal = editInput.value.trim();
+        chip.classList.remove('editing');
+        chip.removeChild(editInput);
+        label.style.display = '';
+        removeBtn.style.display = '';
+        if (newVal && newVal !== oldVal) {
+          const idx = tags.indexOf(oldVal);
+          if (idx >= 0) tags[idx] = newVal;
+          chip.dataset.value = newVal;
+          label.textContent = newVal;
+        }
+      }
+
+      function cancel() {
+        chip.classList.remove('editing');
+        chip.removeChild(editInput);
+        label.style.display = '';
+        removeBtn.style.display = '';
+      }
+
+      editInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); commit(); }
+        else if (e.key === 'Escape') { e.preventDefault(); cancel(); }
+        else if (e.key === ',') { e.preventDefault(); commit(); }
+      });
+      editInput.addEventListener('blur', commit);
+    });
+
+    return chip;
+  }
+
+  function addTag(value) {
+    const words = value.split(',').map(w => w.trim()).filter(Boolean);
+    words.forEach(word => {
+      if (word && !tags.includes(word)) {
+        tags.push(word);
+        wrap.insertBefore(buildChip(word), input);
+      }
+    });
+    input.value = '';
+  }
+
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ',') {
+      e.preventDefault();
+      addTag(input.value);
+    } else if (e.key === 'Backspace' && !input.value && tags.length) {
+      const last = wrap.querySelectorAll('.tag');
+      if (last.length) last[last.length - 1].querySelector('.tag-remove').click();
+    }
+  });
+  input.addEventListener('blur', () => { if (input.value.trim()) addTag(input.value); });
+
+  return {
+    loadTags(str) {
+      (str || '').split(',').map(w => w.trim()).filter(Boolean).forEach(w => addTag(w));
+    },
+    getTags() { return tags.join(', '); },
+    clearTags() {
+      [...wrap.querySelectorAll('.tag')].forEach(t => t.remove());
+      tags.length = 0;
+      input.value = '';
+    },
+  };
+}
+
+const plusTags = makeTagInput('plus-wrap', 'plus-input');
+const minusTags = makeTagInput('minus-wrap', 'minus-input');
+
+// filterState: 0=neutral, 1=include(✅), 2=exclude(❌)
+const catState = {};    // category_id -> 0/1/2
+const brandState = {};  // brand_name -> 0/1/2
+const srvState = {};    // service_id -> 0/1/2
+const otherState = { other: 0 };  // специальный флаг «❓ Прочее»
+
+const BRANDS_LIST = [
+  { id: 'apple', name: '🍎 Apple' },
+  { id: 'samsung', name: '📱 Samsung' },
+  { id: 'xiaomi', name: '🔴 Xiaomi' },
+  { id: 'huawei', name: '📡 Huawei' },
+  { id: 'google', name: '🔍 Google (Pixel)' },
+  { id: 'sony', name: '🎮 Sony' },
+  { id: 'asus', name: '💻 Asus' },
+  { id: 'lenovo', name: '💻 Lenovo' },
+  { id: 'hp', name: '💻 HP' },
+  { id: 'dell', name: '💻 Dell' },
+  { id: 'dyson', name: '🌀 Dyson' },
+  { id: 'jbl', name: '🔊 JBL' },
+];
+
+const SERVICES_LIST = [
+  { id: 's1', name: '🚚 Курьерская доставка' },
+  { id: 's2', name: '🔧 Ремонт техники' },
+  { id: 's3', name: '📦 Хранение' },
+  { id: 's4', name: '💳 Обмен валюты' },
+  { id: 's5', name: '🛡 Гарантия и страховка' },
+  { id: 's6', name: '🏪 Выкуп техники' },
+];
+
+let allCats = [];
+
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach((t, i) => {
+    const names = ['categories', 'brands', 'services'];
+    t.classList.toggle('active', names[i] === name);
+  });
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+}
+
+function cycleState(stateObj, key) {
+  stateObj[key] = ((stateObj[key] || 0) + 1) % 3;
+  return stateObj[key];
+}
+
+function stateClass(s) { return ['', 'include', 'exclude'][s] || ''; }
+function stateBadge(s) { return ['○', '✅', '❌'][s] || '○'; }
+
+function renderFilterItem(stateObj, key, label, container) {
+  const s = stateObj[key] || 0;
+  const div = document.createElement('div');
+  div.className = 'filter-item ' + stateClass(s);
+  div.dataset.key = key;
+  div.innerHTML = `<span class="filter-item-label">${label}</span><span class="filter-item-badge">${stateBadge(s)}</span>`;
+  div.addEventListener('click', () => {
+    const ns = cycleState(stateObj, key);
+    div.className = 'filter-item ' + stateClass(ns);
+    div.querySelector('.filter-item-badge').textContent = stateBadge(ns);
+  });
+  container.appendChild(div);
+}
+
+function sortByName(arr) {
+  return [...arr].sort((a, b) => a.name.localeCompare(b.name, 'ru'));
+}
+
+let presetsCache = [];
+let activePresetIds = new Set();  // ID пресетов, активных в радаре
+let predefinedChats = [];
+let activeMonitorChats = new Set();  // usernames выбранных чатов
+
+async function loadPresets() {
+  try {
+    const res = await fetch(`${BASE}/api/radar/presets/${uid}`);
+    presetsCache = await res.json();
+    renderPresets();
+  } catch (e) {
+    // silently ignore
+  }
+}
+
+function renderPresets() {
+  const el = document.getElementById('presets-list');
+  if (!presetsCache.length) {
+    el.innerHTML = '<div style="color:var(--hint);font-size:13px;padding:6px 0">Нет сохранённых наборов</div>';
+    return;
+  }
+  el.innerHTML = '';
+  presetsCache.forEach(p => {
+    const isActive = activePresetIds.has(String(p.id));
+    const item = document.createElement('div');
+    item.className = 'preset-item';
+    item.innerHTML = `
+      <label class="preset-cb-wrap" title="Включить в радар">
+        <input type="checkbox" class="preset-cb" data-id="${p.id}" ${isActive ? 'checked' : ''}>
+      </label>
+      <span class="preset-name ${isActive ? 'preset-active' : ''}" data-id="${p.id}">${p.name}</span>
+      <button class="preset-edit" data-id="${p.id}" title="Применить в редактор">✏️</button>
+      <button class="preset-del" data-id="${p.id}" title="Удалить">🗑</button>`;
+
+    item.querySelector('.preset-cb').addEventListener('change', (e) => {
+      const id = String(p.id);
+      if (e.target.checked) {
+        activePresetIds.add(id);
+        item.querySelector('.preset-name').classList.add('preset-active');
+      } else {
+        activePresetIds.delete(id);
+        item.querySelector('.preset-name').classList.remove('preset-active');
+      }
+    });
+    item.querySelector('.preset-edit').addEventListener('click', () => applyPreset(p));
+    item.querySelector('.preset-del').addEventListener('click', () => deletePreset(p.id));
+    el.appendChild(item);
+  });
+}
+
+function applyPreset(p) {
+  const d = p.data || {};
+
+  // Тип сообщений
+  if (d.show_wtb !== undefined) document.getElementById('show_wtb').checked = !!d.show_wtb;
+  if (d.show_wts !== undefined) document.getElementById('show_wts').checked = !!d.show_wts;
+
+  // «❓ Прочее» (хранится в show_other)
+  if (d.show_other !== undefined) {
+    otherState.other = d.show_other ? 0 : 2;
+  }
+
+  // Плюс/минус слова
+  plusTags.clearTags();
+  minusTags.clearTags();
+  plusTags.loadTags(d.plus_words || '');
+  minusTags.loadTags(d.minus_words || '');
+
+  // Категории
+  const inclCats = new Set((d.include_categories || []).map(String));
+  const exclCats = new Set((d.exclude_categories || []).map(String));
+  Object.keys(catState).forEach(k => {
+    catState[k] = inclCats.has(k) ? 1 : (exclCats.has(k) ? 2 : 0);
+  });
+  const catsEl = document.getElementById('cats-list');
+  [...catsEl.querySelectorAll('.filter-item')].forEach(el => {
+    const k = el.dataset.key;
+    const s = k === 'other' ? (otherState.other || 0) : (catState[k] || 0);
+    el.className = 'filter-item ' + stateClass(s);
+    el.querySelector('.filter-item-badge').textContent = stateBadge(s);
+  });
+
+  // Бренды
+  const inclBrands = new Set((d.include_brands || []).map(s => s.toLowerCase()));
+  const exclBrands = new Set((d.exclude_brands || []).map(s => s.toLowerCase()));
+  Object.keys(brandState).forEach(k => {
+    brandState[k] = inclBrands.has(k) ? 1 : (exclBrands.has(k) ? 2 : 0);
+  });
+  const brandsEl = document.getElementById('brands-list');
+  [...brandsEl.querySelectorAll('.filter-item')].forEach(el => {
+    const k = el.dataset.key;
+    const s = brandState[k] || 0;
+    el.className = 'filter-item ' + stateClass(s);
+    el.querySelector('.filter-item-badge').textContent = stateBadge(s);
+  });
+
+  // Услуги
+  const inclSrvs = new Set((d.include_services || []).map(String));
+  const exclSrvs = new Set((d.exclude_services || []).map(String));
+  Object.keys(srvState).forEach(k => {
+    srvState[k] = inclSrvs.has(k) ? 1 : (exclSrvs.has(k) ? 2 : 0);
+  });
+  const srvsEl = document.getElementById('services-list');
+  [...srvsEl.querySelectorAll('.filter-item')].forEach(el => {
+    const k = el.dataset.key;
+    const s = srvState[k] || 0;
+    el.className = 'filter-item ' + stateClass(s);
+    el.querySelector('.filter-item-badge').textContent = stateBadge(s);
+  });
+
+  // Чаты
+  if (Array.isArray(d.monitor_chats)) {
+    activeMonitorChats = new Set(d.monitor_chats.map(s => s.toLowerCase().replace('@', '')));
+    document.querySelectorAll('#chats-list .chat-cb').forEach(cb => {
+      cb.checked = activeMonitorChats.has(cb.dataset.username);
+    });
+  }
+
+  tg.showAlert(`✅ Применён набор «${p.name}»`);
+}
+
+async function savePreset() {
+  const name = document.getElementById('preset-name-input').value.trim();
+  if (!name) { tg.showAlert('Введите название набора'); return; }
+  const data = collectData();
+  try {
+    const resp = await fetch(`${BASE}/api/radar/presets`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ user_id: uid, name, ...data }),
+    });
+    if (resp.ok) {
+      document.getElementById('preset-name-input').value = '';
+      await loadPresets();
+    } else {
+      tg.showAlert('❌ Ошибка сохранения');
+    }
+  } catch (e) {
+    tg.showAlert('❌ Ошибка сети');
+  }
+}
+
+async function deletePreset(id) {
+  try {
+    await fetch(`${BASE}/api/radar/presets/${id}?user_id=${uid}`, { method: 'DELETE' });
+    presetsCache = presetsCache.filter(p => p.id !== id);
+    activePresetIds.delete(String(id));
+    renderPresets();
+  } catch (e) {}
+}
+
+function onScheduleToggle() {
+  const enabled = document.getElementById('schedule_enabled').checked;
+  document.getElementById('schedule-allday').style.display = enabled ? 'none' : 'block';
+  document.getElementById('schedule-times').style.display = enabled ? 'block' : 'none';
+}
+
+async function loadChats(activeChats) {
+  try {
+    const res = await fetch(`${BASE}/api/predefined_chats`);
+    predefinedChats = await res.json();
+    activeMonitorChats = new Set((activeChats || []).map(s => s.toLowerCase().replace('@', '')));
+    renderChats();
+  } catch (e) {
+    document.getElementById('chats-list').innerHTML = '<div style="color:var(--hint);font-size:13px">Не удалось загрузить список</div>';
+  }
+}
+
+function renderChats() {
+  const el = document.getElementById('chats-list');
+  if (!predefinedChats.length) {
+    el.innerHTML = '<div style="color:var(--hint);font-size:13px">Нет доступных чатов</div>';
+    return;
+  }
+  el.innerHTML = '';
+  predefinedChats.forEach(chat => {
+    const username = chat.username.toLowerCase().replace('@', '');
+    const isActive = activeMonitorChats.has(username);
+    const item = document.createElement('div');
+    item.className = 'chat-item';
+    item.innerHTML = `<label>
+      <input type="checkbox" class="chat-cb" data-username="${username}" ${isActive ? 'checked' : ''}>
+      @${chat.username} — <span style="color:var(--hint)">${chat.title}</span>
+    </label>`;
+    item.querySelector('.chat-cb').addEventListener('change', (e) => {
+      if (e.target.checked) activeMonitorChats.add(username);
+      else activeMonitorChats.delete(username);
+    });
+    el.appendChild(item);
+  });
+}
+
+async function loadData() {
+  try {
+    const [catsRes, settingsRes] = await Promise.all([
+      fetch(`${BASE}/api/categories`),
+      fetch(`${BASE}/api/radar/${uid}`)
+    ]);
+    allCats = await catsRes.json();
+    const settings = await settingsRes.json();
+
+    document.getElementById('radar_active').checked = true;
+    document.getElementById('show_wtb').checked = !!settings.show_wtb;
+    document.getElementById('show_wts').checked = !!settings.show_wts;
+    otherState.other = settings.show_other ? 0 : 2;
+    plusTags.loadTags(settings.plus_words || '');
+    minusTags.loadTags(settings.minus_words || '');
+
+    // Загрузить расписание
+    const sched = settings.work_schedule || {};
+    document.getElementById('schedule_enabled').checked = !!sched.enabled;
+    document.getElementById('schedule_start').value = sched.start || '10:00';
+    document.getElementById('schedule_end').value = sched.end || '20:00';
+    onScheduleToggle();
+
+    // Загрузить активные пресеты
+    activePresetIds = new Set((settings.active_preset_ids || []).map(String));
+
+    const inclCats = new Set((settings.categories || []).map(String));
+    const exclCats = new Set((settings.exclude_categories || []).map(String));
+    const inclBrands = new Set((settings.include_brands || []).map(s => s.toLowerCase()));
+    const exclBrands = new Set((settings.exclude_brands || []).map(s => s.toLowerCase()));
+
+    // Render categories (sorted alphabetically)
+    const catsEl = document.getElementById('cats-list');
+    catsEl.innerHTML = '';
+    const roots = sortByName(allCats.filter(c => c.parent_id === 0));
+    if (!roots.length) {
+      catsEl.innerHTML = '<div style="color:var(--hint);font-size:13px">Категорий нет</div>';
+    } else {
+      roots.forEach(cat => {
+        const key = String(cat.id);
+        catState[key] = inclCats.has(key) ? 1 : (exclCats.has(key) ? 2 : 0);
+        renderFilterItem(catState, key, cat.name, catsEl);
+        sortByName(allCats.filter(c => c.parent_id === cat.id)).forEach(sub => {
+          const sk = String(sub.id);
+          catState[sk] = inclCats.has(sk) ? 1 : (exclCats.has(sk) ? 2 : 0);
+          renderFilterItem(catState, sk, '&nbsp;&nbsp;&nbsp;' + sub.name, catsEl);
+        });
+      });
+    }
+
+    // Render brands (sorted)
+    const brandsEl = document.getElementById('brands-list');
+    sortByName(BRANDS_LIST).forEach(b => {
+      brandState[b.id] = inclBrands.has(b.id) ? 1 : (exclBrands.has(b.id) ? 2 : 0);
+      renderFilterItem(brandState, b.id, b.name, brandsEl);
+    });
+
+    // «❓ Прочее» — добавить в низ категорий
+    if (catsEl.children.length > 0) {
+      const sep = document.createElement('div');
+      sep.style.cssText = 'border-top:1px solid var(--border);margin:6px 0 4px';
+      catsEl.appendChild(sep);
+    }
+    renderFilterItem(otherState, 'other', '❓ Прочее', catsEl);
+
+    // Render services (sorted)
+    const inclSrvs = new Set((settings.include_services || []).map(String));
+    const exclSrvs = new Set((settings.exclude_services || []).map(String));
+    const srvsEl = document.getElementById('services-list');
+    sortByName(SERVICES_LIST).forEach(s => {
+      srvState[s.id] = inclSrvs.has(s.id) ? 1 : (exclSrvs.has(s.id) ? 2 : 0);
+      renderFilterItem(srvState, s.id, s.name, srvsEl);
+    });
+
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('content').style.display = 'block';
+
+    if (uid) {
+      loadPresets();
+      loadChats(settings.monitor_chats || []);
+    }
+  } catch (e) {
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('error').style.display = 'block';
+  }
+}
+
+function collectData() {
+  const inclCats = [], exclCats = [];
+  Object.entries(catState).forEach(([k, v]) => {
+    if (v === 1) inclCats.push(parseInt(k));
+    if (v === 2) exclCats.push(parseInt(k));
+  });
+  const inclBrands = [], exclBrands = [];
+  Object.entries(brandState).forEach(([k, v]) => {
+    if (v === 1) inclBrands.push(k);
+    if (v === 2) exclBrands.push(k);
+  });
+  const inclSrvs = [], exclSrvs = [];
+  Object.entries(srvState).forEach(([k, v]) => {
+    if (v === 1) inclSrvs.push(k);
+    if (v === 2) exclSrvs.push(k);
+  });
+  return {
+    user_id: uid,
+    status: document.getElementById('radar_active').checked ? 'active' : 'stopped',
+    show_wtb: document.getElementById('show_wtb').checked ? 1 : 0,
+    show_wts: document.getElementById('show_wts').checked ? 1 : 0,
+    show_other: otherState.other !== 2 ? 1 : 0,
+    include_categories: inclCats,
+    exclude_categories: exclCats,
+    include_brands: inclBrands,
+    exclude_brands: exclBrands,
+    include_services: inclSrvs,
+    exclude_services: exclSrvs,
+    plus_words: plusTags.getTags(),
+    minus_words: minusTags.getTags(),
+    active_preset_ids: [...activePresetIds].map(Number),
+    monitor_chats: [...activeMonitorChats],
+    work_schedule: {
+      enabled: document.getElementById('schedule_enabled').checked,
+      start: document.getElementById('schedule_start').value || '10:00',
+      end: document.getElementById('schedule_end').value || '20:00',
+    },
+  };
+}
+
+tg.MainButton.setText('💾 Сохранить фильтры');
+tg.MainButton.show();
+tg.MainButton.onClick(async () => {
+  tg.MainButton.setText('⏳ Сохраняю...');
+  tg.MainButton.disable();
+  try {
+    const data = collectData();
+    const resp = await fetch(`${BASE}/api/radar/save`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    if (resp.ok) {
+      const active = document.getElementById('radar_active').checked;
+      try {
+        if (active) {
+          tg.sendData(JSON.stringify({type: 'radar_autostart', autostart: true}));
+        }
+      } catch (e) {
+        // sendData недоступен (webapp открыта не через KeyboardButton)
+      }
+      tg.close();
+    } else {
+      throw new Error('Server error');
+    }
+  } catch (e) {
+    tg.MainButton.setText('💾 Сохранить фильтры');
+    tg.MainButton.enable();
+    tg.showAlert('❌ Ошибка сохранения. Попробуй снова.');
+  }
+});
+
+function selectAllChats() {
+  predefinedChats.forEach(chat => {
+    const username = chat.username.toLowerCase().replace('@', '');
+    activeMonitorChats.add(username);
+  });
+  document.querySelectorAll('#chats-list .chat-cb').forEach(cb => { cb.checked = true; });
+}
+
+function resetAllFilters() {
+  tg.showConfirm('Сбросить все фильтры?\n\nТип сообщений, категории, бренды, чаты, плюс- и минус-слова — всё будет очищено.', (confirmed) => {
+    if (!confirmed) return;
+
+    // Тип сообщений
+    document.getElementById('show_wtb').checked = false;
+    document.getElementById('show_wts').checked = false;
+
+    // Категории (включая «❓ Прочее»)
+    Object.keys(catState).forEach(k => { catState[k] = 0; });
+    otherState.other = 0;
+    document.querySelectorAll('#cats-list .filter-item').forEach(el => {
+      el.className = 'filter-item';
+      el.querySelector('.filter-item-badge').textContent = '○';
+    });
+
+    // Бренды
+    Object.keys(brandState).forEach(k => { brandState[k] = 0; });
+    document.querySelectorAll('#brands-list .filter-item').forEach(el => {
+      el.className = 'filter-item';
+      el.querySelector('.filter-item-badge').textContent = '○';
+    });
+
+    // Услуги
+    Object.keys(srvState).forEach(k => { srvState[k] = 0; });
+    document.querySelectorAll('#services-list .filter-item').forEach(el => {
+      el.className = 'filter-item';
+      el.querySelector('.filter-item-badge').textContent = '○';
+    });
+
+    // Плюс/минус слова
+    plusTags.clearTags();
+    minusTags.clearTags();
+
+    // Чаты
+    activeMonitorChats.clear();
+    document.querySelectorAll('#chats-list .chat-cb').forEach(cb => { cb.checked = false; });
+  });
+}
+
+loadData();
+</script>
+</body>
+</html>

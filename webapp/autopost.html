@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Настройки автопостинга</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: var(--tg-theme-bg-color, #ffffff);
+    --text: var(--tg-theme-text-color, #000000);
+    --hint: var(--tg-theme-hint-color, #707579);
+    --link: var(--tg-theme-link-color, #2481cc);
+    --btn: var(--tg-theme-button-color, #2481cc);
+    --btn-text: var(--tg-theme-button-text-color, #ffffff);
+    --secondary: var(--tg-theme-secondary-bg-color, #f1f1f1);
+    --border: rgba(0,0,0,0.1);
+    --danger: #e53935;
+    --success: #43a047;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 15px; }
+  .container { padding: 16px; max-width: 480px; margin: 0 auto; }
+  .section { background: var(--secondary); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+  .section-title { font-size: 13px; font-weight: 600; color: var(--hint); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px; }
+  .row { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .row:last-child { border-bottom: none; }
+  .row-label { flex: 1; }
+  .row-sub { font-size: 12px; color: var(--hint); }
+  input[type=checkbox].toggle { width: 44px; height: 24px; appearance: none; background: #ccc; border-radius: 12px; position: relative; cursor: pointer; transition: background 0.2s; }
+  input[type=checkbox].toggle:checked { background: var(--btn); }
+  input[type=checkbox].toggle::after { content: ''; position: absolute; width: 20px; height: 20px; background: white; border-radius: 50%; top: 2px; left: 2px; transition: left 0.2s; }
+  input[type=checkbox].toggle:checked::after { left: 22px; }
+  .interval-wrap { display: flex; align-items: center; gap: 12px; margin-top: 4px; }
+  input[type=number] { width: 80px; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 15px; outline: none; text-align: center; }
+  input[type=number]:focus { border-color: var(--btn); }
+  .unit { color: var(--hint); font-size: 14px; }
+  .warning { background: rgba(229,57,53,0.1); border: 1px solid rgba(229,57,53,0.3); border-radius: 8px; padding: 10px 12px; font-size: 13px; color: var(--danger); margin-top: 8px; }
+  .cat-item { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .cat-item:last-child { border-bottom: none; }
+  .cat-item input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--btn); cursor: pointer; }
+  .cat-item label { cursor: pointer; flex: 1; }
+  .chat-item { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .chat-item:last-child { border-bottom: none; }
+  .chat-link { font-size: 13px; color: var(--hint); }
+  .empty-hint { color: var(--hint); font-size: 13px; text-align: center; padding: 16px 0; }
+  #loading { text-align: center; padding: 40px; color: var(--hint); }
+</style>
+</head>
+<body>
+<div class="container">
+  <div id="loading">Загружаю настройки...</div>
+  <div id="content" style="display:none">
+
+    <div class="section">
+      <div class="section-title">Интервал публикаций</div>
+      <div class="interval-wrap">
+        <input type="number" id="interval" min="30" max="1440" value="30">
+        <span class="unit">минут</span>
+      </div>
+      <div class="warning" id="interval-warn" style="display:none">
+        ⚠️ Минимальный интервал — 30 минут. Слишком частые публикации могут привести к бану аккаунта.
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Целевые чаты</div>
+      <div id="chats-list">
+        <div class="empty-hint">Загрузка...</div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Категории для публикации</div>
+      <div id="cats-list">
+        <div class="empty-hint">Загрузка...</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const tg = window.Telegram.WebApp;
+tg.ready();
+tg.expand();
+
+const uid = new URLSearchParams(location.search).get('uid') || '';
+const BASE = location.origin;
+const MIN_INTERVAL = 30;
+
+let selectedChats = new Set();
+let selectedCats = new Set();
+
+async function loadData() {
+  try {
+    const [settingsRes, chatsRes, catsRes] = await Promise.all([
+      fetch(`${BASE}/api/autopost/${uid}`),
+      fetch(`${BASE}/api/chats`),
+      fetch(`${BASE}/api/categories`),
+    ]);
+    const settings = await settingsRes.json();
+    const chats = await chatsRes.json();
+    const cats = await catsRes.json();
+
+    const interval = Math.max(settings.interval_min || 30, MIN_INTERVAL);
+    document.getElementById('interval').value = interval;
+
+    selectedChats = new Set((settings.chats || []).map(String));
+    selectedCats = new Set((settings.categories || []).map(String));
+
+    renderChats(chats);
+    renderCats(cats.filter(c => c.parent_id === 0));
+
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('content').style.display = 'block';
+  } catch (e) {
+    document.getElementById('loading').textContent = 'Ошибка загрузки :(';
+  }
+}
+
+function renderChats(chats) {
+  const el = document.getElementById('chats-list');
+  if (!chats.length) {
+    el.innerHTML = '<div class="empty-hint">Нет одобренных чатов.<br>Предложи чат через /addchat</div>';
+    return;
+  }
+  el.innerHTML = chats.map(c => `
+    <div class="chat-item">
+      <input type="checkbox" id="chat_${c.id}" value="${c.id}" ${selectedChats.has(String(c.id)) ? 'checked' : ''}
+             onchange="toggleChat(this)" style="width:18px;height:18px;accent-color:var(--btn);cursor:pointer">
+      <label for="chat_${c.id}" style="flex:1;cursor:pointer">
+        ${c.link}
+        <div class="chat-link">Добавлен ${c.created_at ? c.created_at.slice(0,10) : ''}</div>
+      </label>
+    </div>`).join('');
+}
+
+function renderCats(cats) {
+  const el = document.getElementById('cats-list');
+  if (!cats.length) {
+    el.innerHTML = '<div class="empty-hint">Нет категорий</div>';
+    return;
+  }
+  el.innerHTML = '<div class="row" style="padding:4px 0;color:var(--hint);font-size:12px">Оставь пустым — публиковать все позиции</div>' +
+    cats.map(c => `
+    <div class="cat-item">
+      <input type="checkbox" id="cat_${c.id}" value="${c.id}" ${selectedCats.has(String(c.id)) ? 'checked' : ''}
+             onchange="toggleCat(this)">
+      <label for="cat_${c.id}">${c.name}</label>
+    </div>`).join('');
+}
+
+function toggleChat(cb) {
+  if (cb.checked) selectedChats.add(cb.value);
+  else selectedChats.delete(cb.value);
+}
+function toggleCat(cb) {
+  if (cb.checked) selectedCats.add(cb.value);
+  else selectedCats.delete(cb.value);
+}
+
+document.addEventListener('input', e => {
+  if (e.target.id === 'interval') {
+    const v = parseInt(e.target.value) || 30;
+    const warn = document.getElementById('interval-warn');
+    warn.style.display = v < MIN_INTERVAL ? 'block' : 'none';
+    if (v < MIN_INTERVAL) e.target.value = MIN_INTERVAL;
+  }
+});
+
+tg.MainButton.setText('💾 Сохранить настройки');
+tg.MainButton.show();
+tg.MainButton.onClick(() => {
+  const intervalVal = Math.max(parseInt(document.getElementById('interval').value) || 30, MIN_INTERVAL);
+  const data = {
+    type: 'autopost_settings',
+    interval_min: intervalVal,
+    chats: [...selectedChats],
+    categories: [...selectedCats].map(Number),
+  };
+  tg.sendData(JSON.stringify(data));
+});
+
+loadData();
+</script>
+</body>
+</html>

@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Авторизация аккаунта</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: var(--tg-theme-bg-color, #ffffff);
+    --text: var(--tg-theme-text-color, #000000);
+    --hint: var(--tg-theme-hint-color, #707579);
+    --link: var(--tg-theme-link-color, #2481cc);
+    --btn: var(--tg-theme-button-color, #2481cc);
+    --btn-text: var(--tg-theme-button-text-color, #ffffff);
+    --secondary: var(--tg-theme-secondary-bg-color, #f1f1f1);
+    --border: rgba(0,0,0,0.1);
+    --green: #27ae60;
+    --red: #e74c3c;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 15px; padding: 16px 16px 80px; max-width: 480px; margin: 0 auto;
+  }
+  .section { background: var(--secondary); border-radius: 12px; padding: 16px; margin-bottom: 12px; }
+  .section-title { font-size: 11px; font-weight: 600; color: var(--hint); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px; }
+  .form-label { display: block; font-size: 13px; color: var(--hint); margin-bottom: 6px; }
+  .form-input {
+    width: 100%; padding: 12px 14px; border: 1.5px solid var(--border);
+    border-radius: 10px; background: var(--bg); color: var(--text);
+    font-size: 16px; font-family: inherit; outline: none; appearance: none;
+  }
+  .form-input:focus { border-color: var(--btn); }
+  .btn {
+    width: 100%; padding: 13px; background: var(--btn); color: var(--btn-text);
+    border: none; border-radius: 10px; font-size: 15px; font-family: inherit;
+    cursor: pointer; font-weight: 600; margin-top: 10px;
+  }
+  .btn:active { opacity: 0.85; }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-outline {
+    width: 100%; padding: 12px; background: none;
+    border: 1.5px solid var(--border); border-radius: 10px;
+    font-size: 15px; font-family: inherit; cursor: pointer; color: var(--hint); margin-top: 8px;
+  }
+  .btn-outline:active { background: var(--secondary); }
+  .btn-danger { color: var(--red); border-color: rgba(231,76,60,0.4); }
+  .info-box {
+    background: rgba(36,129,204,0.08); border: 1px solid rgba(36,129,204,0.2);
+    border-radius: 10px; padding: 12px 14px; font-size: 13px;
+    color: var(--link); margin-bottom: 12px; line-height: 1.5;
+  }
+  .success-box {
+    background: rgba(39,174,96,0.1); border: 1px solid rgba(39,174,96,0.3);
+    border-radius: 12px; padding: 20px 16px; font-size: 14px;
+    color: var(--green); margin-bottom: 12px; line-height: 1.6; text-align: center;
+  }
+  .error-box {
+    background: rgba(231,76,60,0.07); border: 1px solid rgba(231,76,60,0.25);
+    border-radius: 8px; padding: 10px 14px; font-size: 13px;
+    color: var(--red); margin-top: 10px; line-height: 1.4; display: none;
+  }
+  .auth-icon { font-size: 40px; text-align: center; margin-bottom: 10px; }
+  #loading { text-align: center; padding: 40px; color: var(--hint); }
+</style>
+</head>
+<body>
+<div id="loading">Загружаю...</div>
+<div id="app" style="display:none">
+
+  <!-- Авторизован -->
+  <div id="state-authorized" style="display:none">
+    <div class="section">
+      <div class="auth-icon">✅</div>
+      <div style="text-align:center;font-weight:600;font-size:16px;margin-bottom:6px">Аккаунт авторизован</div>
+      <div style="text-align:center;color:var(--hint);font-size:13px;line-height:1.5">
+        Автоответчик и рассылка прайса работают от вашего имени
+      </div>
+    </div>
+    <button class="btn-outline btn-danger" onclick="doLogout()">🔓 Выйти из аккаунта</button>
+    <button class="btn-outline" style="margin-top:8px" onclick="tg.close()">✕ Закрыть</button>
+  </div>
+
+  <!-- Шаг 1: Телефон -->
+  <div id="state-phone" style="display:none">
+    <div class="info-box">
+      🔐 Код подтверждения вводится здесь — он <b>не появится</b> в переписке с ботом
+    </div>
+    <div class="section">
+      <div class="section-title">Шаг 1 — Номер телефона</div>
+      <label class="form-label" for="phone-input">Номер в международном формате</label>
+      <input id="phone-input" class="form-input" type="tel"
+             placeholder="+79001234567" autocomplete="tel" inputmode="tel">
+      <div id="phone-error" class="error-box"></div>
+      <button class="btn" id="phone-btn" onclick="submitPhone()">📲 Получить код</button>
+    </div>
+    <button class="btn-outline" onclick="tg.close()">✕ Отмена</button>
+  </div>
+
+  <!-- Шаг 2: Код -->
+  <div id="state-code" style="display:none">
+    <div class="info-box">
+      📲 Код отправлен на <b id="code-phone-hint"></b> — введите его ниже
+    </div>
+    <div class="section">
+      <div class="section-title">Шаг 2 — Код подтверждения</div>
+      <label class="form-label" for="code-input">Код из Telegram (5–6 цифр)</label>
+      <input id="code-input" class="form-input" type="text"
+             inputmode="numeric" pattern="[0-9 ]*" maxlength="7"
+             placeholder="1 2 3 4 5" autocomplete="one-time-code">
+      <div id="code-error" class="error-box"></div>
+      <button class="btn" id="code-btn" onclick="submitCode()">✅ Подтвердить</button>
+      <button class="btn-outline" onclick="backToPhone()">← Изменить номер / выслать заново</button>
+    </div>
+  </div>
+
+  <!-- Шаг 3: 2FA -->
+  <div id="state-2fa" style="display:none">
+    <div class="info-box">🔐 В аккаунте включена двухфакторная защита</div>
+    <div class="section">
+      <div class="section-title">Пароль двухфакторной защиты</div>
+      <label class="form-label" for="pass-input">Облачный пароль Telegram</label>
+      <input id="pass-input" class="form-input" type="password"
+             placeholder="Пароль 2FA" autocomplete="current-password">
+      <div id="pass-error" class="error-box"></div>
+      <button class="btn" id="pass-btn" onclick="submit2fa()">✅ Войти</button>
+    </div>
+  </div>
+
+  <!-- Успех -->
+  <div id="state-success" style="display:none">
+    <div class="success-box">
+      ✅ <b>Авторизация успешна!</b><br><br>
+      Теперь автоответчик и рассылка прайса отправляются от вашего имени.
+    </div>
+    <button class="btn-outline" onclick="tg.close()">✕ Закрыть</button>
+  </div>
+
+</div>
+
+<script>
+const tg = window.Telegram.WebApp;
+tg.ready();
+tg.expand();
+
+const uid = parseInt(new URLSearchParams(location.search).get('uid') || '0');
+const BASE = location.origin;
+
+// ── helpers ──────────────────────────────────────────────────
+
+function showState(name) {
+  ['authorized','phone','code','2fa','success'].forEach(s => {
+    document.getElementById('state-' + s).style.display = s === name ? 'block' : 'none';
+  });
+}
+
+function showError(id, msg) {
+  const el = document.getElementById(id);
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+
+function hideError(id) {
+  document.getElementById(id).style.display = 'none';
+}
+
+function setBusy(btnId, busy) {
+  const btn = document.getElementById(btnId);
+  btn.disabled = busy;
+  if (busy) { btn._orig = btn.textContent; btn.textContent = '⏳ ...'; }
+  else if (btn._orig) { btn.textContent = btn._orig; }
+}
+
+function waitText(seconds) {
+  return seconds >= 60
+    ? `${Math.ceil(seconds / 60)} мин.`
+    : `${seconds} сек.`;
+}
+
+// ── load ─────────────────────────────────────────────────────
+
+async function loadStatus() {
+  try {
+    const res = await fetch(`${BASE}/api/auth/status/${uid}`);
+    const data = await res.json();
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('app').style.display = 'block';
+    showState(data.authorised ? 'authorized' : 'phone');
+    if (!data.authorised) setTimeout(() => document.getElementById('phone-input').focus(), 200);
+  } catch (e) {
+    document.getElementById('loading').textContent = '❌ Ошибка загрузки. Попробуй снова.';
+  }
+}
+
+// ── step 1: phone ────────────────────────────────────────────
+
+async function submitPhone() {
+  hideError('phone-error');
+  const phone = document.getElementById('phone-input').value.trim();
+  if (!phone.startsWith('+') || phone.replace(/\D/g,'').length < 7) {
+    showError('phone-error', '❌ Введите номер в формате +79001234567');
+    return;
+  }
+  setBusy('phone-btn', true);
+  try {
+    const res = await fetch(`${BASE}/api/auth/start`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ user_id: uid, phone }),
+    });
+    const data = await res.json();
+    if (data.ok) {
+      document.getElementById('code-phone-hint').textContent = phone;
+      showState('code');
+      setTimeout(() => document.getElementById('code-input').focus(), 150);
+    } else if (data.error === 'flood_wait') {
+      showError('phone-error', `⏳ Слишком много попыток. Подождите ${waitText(data.wait)}`);
+    } else {
+      showError('phone-error', '❌ ' + (data.error || 'Неизвестная ошибка'));
+    }
+  } catch (e) {
+    showError('phone-error', '❌ Ошибка сети. Попробуйте снова.');
+  } finally {
+    setBusy('phone-btn', false);
+  }
+}
+
+// ── step 2: code ─────────────────────────────────────────────
+
+async function submitCode() {
+  hideError('code-error');
+  const code = document.getElementById('code-input').value.replace(/\D/g, '');
+  if (code.length < 5) {
+    showError('code-error', '❌ Введите код из 5–6 цифр');
+    return;
+  }
+  setBusy('code-btn', true);
+  try {
+    const res = await fetch(`${BASE}/api/auth/code`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ user_id: uid, code }),
+    });
+    const data = await res.json();
+    if (data.ok) {
+      showState('success');
+    } else if (data.status === '2fa_needed') {
+      showState('2fa');
+      setTimeout(() => document.getElementById('pass-input').focus(), 150);
+    } else if (data.error === 'invalid_code') {
+      showError('code-error', '❌ Неверный код. Проверьте и введите снова.');
+    } else if (data.error === 'code_expired') {
+      showError('code-error', '⏰ Код устарел. Нажмите «Изменить номер» и запросите новый.');
+    } else if (data.error === 'flood_wait') {
+      showError('code-error', `⏳ Слишком много попыток. Подождите ${waitText(data.wait)}`);
+    } else if (data.error === 'no_pending') {
+      showError('code-error', '⚠️ Сессия устарела. Начните авторизацию заново.');
+      setTimeout(() => showState('phone'), 2000);
+    } else {
+      showError('code-error', '❌ ' + (data.error || 'Неизвестная ошибка'));
+    }
+  } catch (e) {
+    showError('code-error', '❌ Ошибка сети. Попробуйте снова.');
+  } finally {
+    setBusy('code-btn', false);
+  }
+}
+
+// ── step 3: 2fa ──────────────────────────────────────────────
+
+async function submit2fa() {
+  hideError('pass-error');
+  const password = document.getElementById('pass-input').value;
+  if (!password) {
+    showError('pass-error', '❌ Введите пароль 2FA');
+    return;
+  }
+  setBusy('pass-btn', true);
+  try {
+    const res = await fetch(`${BASE}/api/auth/2fa`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ user_id: uid, password }),
+    });
+    const data = await res.json();
+    if (data.ok) {
+      showState('success');
+    } else if (data.error === 'invalid_password') {
+      showError('pass-error', '❌ Неверный пароль 2FA. Попробуйте снова.');
+    } else if (data.error === 'flood_wait') {
+      showError('pass-error', `⏳ Слишком много попыток. Подождите ${waitText(data.wait)}`);
+    } else if (data.error === 'no_pending') {
+      showError('pass-error', '⚠️ Сессия устарела. Начните авторизацию заново.');
+      setTimeout(() => showState('phone'), 2000);
+    } else {
+      showError('pass-error', '❌ ' + (data.error || 'Неизвестная ошибка'));
+    }
+  } catch (e) {
+    showError('pass-error', '❌ Ошибка сети. Попробуйте снова.');
+  } finally {
+    setBusy('pass-btn', false);
+  }
+}
+
+// ── logout ───────────────────────────────────────────────────
+
+function doLogout() {
+  tg.showConfirm('Выйти из аккаунта Telegram?', async (confirmed) => {
+    if (!confirmed) return;
+    try {
+      await fetch(`${BASE}/api/auth/logout`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ user_id: uid }),
+      });
+      showState('phone');
+      setTimeout(() => document.getElementById('phone-input').focus(), 150);
+    } catch (e) {
+      tg.showAlert('❌ Ошибка. Попробуйте снова.');
+    }
+  });
+}
+
+// ── nav ──────────────────────────────────────────────────────
+
+function backToPhone() {
+  document.getElementById('code-input').value = '';
+  hideError('code-error');
+  showState('phone');
+}
+
+// ── enter key support ────────────────────────────────────────
+
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  const state = ['authorized','phone','code','2fa','success']
+    .find(s => document.getElementById('state-' + s).style.display !== 'none');
+  if (state === 'phone') submitPhone();
+  else if (state === 'code') submitCode();
+  else if (state === '2fa') submit2fa();
+});
+
+// ── init ─────────────────────────────────────────────────────
+
+if (uid) {
+  loadStatus();
+} else {
+  document.getElementById('loading').textContent = '❌ Ошибка: не указан пользователь';
+}
+</script>
+</body>
+</html>

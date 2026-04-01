@@ -1,0 +1,80 @@
+  # | Brand           | Category        | Clean Name                                                   |    Price | SKU       
+----------------------------------------------------------------------------------------------------------------------------------
+  1 | Apple           | Компьютеры      | MacBook Neo 13  MHFF4 A18 Pro 8/256 Indigo                   |    66000 | MHFF4      
+  2 | Apple           | Компьютеры      | MacBook Neo 13  MHFA4 A18 Pro 8/256 Silver                   |    66000 | MHFA4      
+  3 | Apple           | Компьютеры      | MacBook Air 13 MDHE4 M5 16/512Gb Midnight                    |   105000 | MDHE4      
+  4 | Apple           | Компьютеры      | MacBook Air 15 MDVK4 M5 16/1TB  Midnight                     |   151500 | MDVK4      
+  5 | Apple           | Компьютеры      | MacBook Pro 14 MGDR4  M5 Pro 24+ /1Tb Space Black            |   203000 | MGDR4      
+  6 | Apple           | Компьютеры      | MacBook Pro 16 MGEA4 M5 Pro 24 1Tb Space Black               |   265000 | MGEA4      
+  7 | Apple           | Компьютеры      | MacBook Pro 16 MGEE4  M5 Max 48+ 2Tb Space Black             |   388000 | MGEE4      
+  8 | Apple           | Часы            | Apple Watch SE2 2022 44 Midnight sm                          |    16500 |            
+  9 | Apple           | Часы            | Apple Watch S10 42 Rose Gold Plum CEL                        |    25000 |            
+ 10 | Apple           | Часы            | Apple Watch S11 42 Rose Gold SB SM                           |    27000 |            
+ 11 | Apple           | Часы            | Apple Watch S11 46 Slate Milanese SM                         |    67000 |            
+ 12 | Apple           | Часы            | Apple Watch Ultra 3 49 Black Alpine M                        |    61000 |            
+ 13 | Apple           | Планшеты        | iPad Mini 7 2024 128 Blue wifi                               |    35000 |            
+ 14 | Apple           | Планшеты        | iPad 11 2025 128 Blue LTE                                    |    39500 |            
+ 15 | Apple           | Планшеты        | iPad Pro 13 2025 512 Space Black wifi                        |   119000 |            
+ 16 | Apple           | Телефоны        | 15 Pro 512 Blue                                              |    86000 |            
+ 17 | Apple           | Телефоны        | 16 Pro Max 256 Natural 🇮🇩                                    |   100000 |            
+ 18 | Apple           | Телефоны        | 17e 256 Black 🇯🇵                                             |    53500 |            
+ 19 | Apple           | Телефоны        | 17 Pro 1Tb Orange 🇯🇵                                         |   123200 |            
+ 20 | Apple           | Наушники        | AirPods Max 2024 Blue                                        |    42000 |            
+ 21 | Hisense         | Каталог         | 100" Hisense 100E7Q PRO 2025 - 100E7Q PRO                    |   175000 |            ⚡
+ 22 | Hisense         | Каталог         | 32" Hisense 32A4Q 2025 - 32A4Q                               |    14600 |            ⚡
+ 23 | Hisense         | Каталог         | 55" Hisense E7QPRO 2025 - E7QPRO                             |    41500 |            ⚡
+ 24 | LG              | Каталог         | 65" LG OLED65C5RLA.ARUG 2025 - OLED65C5RLA.ARUG              |   162000 |            ⚡
+ 25 | LG              | Каталог         | 43" LG 43NANO80A6B.ARUG 2025 - 43NANO80A6B.ARUG              |    32900 |            ⚡
+ 26 | Samsung         | Каталог         | 85" Samsung QE85QN900FUXRU 2025 - QE85QN900FUXRU             |   480000 |            ⚡
+ 27 | Dyson           | Пылесосы        | Dyson V8 Absolute SV25 (Silver Yellow) 🇬🇧                    |    23000 |            
+ 28 | Dyson           | Пылесосы        | Dyson V12 SV46  Detect Slim Absolute Yellow/Nickel           |    34500 |            
+ 29 | Dyson           | Пылесосы        | Dyson V16 Piston Animal SV53 (MatBlack/Copp) 🇪🇺              |    59500 |            
+ 30 | Dyson           | Пылесосы        | Dyson Gen5 SV23 Detect Absolute Vacuum Prussian Blue         |    52000 |            
+ 31 | Dyson           | Стайлеры        | HS08 Ceramic Pink                                            |    35200 | HS08       
+ 32 | Dyson           | Фены            | HD16 Ceramic Pink                                            |    29500 | HD16       
+ 33 | Dyson           | Фены            | HD17 Ceramic Pink                                            |    33500 | HD17       
+ 34 | Dyson           | Фены            | HD18 Vinca Blue/Topaz Orange                                 |    36500 | HD18       
+ 35 | Samsung         | Телефоны        | S25 Ultra 12/256 S938B Black                                 |    72800 |            
+ 36 | Samsung         | Телефоны        | S25 Ultra 12/512 S938B Gray                                  |    83500 |            
+ 37 | Samsung         | Телефоны        | S26 Ultra 12/256 S948B Black                                 |    88000 |            
+ 38 | Samsung         | Телефоны        | Z Fold7 12/256 F966B Mint                                    |   111000 |            
+ 39 | Samsung         | Телефоны        | A36 8/128 Black                                              |    19500 |            
+ 40 | Samsung         | Телефоны        | A56 8/256 Graphite                                           |    28300 |            
+ 41 | Honor           | Телефоны        | Honor X6c 6/128 Black                                        |     9500 |            
+ 42 | Honor           | Телефоны        | Honor 400 Pro 12/256 Black                                   |    43700 |            
+ 43 | Huawei          | Телефоны        | Huawei Pura 80 Pro 12/512 Black                              |    53200 |            
+ 44 | Huawei          | Телефоны        | Huawei Pura 80 Ultra 16/512 Black                            |    80700 |            
+ 45 | Xiaomi          | Телефоны        | Poco C85 6/128 Black                                         |     8700 |            
+ 46 | Xiaomi          | Телефоны        | Poco F8 Pro 5G 12/256 Blue                                   |    43500 |            
+ 47 | Xiaomi          | Телефоны        | Note 14 Pro+ 5G 12/512 Black                                 |    29900 |            
+ 48 | Xiaomi          | Телефоны        | Mi 17 Ultra 16/512Gb Black Leica 🇪🇺                          |   116000 |            
+ 49 | JBL             | Наушники        | JBL Go 4 Black                                               |     4500 |            
+ 50 | JBL             | Наушники        | JBL CHARGE 6                                                 |    10600 |            
+ 51 | JBL             | Наушники        | JBL Xtreme 3 Black                                           |    24000 |            
+ 52 | Marshall        | Наушники        | Marshall Emberton 2 Black🇪🇺                                  |    16500 |            
+ 53 | Sony            | Наушники        | Sony WH-1000XM6 Black                                        |    26700 |            
+ 54 | Anker           | Наушники        | Bluetooth гарнитура Anker Soundcore Liberty 4 Pro Black matt |     9000 |            
+ 55 | Logitech        | Периферия       | Logitech Z313 15+2*5W Black                                  |     5400 |            
+ 56 | Garmin          | Часы            | FENIX 8 43mm Amoled Silver with  Whitestone Silicone Band    |    73000 |            
+ 57 | Garmin          | Часы            | FORERUNNER 965 Black                                         |    44900 |            
+ 58 | Garmin          | Часы            | GARMIN VENU X1 Black with Slate Titanium Caseback and MOSS C |    54900 |            
+ 59 | Sony            | Консоли         | PlayStation 5 Slim (DISK 1  TB)                              |    52000 |            
+ 60 | Sony            | Консоли         | PS5 Slim Digital 825gb                                       |    45000 |            
+ 61 | Sony            | Консоли         | PlayStation 5 Pro 2 TB                                       |    82000 |            
+ 62 | Microsoft       | Консоли         | Xbox Х 1 tb Black                                            |    60500 |            
+ 63 | Meta            | Консоли         | Meta Quest 3S 128                                            |    26000 |            
+ 64 | Nintendo        | Консоли         | Nintendo Switch 2 Black                                      |    41000 |            
+ 65 | Valve           | Консоли         | Steam Deck OLED 512GB🇬🇧                                      |    57000 |            
+----------------------------------------------------------------------------------------------------------------------------------
+Всего распознано: 65 позиций
+
+=== ПРОВЕРКИ ===
+✅ Б/у AirPods Max Purple (мятая) — отфильтрован
+✅ Watch S10 (рваная пломба) — отфильтрован
+✅ Nintendo Switch 2 (Мятая коробка) — отфильтрован
+✅ MacBook Neo MHFF4 — распознан
+✅ Hisense TV — 3 позиций через mirror fallback
+✅ 16 Pro Max (угол коробки оторван) — отфильтрован
+✅ Цена 175.000 → 175000 — правильно
+
+🎉 Все проверки пройдены!

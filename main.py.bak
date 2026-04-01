@@ -1,0 +1,620 @@
+# ===== MAIN.PY =====
+import asyncio
+import logging
+import re
+from datetime import datetime
+from pyrogram import Client, filters
+from pyrogram.types import Message as PyroMessage
+from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
+
+from config import API_ID, API_HASH, BOT_TOKEN, MONITOR_CHATS, ADMIN_ID
+from database import (
+    init_db, cleanup_old_data,
+    get_radar_settings, get_autoreply_settings,
+    save_listing, get_listing, is_blacklisted,
+    get_categories_tree, build_breadcrumbs,
+    match_pricelist, get_templates,
+)
+from bot import bot, dp, router, set_bot_commands, listing_buttons_kb
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+# Pyrogram userbot
+userbot = Client(
+    "sellbuy_session",
+    api_id=API_ID,
+    api_hash=API_HASH,
+)
+
+
+# ============================================================
+# КЛАССИФИКАТОР СООБЩЕНИЙ
+# ============================================================
+
+# WTB паттерны (Спрос / Куплю)
+WTB_PATTERNS = [
+    r'\bкуплю\b', r'\bищу\b', r'\bнужен\b', r'\bнужна\b', r'\bнужно\b', r'\bнужны\b',
+    r'\bwtb\b', r'\bw\.t\.b\b',
+    r'\bкупить\b', r'\bприобрету\b', r'\bтребуется\b',
+    r'\bзаберу\b', r'\bвозьму\b', r'\bскуплю\b',
+    r'\bкто продаст\b', r'\bкто продает\b', r'\bкто продаёт\b',
+    r'\bпредложите\b', r'\bинтересует\b',
+]
+
+# WTS паттерны (Предложение / Продам)
+WTS_PATTERNS = [
+    r'\bпродам\b', r'\bпродаю\b', r'\bпрода[её]тся\b',
+    r'\bwts\b', r'\bw\.t\.s\b',
+    r'\bцена\b', r'\bпрайс\b', r'\bв наличии\b', r'\bналичие\b',
+    r'\bотдам\b', r'\bуступлю\b', r'\bменяю\b',
+    r'\bсток\b', r'\bоптом\b', r'\bрозница\b',
+    r'\bзвоните\b', r'\bпишите\b', r'\bобращайтесь\b',
+    r'\b\d+\s*₽\b', r'\b\d+\s*руб\b', r'\b\d+\s*р\b',
+    r'\b\d+\s*\$\b', r'\b\d+\s*usd\b',
+]
+
+# Спам паттерны
+SPAM_PATTERNS = [
+    r'\bподписывайтесь\b', r'\bподписаться\b',
+    r'\bперейти по ссылке\b', r'\bжми на ссылку\b',
+    r'\bбесплатно\b.*\bзаработ\b', r'\bзаработ\b.*\bбесплатно\b',
+    r'\bсхема заработка\b', r'\bпассивный доход\b',
+    r'\bказино\b', r'\bставки\b', r'\bбукмекер\b',
+    r'\bbet\b', r'\b1xbet\b', r'\bpin-up\b',
+    r'\bкриптовалют\b.*\bсигнал\b',
+]
+
+# Рекламные паттерны
+ADS_PATTERNS = [
+    r'\bреклама\b', r'\bспонсор\b', r'\bпромо\b',
+    r'\bакция\b.*\bскидк\b', r'\bскидк\b.*\bакция\b',
+    r'\bраспродажа\b', r'\bчерная пятница\b',
+    r'\bуникальное предложение\b', r'\bтолько сегодня\b',
+    r'\bуспей\b.*\bкупить\b',
+]
+
+# Бренды и продукты
+BRANDS = {
+    "apple": {
+        "patterns": [r'\bapple\b', r'\bэпл\b', r'\bяблок\b'],
+        "products": {
+            "iphone": {
+                "patterns": [r'\biphone\b', r'\bайфон\b', r'\bифон\b'],
+                "models": [
+                    r'\b(11|12|13|14|15|16)\s*(pro)?\s*(max)?\s*(plus)?\b',
+                    r'\bse\b',
+                ]
+            },
+            "ipad": {
+                "patterns": [r'\bipad\b', r'\bайпад\b'],
+                "models": [r'\b(pro|air|mini)\b', r'\b(m[1-4])\b']
+            },
+            "macbook": {
+                "patterns": [r'\bmacbook\b', r'\bмакбук\b', r'\bмак\s*бук\b'],
+                "models": [r'\b(pro|air)\b', r'\b(m[1-4])\b', r'\b(13|14|15|16)\b']
+            },
+            "airpods": {
+                "patterns": [r'\bairpods?\b', r'\bаирподс?\b', r'\bэирподс?\b'],
+                "models": [r'\b(pro|max|2|3)\b']
+            },
+            "apple watch": {
+                "patterns": [r'\bapple\s*watch\b', r'\bэпл\s*вотч\b', r'\biwatch\b'],
+                "models": [r'\b(se|ultra|series\s*\d+|s\d+)\b']
+            },
+            "imac": {
+                "patterns": [r'\bimac\b', r'\bаймак\b'],
+                "models": [r'\b(24|27)\b', r'\b(m[1-4])\b']
+            },
+        }
+    },
+    "samsung": {
+        "patterns": [r'\bsamsung\b', r'\bсамсунг\b'],
+        "products": {
+            "galaxy s": {
+                "patterns": [r'\bgalaxy\s*s\b', r'\bгалакси\s*с\b'],
+                "models": [r'\b(s?\s*2[0-5])\b', r'\b(ultra|plus|\+|fe)\b']
+            },
+            "galaxy z": {
+                "patterns": [r'\bgalaxy\s*z\b', r'\bгалакси\s*з\b', r'\b(flip|fold)\b'],
+                "models": [r'\b(flip|fold)\s*\d?\b']
+            },
+            "galaxy tab": {
+                "patterns": [r'\bgalaxy\s*tab\b', r'\bгалакси\s*таб\b'],
+                "models": [r'\b(s\d|a\d)\b']
+            },
+            "galaxy buds": {
+                "patterns": [r'\bgalaxy\s*buds?\b', r'\bбадс\b'],
+                "models": [r'\b(pro|live|fe|2)\b']
+            },
+        }
+    },
+    "xiaomi": {
+        "patterns": [r'\bxiaomi\b', r'\bсяоми\b', r'\bшаоми\b', r'\bмиуи\b'],
+        "products": {
+            "redmi": {
+                "patterns": [r'\bredmi\b', r'\bредми\b'],
+                "models": [r'\b(note\s*\d+|pro|\d+[a-z]?)\b']
+            },
+            "poco": {
+                "patterns": [r'\bpoco\b', r'\bпоко\b'],
+                "models": [r'\b(f\d|x\d|m\d|c\d)\b']
+            },
+        }
+    },
+    "sony": {
+        "patterns": [r'\bsony\b', r'\bсони\b'],
+        "products": {
+            "playstation": {
+                "patterns": [r'\bplaystation\b', r'\bплейстейшен\b', r'\bps\s*[45]\b', r'\bпс\s*[45]\b'],
+                "models": [r'\b(ps\s*[45])\s*(pro|slim|digital)?\b']
+            },
+            "xperia": {
+                "patterns": [r'\bxperia\b', r'\bиксперия\b'],
+                "models": [r'\b(1|5|10)\b', r'\b(iv|v|iii)\b']
+            },
+            "наушники sony": {
+                "patterns": [r'\bwh-?\d+\b', r'\bwf-?\d+\b', r'\bsony.*наушник\b'],
+                "models": [r'\b(wh-?1000xm\d|wf-?1000xm\d)\b']
+            },
+        }
+    },
+    "dyson": {
+        "patterns": [r'\bdyson\b', r'\bдайсон\b'],
+        "products": {
+            "пылесос": {
+                "patterns": [r'\b(v\d+|пылесос)\b'],
+                "models": [r'\b(v\d+)\s*(absolute|animal)?\b']
+            },
+            "фен": {
+                "patterns": [r'\b(supersonic|фен)\b'],
+                "models": [r'\bsupersonic\b']
+            },
+            "стайлер": {
+                "patterns": [r'\b(airwrap|стайлер)\b'],
+                "models": [r'\bairwrap\b']
+            },
+        }
+    },
+    "jbl": {
+        "patterns": [r'\bjbl\b', r'\bджибиэл\b'],
+        "products": {
+            "колонка": {
+                "patterns": [r'\b(charge|flip|boombox|go|xtreme|pulse|partybox)\b', r'\bколонк\b'],
+                "models": [r'\b(charge\s*\d|flip\s*\d|boombox\s*\d|go\s*\d|xtreme\s*\d)\b']
+            },
+            "наушники jbl": {
+                "patterns": [r'\b(tune|live|reflect|endurance)\b', r'\bjbl.*наушник\b'],
+                "models": [r'\b(tune\s*\d+|live\s*\d+)\b']
+            },
+        }
+    },
+}
+
+
+def classify_message(text: str) -> dict:
+    """
+    Классифицирует сообщение:
+    - msg_type: wtb / wts / spam / ads / other
+    - brand, product, model
+    - price, currency
+    - category_id (будет определён позже)
+    """
+    lower = text.lower()
+    result = {
+        "msg_type": "other",
+        "brand": "",
+        "product": "",
+        "model": "",
+        "price": 0,
+        "currency": "RUB",
+        "is_spam": 0,
+    }
+
+    # 1. Проверка на спам
+    for pat in SPAM_PATTERNS:
+        if re.search(pat, lower):
+            result["msg_type"] = "spam"
+            result["is_spam"] = 1
+            return result
+
+    # 2. Проверка на рекламу
+    for pat in ADS_PATTERNS:
+        if re.search(pat, lower):
+            result["msg_type"] = "ads"
+            return result
+
+    # 3. Определяем WTB или WTS
+    wtb_score = sum(1 for p in WTB_PATTERNS if re.search(p, lower))
+    wts_score = sum(1 for p in WTS_PATTERNS if re.search(p, lower))
+
+    if wtb_score > wts_score:
+        result["msg_type"] = "wtb"
+    elif wts_score > wtb_score:
+        result["msg_type"] = "wts"
+    elif wtb_score > 0:
+        result["msg_type"] = "wtb"
+
+    # 4. Определяем бренд / продукт / модель
+    for brand_key, brand_data in BRANDS.items():
+        brand_match = any(re.search(p, lower) for p in brand_data["patterns"])
+        if not brand_match:
+            continue
+
+        result["brand"] = brand_key.title()
+
+        for prod_key, prod_data in brand_data["products"].items():
+            prod_match = any(re.search(p, lower) for p in prod_data["patterns"])
+            if not prod_match:
+                continue
+
+            result["product"] = prod_key.title()
+
+            # Ищем модель
+            for model_pat in prod_data.get("models", []):
+                m = re.search(model_pat, lower)
+                if m:
+                    result["model"] = m.group(0).strip().upper()
+                    break
+            break
+        break
+
+    # 5. Извлекаем цену
+    price_patterns = [
+        (r'(\d[\d\s.,]*)\s*₽', "RUB"),
+        (r'(\d[\d\s.,]*)\s*руб', "RUB"),
+        (r'(\d[\d\s.,]*)\s*р\b', "RUB"),
+        (r'(\d[\d\s.,]*)\s*\$', "USD"),
+        (r'(\d[\d\s.,]*)\s*usd', "USD"),
+        (r'\$\s*(\d[\d\s.,]*)', "USD"),
+    ]
+    for ppat, curr in price_patterns:
+        m = re.search(ppat, lower)
+        if m:
+            raw = m.group(1).replace(" ", "").replace(",", ".").replace("..", ".")
+            try:
+                price = float(raw)
+                if price > 0:
+                    result["price"] = price
+                    result["currency"] = curr
+                    break
+            except ValueError:
+                pass
+
+    return result
+# ============================================================
+# МАППИНГ КАТЕГОРИЙ
+# ============================================================
+
+BRAND_CATEGORY_MAP = {
+    "Apple": "apple",
+    "Samsung": "samsung",
+    "Xiaomi": "xiaomi",
+    "Sony": "sony",
+    "Dyson": "dyson",
+    "Jbl": "jbl",
+}
+
+PRODUCT_CATEGORY_MAP = {
+    "Iphone": "iphone",
+    "Ipad": "ipad",
+    "Macbook": "macbook",
+    "Airpods": "airpods",
+    "Apple Watch": "apple_watch",
+    "Imac": "imac",
+    "Galaxy S": "galaxy_s",
+    "Galaxy Z": "galaxy_z",
+    "Galaxy Tab": "galaxy_tab",
+    "Galaxy Buds": "galaxy_buds",
+    "Redmi": "redmi",
+    "Poco": "poco",
+    "Playstation": "playstation",
+    "Xperia": "xperia",
+}
+
+
+async def resolve_category(brand: str, product: str) -> tuple[int, str]:
+    """Находит category_id и строит хлебные крошки"""
+    categories = await get_categories_tree()
+
+    # Ищем по продукту
+    if product:
+        slug = PRODUCT_CATEGORY_MAP.get(product, product.lower().replace(" ", "_"))
+        for cat in categories:
+            if cat["slug"] == slug and cat["approved"]:
+                breadcrumbs = await build_breadcrumbs(cat["id"])
+                return cat["id"], breadcrumbs
+
+    # Ищем по бренду
+    if brand:
+        slug = BRAND_CATEGORY_MAP.get(brand, brand.lower().replace(" ", "_"))
+        for cat in categories:
+            if cat["slug"] == slug and cat["approved"]:
+                breadcrumbs = await build_breadcrumbs(cat["id"])
+                return cat["id"], breadcrumbs
+
+    return 0, ""
+
+
+# ============================================================
+# ФОРМИРОВАНИЕ УВЕДОМЛЕНИЯ
+# ============================================================
+
+def format_notification(listing_data: dict) -> str:
+    """Формирует текст уведомления с маркером типа и хлебными крошками"""
+    msg_type = listing_data.get("msg_type", "other")
+    breadcrumbs = listing_data.get("breadcrumbs", "")
+    raw_text = listing_data.get("raw_text", "")
+    price = listing_data.get("price", 0)
+    currency = listing_data.get("currency", "RUB")
+    sender_username = listing_data.get("sender_username", "")
+
+    # Маркер типа
+    type_markers = {
+        "wtb": "🟢 Спрос",
+        "wts": "🔵 Предложение",
+        "spam": "🚫 Спам",
+        "ads": "📢 Реклама",
+        "other": "❔ Прочее",
+    }
+    marker = type_markers.get(msg_type, "❔ Прочее")
+
+    # Заголовок
+    header = f"<b>{marker}</b>"
+    if breadcrumbs:
+        header += f" | 📂 {breadcrumbs}"
+
+    # Цена
+    price_line = ""
+    if price > 0:
+        curr_symbol = {"RUB": "₽", "USD": "$"}.get(currency, currency)
+        price_line = f"\n💰 <b>{price:,.0f} {curr_symbol}</b>"
+
+    # Отправитель
+    sender_line = ""
+    if sender_username:
+        sender_line = f"\n👤 @{sender_username}"
+
+    # Собираем
+    text = (
+        f"{header}\n"
+        f"{'━' * 30}\n"
+        f"{raw_text}"
+        f"{price_line}"
+        f"{sender_line}"
+    )
+
+    return text
+
+
+# ============================================================
+# ПРОВЕРКА ФИЛЬТРОВ ПОЛЬЗОВАТЕЛЯ
+# ============================================================
+
+async def should_notify_user(user_id: int, listing_data: dict) -> bool:
+    """Проверяет, нужно ли отправлять уведомление пользователю"""
+    settings = await get_radar_settings(user_id)
+    if not settings:
+        return False
+
+    # Радар не активен
+    if settings.get("status") != "active":
+        return False
+
+    msg_type = listing_data.get("msg_type", "other")
+
+    # Фильтр WTB/WTS
+    if msg_type == "wtb" and not settings.get("show_wtb", 1):
+        return False
+    if msg_type == "wts" and not settings.get("show_wts", 1):
+        return False
+
+    # Фильтр спама
+    if msg_type == "spam" and not settings.get("show_spam", 0):
+        return False
+
+    # Фильтр рекламы
+    if msg_type == "ads" and not settings.get("show_ads", 0):
+        return False
+
+    # Тип "other" — пропускаем если спам/реклама скрыты
+    if msg_type == "other":
+        pass  # пропускаем, показываем всегда
+
+    # Проверка игнор-листа
+    sender_id = listing_data.get("sender_id", 0)
+    if sender_id and await is_blacklisted(user_id, sender_id):
+        return False
+
+    # Проверка категорий
+    user_cats = settings.get("categories", [])
+    if user_cats:
+        listing_cat = listing_data.get("category_id", 0)
+        if listing_cat and listing_cat not in user_cats:
+            return False
+
+    # Проверка плюс-слов
+    plus_words = settings.get("plus_words", "")
+    if plus_words:
+        plus_list = [w.strip().lower() for w in plus_words.split(",") if w.strip()]
+        raw_lower = listing_data.get("raw_text", "").lower()
+        if plus_list and not any(w in raw_lower for w in plus_list):
+            return False
+
+    # Проверка минус-слов
+    minus_words = settings.get("minus_words", "")
+    if minus_words:
+        minus_list = [w.strip().lower() for w in minus_words.split(",") if w.strip()]
+        raw_lower = listing_data.get("raw_text", "").lower()
+        if any(w in raw_lower for w in minus_list):
+            return False
+
+    return True
+
+
+# ============================================================
+# АВТООТВЕТЧИК
+# ============================================================
+
+async def try_autoreply(user_id: int, listing_data: dict):
+    """Проверяет автоответчик и отправляет ответ при совпадении"""
+    if listing_data.get("msg_type") != "wtb":
+        return  # Автоответ только на спрос
+
+    settings = await get_autoreply_settings(user_id)
+    if not settings or not settings.get("enabled"):
+        return
+
+    brand = listing_data.get("brand", "")
+    product = listing_data.get("product", "")
+    model = listing_data.get("model", "")
+
+    if not brand and not product:
+        return  # Нечего матчить
+
+    matches = await match_pricelist(user_id, brand, product, model)
+    if not matches:
+        return
+
+    # Формируем ответ
+    sender_username = listing_data.get("sender_username", "")
+    if not sender_username:
+        return  # Некому отвечать
+
+    reply_text = "📋 <b>У меня есть:</b>\n\n"
+    for item in matches:
+        curr_symbol = {"RUB": "₽", "USD": "$"}.get(item.get("currency", "RUB"), "₽")
+        line = f"• {item.get('brand', '')} {item.get('product', '')} {item.get('model', '')}"
+        if item.get("price", 0) > 0:
+            line += f" — <b>{item['price']:,.0f} {curr_symbol}</b>"
+        if item.get("description"):
+            line += f"\n  <i>{item['description']}</i>"
+        reply_text += line + "\n"
+
+    # TODO: отправка через Pyrogram userbot
+    logger.info(f"[AUTOREPLY] Would send to @{sender_username}: {reply_text[:100]}...")
+
+
+# ============================================================
+# ОБРАБОТЧИК СООБЩЕНИЙ ИЗ ЧАТОВ
+# ============================================================
+
+@userbot.on_message(filters.chat(MONITOR_CHATS) & ~filters.service)
+async def handle_chat_message(client, message: PyroMessage):
+    try:
+        text = message.text or message.caption or ""
+        logger.info(f"📨 MSG from {message.chat.id}: {(message.text or )[:50]}")
+        if not text or len(text) < 5:
+            return
+
+        # Классифицируем
+        classified = classify_message(text)
+
+        # Определяем категорию
+        category_id, breadcrumbs = await resolve_category(
+            classified.get("brand", ""),
+            classified.get("product", "")
+        )
+
+        # Данные листинга
+        sender_username = ""
+        if message.from_user:
+            sender_username = message.from_user.username or ""
+
+        listing_data = {
+            "chat_id": message.chat.id,
+            "message_id": message.id,
+            "sender_id": message.from_user.id if message.from_user else 0,
+            "sender_username": sender_username,
+            "msg_type": classified["msg_type"],
+            "brand": classified["brand"],
+            "product": classified["product"],
+            "model": classified["model"],
+            "price": classified["price"],
+            "currency": classified["currency"],
+            "category_id": category_id,
+            "breadcrumbs": breadcrumbs,
+            "raw_text": text[:2000],
+            "is_spam": classified["is_spam"],
+        }
+
+        # Сохраняем в БД
+        listing_id = await save_listing(listing_data)
+        if not listing_id:
+            return
+
+        listing_data["id"] = listing_id
+
+        # Формируем уведомление
+        notification_text = format_notification(listing_data)
+
+        # Рассылаем подписчикам
+        from database import get_all_radar_users
+        users = await get_all_radar_users()
+
+        for user in users:
+            uid = user["user_id"]
+            try:
+                if await should_notify_user(uid, listing_data):
+                    await bot.send_message(
+                        uid,
+                        notification_text,
+                        reply_markup=listing_buttons_kb(listing_id, sender_username),
+                        disable_web_page_preview=True,
+                    )
+
+                    # Проверяем автоответчик
+                    await try_autoreply(uid, listing_data)
+
+            except Exception as e:
+                logger.error(f"Failed to notify user {uid}: {e}")
+
+    except Exception as e:
+        logger.error(f"Error processing message: {e}")
+
+
+# ============================================================
+# ПЕРИОДИЧЕСКАЯ ОЧИСТКА
+# ============================================================
+
+async def periodic_cleanup():
+    """Очистка старых данных раз в 6 часов"""
+    while True:
+        try:
+            await cleanup_old_data()
+            logger.info("🧹 Old data cleaned up")
+        except Exception as e:
+            logger.error(f"Cleanup error: {e}")
+        await asyncio.sleep(6 * 3600)
+
+
+# ============================================================
+# ЗАПУСК
+# ============================================================
+
+async def main():
+    # Инициализация БД
+    await init_db()
+
+    # Регистрация команд бота
+    await set_bot_commands()
+
+    logger.info("🚀 Starting bot and userbot...")
+
+    # Запускаем Pyrogram
+    await userbot.start()
+    logger.info("✅ Userbot started")
+
+    # Запускаем очистку в фоне
+    asyncio.create_task(periodic_cleanup())
+
+    # Запускаем aiogram
+    try:
+        await dp.start_polling(bot, allowed_updates=["message", "callback_query"])
+    finally:
+        await userbot.stop()
+        await bot.session.close()
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
