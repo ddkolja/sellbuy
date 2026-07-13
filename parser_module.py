@@ -892,6 +892,8 @@ def _product_base(full_name: str, brand: str = '') -> str:
     n = re.sub(r'\b\d{2,3}\s*w\b', ' ', n, flags=re.I)               # 70W (зарядка в комплекте)
     n = re.sub(r'\b\d+\s*/\s*', ' ', n)                              # хвост «8/»
     n = re.sub(r'\b\d{1,2}\s*c\s*/\s*\d{1,2}\s*c\b', ' ', n, flags=re.I)  # 18C/20C ядра (только пара — иначе съест Redmi 14C)
+    n = re.sub(r'\b\d{1,2}\s*-?\s*core\b', ' ', n, flags=re.I)           # «16-Core»/«40 Core»
+    n = re.sub(r'\b\d{1,2}\s*c\s+\d{1,2}\s*c\b', ' ', n, flags=re.I)     # «12C 16C» (пара CPU/GPU)
     n = re.sub(r'\b[eе]?sim\b|\bdual\b|\bphys\w*\b|1\s*sim|2\s*sim', ' ', n, flags=re.I)
     n = re.sub(r'\busb[\s-]*c?\b|\btype[\s-]*c\b|\blightning\b', ' ', n, flags=re.I)
     n = re.sub(r'\b(20\d\d)\b', ' ', n)                              # год
@@ -1757,14 +1759,17 @@ _CYR2LAT = str.maketrans('МСАЕОРТНКВХмсаеортнквх', 'MCAEOP
 
 
 def _fix_homoglyphs(s: str) -> str:
-    """Чинит латинско-кириллические двойники ТОЛЬКО в смешанных токенах
-    (DYSON СY23→CY23), не калеча чисто русские слова («микрофон», «Зарядка»)."""
+    """Чинит латинско-кириллические двойники в СМЕШАННЫХ токенах: латиница+кириллица
+    (DYSON СY23→CY23) ИЛИ кириллица+цифра (М5→M5, А18→A18). Чисто русские слова
+    («микрофон», «Зарядка») не трогает."""
     out = []
     for tok in (s or '').split():
         low = tok.lower()
         has_lat = any('a' <= c <= 'z' for c in low)
         has_cyr = any('а' <= c <= 'я' or c == 'ё' for c in low)
-        out.append(tok.translate(_CYR2LAT) if (has_lat and has_cyr) else tok)
+        # цифра-триггер (М5/А18) не применяем к единицам памяти («1тб»/«512гб»)
+        has_dig = any(c.isdigit() for c in low) and not re.search(r'[гтgt]б', low)
+        out.append(tok.translate(_CYR2LAT) if (has_cyr and (has_lat or has_dig)) else tok)
     return ' '.join(out)
 
 

@@ -1773,6 +1773,16 @@ BRANDS = {
             }
         }
     },
+    "TECNO": {
+        "aliases": ["tecno", "техно"],
+        "products": {
+            "TECNO": {
+                "aliases": ["tecno", "megabook", "мегабук"],
+                "category": "Телефоны",
+                "models": {}
+            }
+        }
+    },
     "Devialet": {
         "aliases": ["devialet", "девиалет"],
         "products": {
