@@ -45,12 +45,23 @@
   .chat-link { font-size: 13px; color: var(--hint); }
   .empty-hint { color: var(--hint); font-size: 13px; text-align: center; padding: 16px 0; }
   #loading { text-align: center; padding: 40px; color: var(--hint); }
+  .preview-box { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 12px; font-size: 13px; font-family: monospace; white-space: pre-wrap; word-wrap: break-word; color: var(--text); max-height: 250px; overflow-y: auto; }
+  .next-time { font-size: 13px; font-weight: 500; color: var(--btn); margin-bottom: 8px; }
 </style>
+<link rel="stylesheet" href="/static/ui.css">
+<script src="/static/app.js"></script>
 </head>
-<body>
+<body data-page="autopost" data-title="Автопостинг">
+<main class="app-main">
 <div class="container">
   <div id="loading">Загружаю настройки...</div>
   <div id="content" style="display:none">
+
+    <div class="section">
+      <div class="section-title">Предпросмотр</div>
+      <div class="next-time" id="preview-time">Загрузка...</div>
+      <div class="preview-box" id="preview-text">Загрузка предпросмотра...</div>
+    </div>
 
     <div class="section">
       <div class="section-title">Интервал публикаций</div>
@@ -80,12 +91,13 @@
   </div>
 </div>
 
+</main>
 <script>
 const tg = window.Telegram.WebApp;
 tg.ready();
 tg.expand();
 
-const uid = new URLSearchParams(location.search).get('uid') || '';
+const uid = String(SB.uid() || '');
 const BASE = location.origin;
 const MIN_INTERVAL = 30;
 
@@ -94,14 +106,16 @@ let selectedCats = new Set();
 
 async function loadData() {
   try {
-    const [settingsRes, chatsRes, catsRes] = await Promise.all([
+    const [settingsRes, chatsRes, catsRes, previewRes] = await Promise.all([
       fetch(`${BASE}/api/autopost/${uid}`),
       fetch(`${BASE}/api/chats`),
       fetch(`${BASE}/api/categories`),
+      fetch(`${BASE}/api/autopost/${uid}/preview`)
     ]);
     const settings = await settingsRes.json();
     const chats = await chatsRes.json();
     const cats = await catsRes.json();
+    const preview = await previewRes.json();
 
     const interval = Math.max(settings.interval_min || 30, MIN_INTERVAL);
     document.getElementById('interval').value = interval;
@@ -111,6 +125,11 @@ async function loadData() {
 
     renderChats(chats);
     renderCats(cats.filter(c => c.parent_id === 0));
+
+    if (preview.text) {
+      document.getElementById('preview-text').textContent = preview.text;
+      document.getElementById('preview-time').textContent = 'Следующая публикация: ' + preview.next_time;
+    }
 
     document.getElementById('loading').style.display = 'none';
     document.getElementById('content').style.display = 'block';

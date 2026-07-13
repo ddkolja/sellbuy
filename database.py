@@ -128,6 +128,26 @@ async def init_db():
         CREATE INDEX IF NOT EXISTS idx_pricelist_user ON pricelist(user_id);
         CREATE INDEX IF NOT EXISTS idx_blacklist_user ON blacklist(user_id);
         CREATE INDEX IF NOT EXISTS idx_admin_log_created ON admin_log(created_at);
+        CREATE TABLE IF NOT EXISTS listings_daily_agg (
+            id             INTEGER PRIMARY KEY AUTOINCREMENT,
+            date           TEXT NOT NULL,
+            msg_type       TEXT NOT NULL,
+            brand          TEXT DEFAULT '',
+            product        TEXT DEFAULT '',
+            model          TEXT DEFAULT '',
+            category_id    INTEGER DEFAULT 0,
+            chat_id        INTEGER DEFAULT 0,
+            count          INTEGER DEFAULT 0,
+            price_sum      REAL DEFAULT 0,
+            price_min      REAL DEFAULT 0,
+            price_max      REAL DEFAULT 0,
+            price_count    INTEGER DEFAULT 0,
+            unique_senders INTEGER DEFAULT 0,
+            UNIQUE(date, msg_type, brand, product, model, chat_id)
+        );
+        CREATE INDEX IF NOT EXISTS idx_agg_date     ON listings_daily_agg(date);
+        CREATE INDEX IF NOT EXISTS idx_agg_brand    ON listings_daily_agg(brand, product, model);
+        CREATE INDEX IF NOT EXISTS idx_agg_type     ON listings_daily_agg(msg_type, date);
         CREATE TABLE IF NOT EXISTS type_corrections (
             text_hash TEXT PRIMARY KEY,
             correct_type TEXT NOT NULL,
@@ -165,6 +185,22 @@ async def init_db():
             pass
         try:
             await db.execute("ALTER TABLE radar_settings ADD COLUMN work_schedule TEXT DEFAULT '{}'")
+        except Exception:
+            pass
+        try:
+            await db.execute("ALTER TABLE blacklist ADD COLUMN block_types TEXT DEFAULT '\"both\"'")
+        except Exception:
+            pass
+        try:
+            await db.execute("ALTER TABLE radar_filter_presets ADD COLUMN linked_template_id INTEGER DEFAULT 0")
+        except Exception:
+            pass
+        try:
+            await db.execute("ALTER TABLE parser_sources ADD COLUMN access_error TEXT DEFAULT NULL")
+        except Exception:
+            pass
+        try:
+            await db.execute("ALTER TABLE parser_sources ADD COLUMN is_global INTEGER DEFAULT 0")
         except Exception:
             pass
         # Seed default categories
@@ -382,6 +418,18 @@ async def add_pricelist_item(user_id: int, data: dict) -> int:
               data.get("category_id",0), datetime.now().isoformat()))
         await db.commit()
         return cursor.lastrowid
+
+
+async def update_pricelist_item(user_id: int, item_id: int, data: dict):
+    async with aiosqlite.connect(DB) as db:
+        await db.execute("""
+            UPDATE pricelist
+            SET brand=?, product=?, model=?, price=?, currency=?, description=?, category_id=?
+            WHERE id=? AND user_id=?
+        """, (data.get("brand", ""), data.get("product", ""), data.get("model", ""),
+              data.get("price", 0), data.get("currency", "RUB"), data.get("description", ""),
+              data.get("category_id", 0), item_id, user_id))
+        await db.commit()
 
 
 async def delete_pricelist_item(user_id: int, item_id: int):
@@ -637,6 +685,54 @@ async def get_stats() -> dict:
         return {"total": total, "wtb": wtb, "wts": wts, "spam": spam}
 
 
+async def get_dashboard_summary() -> dict:
+    """Сводка для главной страницы веб-панели."""
+    async with aiosqlite.connect(DB) as db:
+        db.row_factory = aiosqlite.Row
+        today = datetime.now().strftime("%Y-%m-%d")
+        since_week = (datetime.now() - timedelta(days=7)).isoformat()
+
+        async def _one(sql, params=()):
+            cur = await db.execute(sql, params)
+            row = await cur.fetchone()
+            return row[0] if row else 0
+
+        today_total = await _one("SELECT COUNT(*) FROM listings WHERE created_at>=?", (today,))
+        today_wtb = await _one("SELECT COUNT(*) FROM listings WHERE msg_type='wtb' AND created_at>=?", (today,))
+        today_wts = await _one("SELECT COUNT(*) FROM listings WHERE msg_type='wts' AND created_at>=?", (today,))
+        week_total = await _one("SELECT COUNT(*) FROM listings WHERE created_at>?", (since_week,))
+        last_listing = await _one("SELECT MAX(created_at) FROM listings")
+
+        # Активность по дням за неделю (для мини-графика)
+        cur = await db.execute(
+            """SELECT substr(created_at,1,10) AS d, COUNT(*) AS c
+               FROM listings WHERE created_at>? GROUP BY d ORDER BY d""",
+            (since_week,))
+        by_day = [{"date": r["d"], "count": r["c"]} for r in await cur.fetchall()]
+
+        # Источники парсера с ошибками доступа
+        # (access_error появилась миграцией — на старых базах колонки может не быть)
+        try:
+            cur = await db.execute(
+                """SELECT chat_id, chat_title, access_error FROM parser_sources
+                   WHERE is_active=1 AND access_error IS NOT NULL""")
+            failing = [dict(r) for r in await cur.fetchall()]
+        except Exception:
+            failing = []
+        try:
+            active_sources = await _one("SELECT COUNT(*) FROM parser_sources WHERE is_active=1")
+        except Exception:
+            active_sources = 0
+
+        return {
+            "today": {"total": today_total, "wtb": today_wtb, "wts": today_wts},
+            "week_total": week_total,
+            "by_day": by_day,
+            "last_listing_at": last_listing,
+            "sources": {"active": active_sources, "failing": failing},
+        }
+
+
 async def get_analytics_price_stats(category_id: int = 0, brand: str = "",
                                      product: str = "", days: int = 30) -> dict:
     """Мин/средн/макс цена для аналитики"""
@@ -790,8 +886,12 @@ async def get_analytics_supply(days: int = 30) -> dict:
         cursor = await db.execute("""
             SELECT brand, product, model, COUNT(*) as cnt,
                    AVG(CASE WHEN price>0 THEN price ELSE NULL END) as avg_price
-            FROM listings WHERE msg_type='wts' AND brand!='' AND product!='' AND created_at>?
-            GROUP BY brand, product, model ORDER BY cnt DESC LIMIT 20
+            FROM listings
+            WHERE msg_type='wts' AND brand!='' AND product!='' AND created_at>?
+              AND LOWER(brand) != LOWER(product)
+              AND (model != '' OR product GLOB '*[0-9]*')
+            GROUP BY LOWER(brand), LOWER(product), LOWER(model)
+            ORDER BY cnt DESC LIMIT 20
         """, (since,))
         top_positions = []
         for r in await cursor.fetchall():
@@ -894,9 +994,13 @@ async def get_analytics_demand_paged(days: int = 30, offset: int = 0, limit: int
             params_extra = excl
         cursor = await db.execute(f"""
             SELECT brand, product, model, COUNT(*) as cnt
-            FROM listings WHERE msg_type='wtb' AND brand!='' AND product!='' AND is_spam=0 AND created_at>?
+            FROM listings
+            WHERE msg_type='wtb' AND brand!='' AND product!='' AND is_spam=0 AND created_at>?
+              AND LOWER(brand) != LOWER(product)
+              AND (model != '' OR product GLOB '*[0-9]*')
             {brand_filter}
-            GROUP BY brand, product, model ORDER BY cnt DESC LIMIT ? OFFSET ?
+            GROUP BY LOWER(brand), LOWER(product), LOWER(model)
+            ORDER BY cnt DESC LIMIT ? OFFSET ?
         """, [since] + params_extra + [limit, offset])
         positions = []
         for r in await cursor.fetchall():
@@ -907,8 +1011,10 @@ async def get_analytics_demand_paged(days: int = 30, offset: int = 0, limit: int
             SELECT COUNT(*) FROM (
                 SELECT 1 FROM listings
                 WHERE msg_type='wtb' AND brand!='' AND product!='' AND is_spam=0 AND created_at>?
+                  AND LOWER(brand) != LOWER(product)
+                  AND (model != '' OR product GLOB '*[0-9]*')
                 {brand_filter}
-                GROUP BY brand, product, model
+                GROUP BY LOWER(brand), LOWER(product), LOWER(model)
             )
         """, [since] + params_extra)
         total_pos = (await cursor.fetchone())[0]
@@ -1144,6 +1250,693 @@ async def get_analytics_margin(days: int = 30) -> list:
         return items
 
 
+# ══════════════════════════════════════════════════════════════════════════════
+# РАСШИРЕННАЯ АНАЛИТИКА v2  —  агрегационная история + velocity + chat stats
+# ══════════════════════════════════════════════════════════════════════════════
+
+async def aggregate_old_listings(cutoff_days: int = 30) -> int:
+    """Агрегирует листинги старше cutoff_days дней в listings_daily_agg (вечное хранение).
+    Спам, реклама и нераспознанные не агрегируются — только полезные данные.
+    """
+    async with aiosqlite.connect(DB) as db:
+        cutoff = (datetime.now() - timedelta(days=cutoff_days)).strftime('%Y-%m-%d')
+        cursor = await db.execute("""
+            INSERT INTO listings_daily_agg
+                (date, msg_type, brand, product, model, category_id, chat_id,
+                 count, price_sum, price_min, price_max, price_count, unique_senders)
+            SELECT
+                DATE(created_at)                            AS date,
+                msg_type,
+                LOWER(TRIM(COALESCE(brand,   '')))          AS brand,
+                LOWER(TRIM(COALESCE(product, '')))          AS product,
+                LOWER(TRIM(COALESCE(model,   '')))          AS model,
+                category_id,
+                chat_id,
+                COUNT(*)                                    AS count,
+                SUM(CASE WHEN price > 0 THEN price ELSE 0 END)         AS price_sum,
+                MIN(CASE WHEN price > 0 THEN price ELSE NULL END)       AS price_min,
+                MAX(CASE WHEN price > 0 THEN price ELSE NULL END)       AS price_max,
+                SUM(CASE WHEN price > 0 THEN 1    ELSE 0 END)           AS price_count,
+                COUNT(DISTINCT sender_id)                   AS unique_senders
+            FROM listings
+            WHERE DATE(created_at) < ?
+              AND is_spam = 0
+              AND msg_type NOT IN ('spam', 'ads', 'other')
+            GROUP BY DATE(created_at), msg_type,
+                     LOWER(TRIM(COALESCE(brand, ''))),
+                     LOWER(TRIM(COALESCE(product, ''))),
+                     LOWER(TRIM(COALESCE(model, ''))),
+                     category_id, chat_id
+            ON CONFLICT(date, msg_type, brand, product, model, chat_id) DO UPDATE SET
+                count          = listings_daily_agg.count         + excluded.count,
+                price_sum      = listings_daily_agg.price_sum     + excluded.price_sum,
+                price_count    = listings_daily_agg.price_count   + excluded.price_count,
+                unique_senders = listings_daily_agg.unique_senders + excluded.unique_senders,
+                price_min = CASE
+                    WHEN excluded.price_min IS NOT NULL
+                     AND (listings_daily_agg.price_min IS NULL OR excluded.price_min < listings_daily_agg.price_min)
+                    THEN excluded.price_min ELSE listings_daily_agg.price_min END,
+                price_max = CASE
+                    WHEN excluded.price_max IS NOT NULL
+                     AND (listings_daily_agg.price_max IS NULL OR excluded.price_max > listings_daily_agg.price_max)
+                    THEN excluded.price_max ELSE listings_daily_agg.price_max END
+        """, (cutoff,))
+        rows = cursor.rowcount
+        await db.commit()
+        return rows
+
+
+async def get_marketplace_overview(days: int = 30) -> dict:
+    """Расширенный обзор рынка: текущий период + дельты к предыдущему."""
+    async with aiosqlite.connect(DB) as db:
+        now       = datetime.now()
+        since     = (now - timedelta(days=days)).isoformat()
+        prev_since_date = (now - timedelta(days=days * 2)).strftime('%Y-%m-%d')
+        since_date      = (now - timedelta(days=days)).strftime('%Y-%m-%d')
+
+        # --- Текущий период из сырых листингов ---
+        cursor = await db.execute("""
+            SELECT
+                COUNT(*)                                                          AS total,
+                SUM(CASE WHEN msg_type='wtb'     AND is_spam=0 THEN 1 ELSE 0 END) AS wtb,
+                SUM(CASE WHEN msg_type='wts'     AND is_spam=0 THEN 1 ELSE 0 END) AS wts,
+                SUM(CASE WHEN msg_type='service' AND is_spam=0 THEN 1 ELSE 0 END) AS service,
+                SUM(CASE WHEN is_spam=1 OR msg_type='spam'     THEN 1 ELSE 0 END) AS spam,
+                COUNT(DISTINCT sender_id)                                          AS unique_users,
+                COUNT(DISTINCT LOWER(brand)||'|'||LOWER(product)||'|'||LOWER(model)) AS unique_positions
+            FROM listings WHERE created_at > ?
+        """, (since,))
+        row = await cursor.fetchone()
+        cur_total, cur_wtb, cur_wts = (row[0] or 0), (row[1] or 0), (row[2] or 0)
+        cur_service, cur_spam       = (row[3] or 0), (row[4] or 0)
+        cur_users, cur_positions    = (row[5] or 0), (row[6] or 0)
+
+        # --- Предыдущий период из agg-таблицы ---
+        cursor = await db.execute("""
+            SELECT
+                SUM(count)                                              AS total,
+                SUM(CASE WHEN msg_type='wtb'     THEN count ELSE 0 END) AS wtb,
+                SUM(CASE WHEN msg_type='wts'     THEN count ELSE 0 END) AS wts,
+                SUM(CASE WHEN msg_type='service' THEN count ELSE 0 END) AS service
+            FROM listings_daily_agg
+            WHERE date >= ? AND date < ?
+        """, (prev_since_date, since_date))
+        prow = await cursor.fetchone()
+        prev_total   = (prow[0] or 0) if prow else 0
+        prev_wtb     = (prow[1] or 0) if prow else 0
+        prev_wts     = (prow[2] or 0) if prow else 0
+
+        def _delta(cur: int, prev: int):
+            if not prev:
+                return None
+            return round((cur - prev) / prev * 100, 1)
+
+        avg_per_day = round(cur_total / days, 1) if days else 0
+        spam_rate   = round(cur_spam / (cur_total + cur_spam) * 100, 1) if (cur_total + cur_spam) else 0
+
+        return {
+            "total": cur_total, "wtb": cur_wtb, "wts": cur_wts,
+            "service": cur_service, "spam": cur_spam,
+            "unique_users": cur_users, "unique_positions": cur_positions,
+            "avg_per_day": avg_per_day, "spam_rate": spam_rate,
+            "prev_total": prev_total, "prev_wtb": prev_wtb, "prev_wts": prev_wts,
+            "delta_total": _delta(cur_total, prev_total),
+            "delta_wtb":   _delta(cur_wtb, prev_wtb),
+            "delta_wts":   _delta(cur_wts, prev_wts),
+            "days": days,
+        }
+
+
+async def get_analytics_velocity(days: int = 30, limit: int = 25) -> list:
+    """'Горячие' позиции: соотношение WTB-спроса к WTS-предложению.
+    Высокий ratio = дефицит. status: deficit / balanced / surplus / demand_only.
+    """
+    async with aiosqlite.connect(DB) as db:
+        since = (datetime.now() - timedelta(days=days)).isoformat()
+        cursor = await db.execute("""
+            SELECT
+                w.brand, w.product, w.model,
+                w.demand_count, w.demand_users,
+                COALESCE(s.supply_count, 0) AS supply_count,
+                COALESCE(s.avg_price,    0) AS avg_price,
+                COALESCE(s.min_price,    0) AS min_price
+            FROM (
+                SELECT brand, product, model,
+                       COUNT(*)              AS demand_count,
+                       COUNT(DISTINCT sender_id) AS demand_users
+                FROM listings
+                WHERE msg_type='wtb' AND is_spam=0
+                  AND brand!='' AND product!='' AND created_at>?
+                  AND LOWER(brand) != LOWER(product)
+                  AND (model != '' OR product GLOB '*[0-9]*')
+                GROUP BY LOWER(brand), LOWER(product), LOWER(model)
+                HAVING COUNT(*) >= 3
+            ) w
+            LEFT JOIN (
+                SELECT brand, product, model,
+                       COUNT(*) AS supply_count,
+                       AVG(CASE WHEN price>0 THEN price ELSE NULL END) AS avg_price,
+                       MIN(CASE WHEN price>0 THEN price ELSE NULL END) AS min_price
+                FROM listings
+                WHERE msg_type='wts' AND is_spam=0
+                  AND brand!='' AND created_at>?
+                GROUP BY LOWER(brand), LOWER(product), LOWER(model)
+            ) s ON LOWER(w.brand)=LOWER(s.brand)
+               AND LOWER(COALESCE(w.product,''))=LOWER(COALESCE(s.product,''))
+               AND LOWER(COALESCE(w.model,''))=LOWER(COALESCE(s.model,''))
+            ORDER BY w.demand_count DESC
+            LIMIT ?
+        """, (since, since, limit))
+
+        result = []
+        for r in await cursor.fetchall():
+            parts  = [p for p in [r[0], r[1], r[2]] if p]
+            demand = r[3] or 0
+            supply = r[5] or 0
+            ratio  = round(demand / supply, 1) if supply > 0 else None
+            # velocity_score 0-100
+            if ratio is None:
+                vs = min(100, int(demand / max(days, 1) * 10))
+                status = "demand_only"
+            elif ratio > 3:
+                vs = min(100, int(demand / max(days, 1) * 5 + ratio * 3))
+                status = "deficit"
+            elif ratio >= 1:
+                vs = min(100, int(demand / max(days, 1) * 3 + ratio * 2))
+                status = "balanced"
+            else:
+                vs = min(100, int(demand / max(days, 1) * 2))
+                status = "surplus"
+            result.append({
+                "label":              " ".join(parts),
+                "brand":             r[0] or "", "product": r[1] or "", "model": r[2] or "",
+                "demand_count":      demand,
+                "demand_users":      r[4] or 0,
+                "supply_count":      supply,
+                "demand_supply_ratio": ratio,
+                "avg_sell_price":    round(r[6]) if r[6] else 0,
+                "min_sell_price":    round(r[7]) if r[7] else 0,
+                "velocity_score":    vs,
+                "status":            status,
+            })
+        return result
+
+
+async def get_analytics_chat_activity(days: int = 30) -> list:
+    """Рейтинг чатов-источников: объём, качество парсинга, баланс WTB/WTS."""
+    async with aiosqlite.connect(DB) as db:
+        since = (datetime.now() - timedelta(days=days)).isoformat()
+        cursor = await db.execute("""
+            SELECT
+                l.chat_id,
+                ps.chat_title,
+                COUNT(*)                                                     AS total,
+                SUM(CASE WHEN l.msg_type='wtb'  THEN 1 ELSE 0 END)           AS wtb_cnt,
+                SUM(CASE WHEN l.msg_type='wts'  THEN 1 ELSE 0 END)           AS wts_cnt,
+                SUM(CASE WHEN l.is_spam=1 OR l.msg_type='spam' THEN 1 ELSE 0 END) AS spam_cnt,
+                SUM(CASE WHEN l.brand!='' AND l.product!='' THEN 1 ELSE 0 END) AS parsed_cnt,
+                COUNT(DISTINCT l.sender_id)                                   AS unique_users,
+                AVG(CASE WHEN l.msg_type='wts' AND l.price>0 THEN l.price ELSE NULL END) AS avg_price
+            FROM listings l
+            LEFT JOIN parser_sources ps ON ps.chat_id = l.chat_id
+            WHERE l.created_at > ?
+              AND l.msg_type NOT IN ('other', 'ads')
+            GROUP BY l.chat_id
+            HAVING total > 5
+            ORDER BY total DESC
+            LIMIT 25
+        """, (since,))
+        result = []
+        for r in await cursor.fetchall():
+            total  = r[2] or 0
+            spam   = r[5] or 0
+            parsed = r[6] or 0
+            clean  = total - spam
+            chat_id = r[0]
+            # #10: fallback title — название из parser_sources или ID чата
+            raw_title = r[1]
+            if raw_title:
+                chat_title = raw_title
+            elif chat_id:
+                abs_id = str(abs(chat_id))
+                chat_title = f"Чат #{abs_id[-7:]}"  # последние 7 цифр для читаемости
+            else:
+                chat_title = "Неизвестный чат"
+            result.append({
+                "chat_id":     chat_id,
+                "chat_title":  chat_title,
+                "total":       total,
+                "wtb_count":   r[3] or 0,
+                "wts_count":   r[4] or 0,
+                "spam_count":  spam,
+                "spam_rate":   round(spam   / total * 100, 1) if total else 0,
+                "parse_quality": round(parsed / clean * 100, 1) if clean else 0,
+                "unique_users": r[7] or 0,
+                "avg_price":   round(r[8]) if r[8] else 0,
+            })
+        return result
+
+
+async def get_analytics_price_history(
+    brand: str, product: str, model: str = "", weeks: int = 52
+) -> dict:
+    """История цен WTS: исторические данные из agg + свежие из listings.
+    Возвращает понедельную разбивку + тренд (rising/falling/stable).
+    """
+    async with aiosqlite.connect(DB) as db:
+        now  = datetime.now()
+        b, p, m = brand.lower().strip(), product.lower().strip(), model.lower().strip()
+        since_agg = (now - timedelta(weeks=weeks)).strftime('%Y-%m-%d')
+
+        # --- Исторические из agg (недельно) ---
+        cursor = await db.execute("""
+            SELECT
+                strftime('%Y-W%W', date)                                       AS week,
+                SUM(count)                                                     AS cnt,
+                CASE WHEN SUM(price_count)>0
+                     THEN ROUND(SUM(price_sum)/SUM(price_count), 0) ELSE NULL END AS avg_price,
+                MIN(price_min)                                                 AS min_price,
+                MAX(price_max)                                                 AS max_price,
+                SUM(price_count)                                               AS priced_cnt
+            FROM listings_daily_agg
+            WHERE msg_type='wts' AND date >= ? AND brand=? AND product=? AND model=?
+            GROUP BY week ORDER BY week
+        """, (since_agg, b, p, m))
+        agg_rows = [
+            {
+                "week": r[0], "count": r[1] or 0,
+                "avg_price":   int(r[2]) if r[2] else None,
+                "min_price":   int(r[3]) if r[3] else None,
+                "max_price":   int(r[4]) if r[4] else None,
+                "priced_count": r[5] or 0, "source": "history",
+            }
+            for r in await cursor.fetchall()
+        ]
+
+        # --- Свежие из listings (последние 30 дней) ---
+        since_raw = (now - timedelta(days=30)).isoformat()
+        cursor = await db.execute("""
+            SELECT
+                strftime('%Y-W%W', created_at)                                  AS week,
+                COUNT(*)                                                         AS cnt,
+                ROUND(AVG(CASE WHEN price>0 THEN price ELSE NULL END), 0)       AS avg_price,
+                MIN(CASE WHEN price>0 THEN price ELSE NULL END)                  AS min_price,
+                MAX(CASE WHEN price>0 THEN price ELSE NULL END)                  AS max_price,
+                SUM(CASE WHEN price>0 THEN 1 ELSE 0 END)                         AS priced_cnt
+            FROM listings
+            WHERE msg_type='wts' AND is_spam=0 AND created_at>?
+              AND LOWER(TRIM(brand))=? AND LOWER(TRIM(product))=? AND LOWER(TRIM(model))=?
+            GROUP BY week ORDER BY week
+        """, (since_raw, b, p, m))
+        raw_rows = [
+            {
+                "week": r[0], "count": r[1] or 0,
+                "avg_price":   int(r[2]) if r[2] else None,
+                "min_price":   int(r[3]) if r[3] else None,
+                "max_price":   int(r[4]) if r[4] else None,
+                "priced_count": r[5] or 0, "source": "raw",
+            }
+            for r in await cursor.fetchall()
+        ]
+
+        # Объединяем (raw приоритетнее agg для одних и тех же недель)
+        raw_weeks = {r["week"] for r in raw_rows}
+        history   = [r for r in agg_rows if r["week"] not in raw_weeks] + raw_rows
+        history.sort(key=lambda x: x["week"])
+
+        # Тренд
+        priced     = [h for h in history if h["avg_price"] is not None]
+        trend      = "stable"
+        change_pct = 0.0
+        if len(priced) >= 2:
+            first_p = priced[0]["avg_price"]
+            last_p  = priced[-1]["avg_price"]
+            if first_p:
+                change_pct = round((last_p - first_p) / first_p * 100, 1)
+                trend = "rising" if change_pct > 3 else ("falling" if change_pct < -3 else "stable")
+
+        return {
+            "label":      " ".join(x for x in [brand, product, model] if x),
+            "brand":      brand, "product": product, "model": model,
+            "trend":      trend, "change_pct": change_pct,
+            "weeks_total": weeks,
+            "history":    history,
+        }
+
+
+async def get_analytics_timeline_extended(
+    msg_type: str = "all", days_raw: int = 30, weeks_total: int = 52
+) -> dict:
+    """Расширенный timeline: ежедневно за последние days_raw дней (из listings)
+    + понедельно за весь исторический период (из listings_daily_agg).
+    """
+    async with aiosqlite.connect(DB) as db:
+        now           = datetime.now()
+        since_raw     = (now - timedelta(days=days_raw)).isoformat()
+        since_agg     = (now - timedelta(weeks=weeks_total)).strftime('%Y-%m-%d')
+        cutoff_agg    = (now - timedelta(days=days_raw)).strftime('%Y-%m-%d')
+
+        # Daily (raw)
+        conditions = ["created_at > ?", "is_spam=0"]
+        params: list = [since_raw]
+        if msg_type in ("wtb", "wts", "service"):
+            conditions.append("msg_type=?")
+            params.append(msg_type)
+        where = " AND ".join(conditions)
+        cursor = await db.execute(
+            f"SELECT DATE(created_at) AS day, msg_type, COUNT(*) AS cnt "
+            f"FROM listings WHERE {where} GROUP BY day, msg_type ORDER BY day",
+            params
+        )
+        daily = [{"day": r[0], "msg_type": r[1], "cnt": r[2]} for r in await cursor.fetchall()]
+
+        # Weekly (agg)
+        agg_type_filter = ""
+        agg_extra: list = []
+        if msg_type in ("wtb", "wts", "service"):
+            agg_type_filter = "AND msg_type=?"
+            agg_extra = [msg_type]
+        cursor = await db.execute(f"""
+            SELECT
+                strftime('%Y-W%W', date) AS week,
+                msg_type,
+                SUM(count)               AS cnt,
+                CASE WHEN SUM(price_count)>0
+                     THEN ROUND(SUM(price_sum)/SUM(price_count), 0) ELSE NULL END AS avg_price
+            FROM listings_daily_agg
+            WHERE date >= ? AND date < ? {agg_type_filter}
+            GROUP BY week, msg_type ORDER BY week
+        """, [since_agg, cutoff_agg] + agg_extra)
+        weekly = [
+            {"week": r[0], "msg_type": r[1], "cnt": r[2],
+             "avg_price": int(r[3]) if r[3] else None}
+            for r in await cursor.fetchall()
+        ]
+
+        return {"daily": daily, "weekly": weekly}
+
+
+async def get_analytics_price_stats_v2(
+    category_id: int = 0, brand: str = "", product: str = "", days: int = 30
+) -> dict:
+    """Расширенная ценовая статистика WTS: добавлена медиана, P10, P90, кол-во без цены."""
+    async with aiosqlite.connect(DB) as db:
+        since = (datetime.now() - timedelta(days=days)).isoformat()
+        conditions = ["msg_type='wts'", "price>0", "is_spam=0", "created_at>?"]
+        params: list = [since]
+        if category_id:
+            conditions.append("category_id=?")
+            params.append(category_id)
+        if brand:
+            conditions.append("LOWER(brand)=LOWER(?)")
+            params.append(brand)
+        if product:
+            conditions.append("LOWER(product)=LOWER(?)")
+            params.append(product)
+        where = " AND ".join(conditions)
+
+        cursor = await db.execute(
+            f"SELECT MIN(price), AVG(price), MAX(price), COUNT(*) FROM listings WHERE {where}", params
+        )
+        row = await cursor.fetchone()
+        if not row or not row[3]:
+            return {"min": 0, "avg": 0, "max": 0,
+                    "median": 0, "p10": 0, "p90": 0,
+                    "count": 0, "no_price_count": 0}
+
+        count = row[3]
+        # Медиана (стандартный трюк для SQLite)
+        cursor = await db.execute(f"""
+            SELECT AVG(price) FROM (
+                SELECT price FROM listings WHERE {where}
+                ORDER BY price
+                LIMIT     2 - (? % 2)
+                OFFSET   (? - 1) / 2
+            )
+        """, params + [count, count])
+        mr = await cursor.fetchone()
+        median = round(mr[0]) if mr and mr[0] else 0
+
+        # P10
+        cursor = await db.execute(
+            f"SELECT price FROM listings WHERE {where} ORDER BY price LIMIT 1 OFFSET ?",
+            params + [max(0, int(count * 0.1))]
+        )
+        pr = await cursor.fetchone()
+        p10 = round(pr[0]) if pr else 0
+
+        # P90
+        cursor = await db.execute(
+            f"SELECT price FROM listings WHERE {where} ORDER BY price LIMIT 1 OFFSET ?",
+            params + [min(count - 1, int(count * 0.9))]
+        )
+        pr = await cursor.fetchone()
+        p90 = round(pr[0]) if pr else 0
+
+        # Кол-во объявлений WTS без цены
+        cond_no_price = ["msg_type='wts'", "is_spam=0", "(price IS NULL OR price=0)", "created_at>?"]
+        if category_id:
+            cond_no_price.append("category_id=?")
+        if brand:
+            cond_no_price.append("LOWER(brand)=LOWER(?)")
+        if product:
+            cond_no_price.append("LOWER(product)=LOWER(?)")
+        params_np = [since] + ([category_id] if category_id else []) + ([brand] if brand else []) + ([product] if product else [])
+        cursor = await db.execute(
+            f"SELECT COUNT(*) FROM listings WHERE {' AND '.join(cond_no_price)}", params_np
+        )
+        no_price = (await cursor.fetchone())[0] or 0
+
+        return {
+            "min": row[0] or 0, "avg": round(row[1] or 0), "max": row[2] or 0,
+            "median": median, "p10": p10, "p90": p90,
+            "count": count, "no_price_count": no_price,
+        }
+
+
+async def get_norm_cache(names: list) -> dict:
+    """Возвращает {raw_name: {...}} из кэша ИИ-нормализации для данных названий."""
+    if not names:
+        return {}
+    out = {}
+    async with aiosqlite.connect(DB) as db:
+        db.row_factory = aiosqlite.Row
+        CHUNK = 400
+        for i in range(0, len(names), CHUNK):
+            part = names[i:i + CHUNK]
+            ph = ",".join("?" * len(part))
+            cur = await db.execute(
+                f"SELECT * FROM parser_norm_cache WHERE raw_name IN ({ph})", part)
+            for r in await cur.fetchall():
+                out[r["raw_name"]] = {
+                    "valid": bool(r["valid"]), "category": r["category"],
+                    "brand": r["brand"], "product": r["product"],
+                    "variant": r["variant"], "is_accessory": bool(r["is_accessory"]),
+                    "in_stock": bool(r["in_stock"]), "reason": r["reason"],
+                }
+    return out
+
+
+async def save_norm_cache(mapping: dict) -> None:
+    """Сохраняет {raw_name: {...}} в кэш ИИ-нормализации."""
+    async with aiosqlite.connect(DB) as db:
+        for name, d in mapping.items():
+            await db.execute(
+                """INSERT OR REPLACE INTO parser_norm_cache
+                   (raw_name, valid, category, brand, product, variant,
+                    is_accessory, in_stock, reason, ts)
+                   VALUES (?,?,?,?,?,?,?,?,?,?)""",
+                (name, int(bool(d.get("valid"))), d.get("category", ""),
+                 d.get("brand", ""), d.get("product", ""), d.get("variant", ""),
+                 int(bool(d.get("is_accessory"))), int(bool(d.get("in_stock", True))),
+                 d.get("reason", ""), datetime.now().isoformat()))
+        await db.commit()
+
+
+async def norm_cache_size() -> int:
+    async with aiosqlite.connect(DB) as db:
+        cur = await db.execute("SELECT COUNT(*) FROM parser_norm_cache")
+        return (await cur.fetchone())[0]
+
+
+async def replace_suspicious_items(items: list) -> None:
+    """Полностью заменяет список подозрительных позиций (после экспорта)."""
+    async with aiosqlite.connect(DB) as db:
+        await db.execute("DELETE FROM parser_suspicious")
+        for it in items:
+            await db.execute(
+                """INSERT OR IGNORE INTO parser_suspicious
+                   (brand, category, full_name, supplier_price, our_price, reason, updated_at)
+                   VALUES (?,?,?,?,?,?,?)""",
+                (it.get('brand', ''), it.get('category', ''), it.get('full_name', ''),
+                 int(it.get('supplier_price') or 0), int(it.get('our_price') or 0),
+                 it.get('reason', ''), datetime.now().isoformat()))
+        await db.commit()
+
+
+async def get_suspicious_items() -> list:
+    """Список подозрительных позиций для ручной проверки."""
+    async with aiosqlite.connect(DB) as db:
+        db.row_factory = aiosqlite.Row
+        cur = await db.execute(
+            "SELECT * FROM parser_suspicious ORDER BY reason, full_name")
+        return [dict(r) for r in await cur.fetchall()]
+
+
+async def delete_suspicious_item(item_id: int) -> None:
+    async with aiosqlite.connect(DB) as db:
+        await db.execute("DELETE FROM parser_suspicious WHERE id=?", (item_id,))
+        await db.commit()
+
+
+async def get_parser_monitor() -> dict:
+    """Полный мониторинг парсера для отдельной страницы:
+    все источники со статусом + все поставщики в базе + сводка."""
+    async with aiosqlite.connect(DB) as db:
+        db.row_factory = aiosqlite.Row
+        now = datetime.now()
+
+        def _ago(ts):
+            if not ts:
+                return None
+            try:
+                dt = datetime.fromisoformat(ts)
+                return int((now - dt).total_seconds() // 60)
+            except Exception:
+                return None
+
+        # Все активные источники + позиции/свежесть по имени чата
+        cols = [c[1] for c in await (await db.execute("PRAGMA table_info(parser_sources)")).fetchall()]
+        has_err = "access_error" in cols
+        err_sel = "access_error" if has_err else "NULL AS access_error"
+        sources = []
+        cur = await db.execute(f"""
+            SELECT id, chat_id, chat_title, chat_username, source_type,
+                   is_active, {err_sel}, added_by
+            FROM parser_sources WHERE is_active=1 ORDER BY chat_title
+        """)
+        for s in await cur.fetchall():
+            c2 = await db.execute(
+                "SELECT COUNT(*) c, MAX(updated_at) last FROM parser_items WHERE supplier=?",
+                (s["chat_title"],))
+            row = await c2.fetchone()
+            cnt = row["c"] or 0
+            ago = _ago(row["last"])
+            if s["access_error"]:
+                status = "error"
+            elif cnt == 0:
+                status = "empty"
+            elif ago is not None and ago > 720:
+                status = "stale"
+            else:
+                status = "ok"
+            sources.append({
+                "id": s["id"], "chat_id": s["chat_id"], "title": s["chat_title"],
+                "username": s["chat_username"], "type": s["source_type"],
+                "items": cnt, "ago_min": ago, "status": status,
+                "error": s["access_error"],
+            })
+
+        # Все поставщики в parser_items
+        suppliers = []
+        cur = await db.execute("""
+            SELECT supplier, COUNT(*) c, MAX(updated_at) last,
+                   MIN(updated_at) first
+            FROM parser_items GROUP BY supplier ORDER BY c DESC
+        """)
+        known = {s["title"] for s in sources}
+        for r in await cur.fetchall():
+            suppliers.append({
+                "supplier": r["supplier"], "items": r["c"],
+                "ago_min": _ago(r["last"]),
+                "known": r["supplier"] in known,
+            })
+
+        total = (await (await db.execute("SELECT COUNT(*) FROM parser_items")).fetchone())[0] or 0
+        with_price = (await (await db.execute(
+            "SELECT COUNT(*) FROM parser_items WHERE our_price>0 OR supplier_price>0")).fetchone())[0] or 0
+
+        return {
+            "sources": sources,
+            "suppliers": suppliers,
+            "totals": {
+                "items": total,
+                "with_price": with_price,
+                "sources_active": len(sources),
+                "sources_ok": sum(1 for s in sources if s["status"] == "ok"),
+                "sources_problem": sum(1 for s in sources if s["status"] != "ok"),
+            },
+        }
+
+
+async def get_parser_stats_v2() -> dict:
+    """Расширенная статистика парсера: источники, разбивка по поставщикам, устаревшие."""
+    async with aiosqlite.connect(DB) as db:
+        now = datetime.now()
+
+        cursor = await db.execute("SELECT COUNT(*) FROM parser_items")
+        total_items = (await cursor.fetchone())[0] or 0
+
+        cursor = await db.execute(
+            "SELECT COUNT(*) FROM parser_items WHERE supplier_price>0 OR our_price>0"
+        )
+        items_with_price = (await cursor.fetchone())[0] or 0
+
+        cursor = await db.execute("SELECT COUNT(*) FROM parser_sources WHERE is_active=1")
+        sources_active = (await cursor.fetchone())[0] or 0
+
+        cursor = await db.execute("SELECT COUNT(*) FROM parser_sources WHERE is_active=0")
+        sources_inactive = (await cursor.fetchone())[0] or 0
+
+        cursor = await db.execute("SELECT MAX(updated_at) FROM parser_items")
+        row = await cursor.fetchone()
+        last_update_raw = row[0] if row and row[0] else None
+        last_update = None
+        if last_update_raw:
+            try:
+                dt = datetime.fromisoformat(last_update_raw)
+                last_update = dt.strftime('%d.%m.%Y %H:%M')
+            except Exception:
+                last_update = last_update_raw
+
+        # Разбивка по поставщикам
+        cursor = await db.execute("""
+            SELECT supplier, COUNT(*) AS cnt, MAX(updated_at) AS last_seen
+            FROM parser_items
+            GROUP BY supplier ORDER BY cnt DESC LIMIT 15
+        """)
+        by_supplier = []
+        stale_count = 0
+        for r in await cursor.fetchall():
+            ago_min = None
+            if r[2]:
+                try:
+                    dt = datetime.fromisoformat(r[2])
+                    ago_min = int((now - dt).total_seconds() / 60)
+                except Exception:
+                    pass
+            stale = ago_min is not None and ago_min > 1440
+            if stale:
+                stale_count += 1
+            by_supplier.append({
+                "supplier":       r[0] or "unknown",
+                "count":          r[1],
+                "updated_ago_min": ago_min,
+                "stale":          stale,
+            })
+
+        return {
+            "total_items":        total_items,
+            "items_with_price":   items_with_price,
+            "items_without_price": total_items - items_with_price,
+            "sources_active":     sources_active,
+            "sources_inactive":   sources_inactive,
+            "last_update":        last_update,
+            "by_supplier":        by_supplier,
+            "stale_sources_count": stale_count,
+        }
+
+
 async def search_listings(query: str, days: int = 30, limit: int = 50) -> list:
     """Поиск по листингам: бренд, модель, оригинальный текст"""
     async with aiosqlite.connect(DB) as db:
@@ -1240,12 +2033,22 @@ async def get_popular_positions(msg_type: str = "wtb", days: int = 30, limit: in
         return result
 
 
-async def add_blacklist(user_id: int, blocked_user_id: int, blocked_username: str = "", reason: str = ""):
+async def add_blacklist(user_id: int, blocked_user_id: int, blocked_username: str = "", reason: str = "", block_types: str = "both"):
     async with aiosqlite.connect(DB) as db:
-        await db.execute("""
-            INSERT INTO blacklist (user_id, blocked_user_id, blocked_username, reason, created_at)
-            VALUES (?, ?, ?, ?, ?)
-        """, (user_id, blocked_user_id, blocked_username, reason, datetime.now().isoformat()))
+        # check if already exist
+        cursor = await db.execute("SELECT id FROM blacklist WHERE user_id=? AND blocked_user_id=?",
+                                  (user_id, blocked_user_id))
+        row = await cursor.fetchone()
+        if row:
+            await db.execute(
+                "UPDATE blacklist SET block_types=? WHERE user_id=? AND blocked_user_id=?",
+                (block_types, user_id, blocked_user_id)
+            )
+        else:
+            await db.execute("""
+                INSERT INTO blacklist (user_id, blocked_user_id, blocked_username, reason, block_types, created_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+            """, (user_id, blocked_user_id, blocked_username, reason, block_types, datetime.now().isoformat()))
         await db.commit()
 
 
@@ -1263,11 +2066,34 @@ async def get_blacklist(user_id: int) -> list:
         return [dict(r) for r in await cursor.fetchall()]
 
 
-async def is_blacklisted(user_id: int, blocked_user_id: int) -> bool:
+async def is_blacklisted(user_id: int, blocked_user_id: int, msg_type: str = "both") -> bool:
+    """Check if user is blacklisted for a specific message type. msg_type: 'wtb', 'wts', or 'both'."""
     async with aiosqlite.connect(DB) as db:
-        cursor = await db.execute("SELECT 1 FROM blacklist WHERE user_id=? AND blocked_user_id=?",
-                                  (user_id, blocked_user_id))
-        return await cursor.fetchone() is not None
+        cursor = await db.execute(
+            "SELECT block_types FROM blacklist WHERE user_id=? AND blocked_user_id=?",
+            (user_id, blocked_user_id)
+        )
+        row = await cursor.fetchone()
+        if not row:
+            return False
+        bt = row[0] if row[0] else "both"
+        if bt == "both":
+            return True
+        if msg_type == "wtb" and bt in ("wtb", "both"):
+            return True
+        if msg_type == "wts" and bt in ("wts", "both"):
+            return True
+        return False
+
+
+async def update_blacklist_types(user_id: int, blocked_user_id: int, block_types: str):
+    """Update block_types for an existing blacklist entry."""
+    async with aiosqlite.connect(DB) as db:
+        await db.execute(
+            "UPDATE blacklist SET block_types=? WHERE user_id=? AND blocked_user_id=?",
+            (block_types, user_id, blocked_user_id)
+        )
+        await db.commit()
 
 
 async def submit_chat_request(user_id: int, link: str):
@@ -1397,12 +2223,20 @@ async def get_all_radar_users() -> list:
 
 
 async def cleanup_old_data():
-    """Удаляет листинги старше 30 дней"""
+    """Агрегирует листинги в вечную историю, затем удаляет сырые данные старше 30 дней.
+    После удаления запускает VACUUM для освобождения дискового пространства.
+    """
+    await aggregate_old_listings(cutoff_days=30)
     async with aiosqlite.connect(DB) as db:
         cutoff = (datetime.now() - timedelta(days=30)).isoformat()
         await db.execute("DELETE FROM listings WHERE created_at<?", (cutoff,))
         await db.execute("DELETE FROM admin_log WHERE created_at<?", (cutoff,))
         await db.commit()
+        # Освобождаем место после массового удаления (#17)
+        await db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    # VACUUM нужно вне транзакции
+    async with aiosqlite.connect(DB) as db:
+        await db.execute("VACUUM")
 
 
 async def save_admin_log(chat_id: int, chat_title: str, text_preview: str,
@@ -1513,10 +2347,39 @@ async def init_parser_tables():
             added_at TEXT DEFAULT CURRENT_TIMESTAMP,
             UNIQUE(chat_id, message_id)
         );
+        CREATE TABLE IF NOT EXISTS parser_norm_cache (
+            raw_name TEXT PRIMARY KEY,
+            valid INTEGER DEFAULT 1,
+            category TEXT DEFAULT '',
+            brand TEXT DEFAULT '',
+            product TEXT DEFAULT '',
+            variant TEXT DEFAULT '',
+            is_accessory INTEGER DEFAULT 0,
+            in_stock INTEGER DEFAULT 1,
+            reason TEXT DEFAULT '',
+            ts TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE IF NOT EXISTS parser_suspicious (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            brand TEXT DEFAULT '',
+            category TEXT DEFAULT '',
+            full_name TEXT DEFAULT '',
+            supplier_price INTEGER DEFAULT 0,
+            our_price INTEGER DEFAULT 0,
+            reason TEXT DEFAULT '',
+            updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(brand, category, full_name)
+        );
         """)
         # Migration: add sku_display if not exists
         try:
             await db.execute("ALTER TABLE parser_items ADD COLUMN sku_display TEXT DEFAULT ''")
+            await db.commit()
+        except Exception:
+            pass
+        # Migration: add added_by if not exists
+        try:
+            await db.execute("ALTER TABLE parser_sources ADD COLUMN added_by INTEGER DEFAULT 0")
             await db.commit()
         except Exception:
             pass
@@ -1539,19 +2402,41 @@ async def bulk_update_parser_sources_activity(active_ids: list):
 async def get_parser_sources() -> list:
     async with aiosqlite.connect(DB) as db:
         db.row_factory = aiosqlite.Row
-        cursor = await db.execute(
-            "SELECT * FROM parser_sources ORDER BY added_at DESC"
-        )
+        # Получаем данные о источниках и последнее время активности (когда парсер видел сообщение)
+        cursor = await db.execute("""
+            SELECT ps.*, 
+                   (SELECT MAX(created_at) FROM listings WHERE chat_id = ps.chat_id) as last_seen_at
+            FROM parser_sources ps
+            ORDER BY ps.added_at DESC
+        """)
         return [dict(r) for r in await cursor.fetchall()]
 
 
-async def add_parser_source(chat_id: int, chat_title: str, chat_username: str = '', source_type: str = 'new') -> bool:
+async def add_parser_source(chat_id: int | None, chat_title: str, chat_username: str = '', source_type: str = 'new', added_by: int = 0) -> bool:
     try:
         async with aiosqlite.connect(DB) as db:
             await db.execute(
-                "INSERT OR IGNORE INTO parser_sources (chat_id, chat_title, chat_username, source_type) VALUES (?, ?, ?, ?)",
-                (chat_id, chat_title, chat_username, source_type)
+                "INSERT OR IGNORE INTO parser_sources (chat_id, chat_title, chat_username, source_type, added_by) VALUES (?, ?, ?, ?, ?)",
+                (chat_id, chat_title, chat_username, source_type, added_by)
             )
+            await db.commit()
+        return True
+    except Exception:
+        return False
+
+async def get_user_parser_sources(user_id: int) -> list:
+    from config import ADMIN_IDS
+    async with aiosqlite.connect(DB) as db:
+        db.row_factory = aiosqlite.Row
+        if user_id in ADMIN_IDS:
+            cursor = await db.execute("SELECT * FROM parser_sources WHERE added_by > 0 ORDER BY added_at DESC")
+        else:
+            cursor = await db.execute("SELECT * FROM parser_sources WHERE added_by=? ORDER BY added_at DESC", (user_id,))
+        return [dict(r) for r in await cursor.fetchall()]
+async def delete_parser_source(source_id: int) -> bool:
+    try:
+        async with aiosqlite.connect(DB) as db:
+            await db.execute("DELETE FROM parser_sources WHERE id=?", (source_id,))
             await db.commit()
         return True
     except Exception:
@@ -1698,7 +2583,7 @@ async def toggle_parser_link_active(link_id: int, is_active: bool) -> bool:
 async def is_parser_source(chat_id: int) -> bool:
     async with aiosqlite.connect(DB) as db:
         cursor = await db.execute(
-            "SELECT 1 FROM parser_sources WHERE chat_id=? AND is_active=1", (chat_id,)
+            "SELECT 1 FROM parser_sources WHERE chat_id=? AND is_active=1 AND source_type != 'radar'", (chat_id,)
         )
         return await cursor.fetchone() is not None
 
@@ -2108,9 +2993,249 @@ async def get_request_history(user_id: int) -> list:
     async with aiosqlite.connect(DB) as db:
         db.row_factory = aiosqlite.Row
         cursor = await db.execute(
-            """SELECT DISTINCT brand, product, model, storage FROM request_history
-               WHERE user_id=? ORDER BY MAX(used_at) DESC LIMIT 100""",
+            """SELECT brand, product, model, storage FROM request_history
+               WHERE user_id=? GROUP BY brand, product, model, storage ORDER BY MAX(used_at) DESC LIMIT 100""",
             (user_id,)
         )
         rows = await cursor.fetchall()
         return [dict(r) for r in rows]
+
+
+# ============================================================
+# КАСТОМНЫЕ ЧАТЫ ПОЛЬЗОВАТЕЛЯ (модуль Запросы)
+# ============================================================
+
+async def init_user_chats_table():
+    async with aiosqlite.connect(DB) as db:
+        await db.executescript("""
+        CREATE TABLE IF NOT EXISTS user_chats (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            username TEXT DEFAULT '',
+            title TEXT DEFAULT '',
+            created_at TEXT DEFAULT ''
+        );
+        CREATE INDEX IF NOT EXISTS idx_user_chats_uid ON user_chats(user_id);
+        """)
+        await db.commit()
+
+
+async def get_user_chats(user_id: int) -> list:
+    async with aiosqlite.connect(DB) as db:
+        db.row_factory = aiosqlite.Row
+        cursor = await db.execute(
+            "SELECT * FROM user_chats WHERE user_id=? ORDER BY created_at ASC",
+            (user_id,)
+        )
+        rows = await cursor.fetchall()
+        return [dict(r) for r in rows]
+
+
+async def add_user_chat(user_id: int, username: str, title: str) -> int:
+    username = username.lstrip('@').strip()
+    async with aiosqlite.connect(DB) as db:
+        cursor = await db.execute(
+            "INSERT INTO user_chats (user_id, username, title, created_at) VALUES (?,?,?,?)",
+            (user_id, username, title, datetime.now().isoformat())
+        )
+        await db.commit()
+        return cursor.lastrowid
+
+
+async def update_user_chat(chat_id: int, user_id: int, username: str, title: str) -> bool:
+    username = username.lstrip('@').strip()
+    async with aiosqlite.connect(DB) as db:
+        await db.execute(
+            "UPDATE user_chats SET username=?, title=? WHERE id=? AND user_id=?",
+            (username, title, chat_id, user_id)
+        )
+        await db.commit()
+    return True
+
+
+async def delete_user_chat(chat_id: int, user_id: int) -> bool:
+    async with aiosqlite.connect(DB) as db:
+        await db.execute("DELETE FROM user_chats WHERE id=? AND user_id=?", (chat_id, user_id))
+        await db.commit()
+    return True
+
+
+async def rename_saved_request(req_id: int, user_id: int, name: str) -> bool:
+    async with aiosqlite.connect(DB) as db:
+        await db.execute(
+            "UPDATE saved_requests SET name=? WHERE id=? AND user_id=?",
+            (name, req_id, user_id)
+        )
+        await db.commit()
+    return True
+
+
+# ============================================================
+# МОНИТОРИНГ ЗАПРОСОВ (request_sessions / request_responses)
+# ============================================================
+
+async def init_request_monitoring_tables():
+    async with aiosqlite.connect(DB) as db:
+        await db.executescript("""
+        CREATE TABLE IF NOT EXISTS request_sessions (
+            id          INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id     INTEGER NOT NULL,
+            name        TEXT DEFAULT '',
+            text        TEXT DEFAULT '',
+            items_json  TEXT DEFAULT '[]',
+            chats_json  TEXT DEFAULT '[]',
+            sent_at     TEXT DEFAULT '',
+            expires_at  TEXT DEFAULT '',
+            status      TEXT DEFAULT 'active'
+        );
+        CREATE TABLE IF NOT EXISTS request_responses (
+            id               INTEGER PRIMARY KEY AUTOINCREMENT,
+            session_id       INTEGER NOT NULL,
+            sender_id        INTEGER DEFAULT 0,
+            sender_username  TEXT DEFAULT '',
+            sender_name      TEXT DEFAULT '',
+            text             TEXT DEFAULT '',
+            price            REAL DEFAULT 0,
+            currency         TEXT DEFAULT 'RUB',
+            tg_message_id    INTEGER DEFAULT 0,
+            received_at      TEXT DEFAULT '',
+            notified         INTEGER DEFAULT 0
+        );
+        CREATE INDEX IF NOT EXISTS idx_rsessions_user ON request_sessions(user_id, status);
+        CREATE INDEX IF NOT EXISTS idx_rresponses_session ON request_responses(session_id);
+        """)
+        await db.commit()
+
+
+async def create_request_session(user_id: int, name: str, text: str,
+                                  items: list, chats: list,
+                                  duration_minutes: int = 10) -> int:
+    now = datetime.now()
+    expires = now + timedelta(minutes=duration_minutes)
+    async with aiosqlite.connect(DB) as db:
+        cursor = await db.execute(
+            """INSERT INTO request_sessions
+               (user_id, name, text, items_json, chats_json, sent_at, expires_at, status)
+               VALUES (?,?,?,?,?,?,?,'active')""",
+            (user_id, name, text,
+             json.dumps(items, ensure_ascii=False),
+             json.dumps(chats, ensure_ascii=False),
+             now.isoformat(), expires.isoformat())
+        )
+        await db.commit()
+        return cursor.lastrowid
+
+
+async def get_active_request_sessions(user_id: int) -> list:
+    now = datetime.now().isoformat()
+    async with aiosqlite.connect(DB) as db:
+        db.row_factory = aiosqlite.Row
+        cursor = await db.execute(
+            """SELECT * FROM request_sessions
+               WHERE user_id=? AND status='active' AND expires_at > ?
+               ORDER BY sent_at DESC""",
+            (user_id, now)
+        )
+        rows = await cursor.fetchall()
+        result = []
+        for r in rows:
+            d = dict(r)
+            d['items'] = json.loads(d.get('items_json', '[]'))
+            d['chats'] = json.loads(d.get('chats_json', '[]'))
+            result.append(d)
+        return result
+
+
+async def get_all_active_sessions() -> list:
+    """Все активные сессии всех пользователей (для воркера)."""
+    now = datetime.now().isoformat()
+    async with aiosqlite.connect(DB) as db:
+        db.row_factory = aiosqlite.Row
+        cursor = await db.execute(
+            "SELECT * FROM request_sessions WHERE status='active' AND expires_at > ?",
+            (now,)
+        )
+        rows = await cursor.fetchall()
+        return [dict(r) for r in rows]
+
+
+async def close_request_session(session_id: int):
+    async with aiosqlite.connect(DB) as db:
+        await db.execute(
+            "UPDATE request_sessions SET status='closed' WHERE id=?",
+            (session_id,)
+        )
+        await db.commit()
+
+
+async def save_request_response(session_id: int, sender_id: int,
+                                 sender_username: str, sender_name: str,
+                                 text: str, price: float, tg_message_id: int) -> int:
+    async with aiosqlite.connect(DB) as db:
+        cursor = await db.execute(
+            """INSERT INTO request_responses
+               (session_id, sender_id, sender_username, sender_name, text,
+                price, tg_message_id, received_at, notified)
+               VALUES (?,?,?,?,?,?,?,?,0)""",
+            (session_id, sender_id, sender_username, sender_name,
+             text, price, tg_message_id, datetime.now().isoformat())
+        )
+        await db.commit()
+        return cursor.lastrowid
+
+
+async def has_response_from_sender(session_id: int, sender_id: int,
+                                    tg_message_id: int) -> bool:
+    """Проверяем: уже обрабатывали это сообщение?"""
+    async with aiosqlite.connect(DB) as db:
+        cursor = await db.execute(
+            "SELECT id FROM request_responses WHERE session_id=? AND tg_message_id=?",
+            (session_id, tg_message_id)
+        )
+        return await cursor.fetchone() is not None
+
+
+async def get_session_responses(session_id: int) -> list:
+    async with aiosqlite.connect(DB) as db:
+        db.row_factory = aiosqlite.Row
+        cursor = await db.execute(
+            """SELECT * FROM request_responses WHERE session_id=?
+               ORDER BY price ASC, received_at ASC""",
+            (session_id,)
+        )
+        rows = await cursor.fetchall()
+        return [dict(r) for r in rows]
+
+
+async def get_request_session(session_id: int) -> dict | None:
+    async with aiosqlite.connect(DB) as db:
+        db.row_factory = aiosqlite.Row
+        cursor = await db.execute(
+            "SELECT * FROM request_sessions WHERE id=?", (session_id,)
+        )
+        row = await cursor.fetchone()
+        if row:
+            d = dict(row)
+            d['items'] = json.loads(d.get('items_json', '[]'))
+            d['chats'] = json.loads(d.get('chats_json', '[]'))
+            return d
+        return None
+
+
+from datetime import datetime, timedelta
+
+async def check_recent_duplicate(sender_id: int, msg_type: str, raw_text: str, window_seconds: int = 86400) -> bool:
+    """#5: Дедупликация БЕЗ привязки к chat_id — один пост в 3 чата = 1 запись.
+    WTS: проверяем за 24 часа (один продавец обычно обновляет прайс раз в день).
+    WTB: проверяем за window_seconds (по умолчанию 24 часа).
+    """
+    if not sender_id or not raw_text:
+        return False
+    async with aiosqlite.connect(DB) as db:
+        cutoff = (datetime.now() - timedelta(seconds=window_seconds)).isoformat()
+        cursor = await db.execute(
+            "SELECT id FROM listings WHERE sender_id=? AND msg_type=? AND raw_text=? AND created_at > ? LIMIT 1",
+            (sender_id, msg_type, raw_text, cutoff)
+        )
+        row = await cursor.fetchone()
+        return bool(row)

@@ -98,15 +98,34 @@ BRANDS = {
                     "13 Pro": ["13 pro", "13 про"],
                     "13 Mini": ["13 mini", "13 мини"],
                     "13": ["iphone 13", "айфон 13"],
-                    "12 Pro Max": ["12 pro max", "12пм", "12 про макс"],
-                    "12 Pro": ["12 pro", "12 про"],
-                    "12 Mini": ["12 mini", "12 мини"],
-                    "12": ["iphone 12", "айфон 12"],
-                    "11 Pro Max": ["11 pro max", "11 про макс"],
-                    "11 Pro": ["11 pro", "11 про"],
-                    "11": ["iphone 11", "айфон 11"],
                     "SE": ["iphone se", "айфон se", "айфон се"],
-                }
+                },
+                # Финитные цвета Apple по каждой модели (для канона/валидации вариантов).
+                # Старьё (iPhone 11/12 и ниже) не продаём — из моделей убрано.
+                "colors": {
+                    "17 Pro Max": ["Cosmic Orange", "Deep Blue", "Silver"],
+                    "17 Pro": ["Cosmic Orange", "Deep Blue", "Silver"],
+                    "17 Air": ["Space Black", "Cloud White", "Light Gold", "Sky Blue"],
+                    "17": ["Black", "White", "Sage", "Mist Blue", "Lavender"],
+                    "16 Pro Max": ["Black Titanium", "Natural Titanium", "White Titanium", "Desert Titanium"],
+                    "16 Pro": ["Black Titanium", "Natural Titanium", "White Titanium", "Desert Titanium"],
+                    "16 Plus": ["Black", "White", "Pink", "Teal", "Ultramarine"],
+                    "16E": ["Black", "White"],
+                    "16": ["Black", "White", "Pink", "Teal", "Ultramarine"],
+                    "15 Pro Max": ["Black Titanium", "White Titanium", "Natural Titanium", "Blue Titanium"],
+                    "15 Pro": ["Black Titanium", "White Titanium", "Natural Titanium", "Blue Titanium"],
+                    "15 Plus": ["Black", "Blue", "Green", "Yellow", "Pink"],
+                    "15": ["Black", "Blue", "Green", "Yellow", "Pink"],
+                    "14 Pro Max": ["Space Black", "Silver", "Gold", "Deep Purple"],
+                    "14 Pro": ["Space Black", "Silver", "Gold", "Deep Purple"],
+                    "14 Plus": ["Midnight", "Purple", "Starlight", "Blue", "Yellow", "Red"],
+                    "14": ["Midnight", "Purple", "Starlight", "Blue", "Yellow", "Red"],
+                    "13 Pro Max": ["Graphite", "Gold", "Silver", "Sierra Blue", "Alpine Green"],
+                    "13 Pro": ["Graphite", "Gold", "Silver", "Sierra Blue", "Alpine Green"],
+                    "13 Mini": ["Pink", "Blue", "Midnight", "Starlight", "Green", "Red"],
+                    "13": ["Pink", "Blue", "Midnight", "Starlight", "Green", "Red"],
+                    "SE": ["Midnight", "Starlight", "Red"],
+                },
             },
             "iPad": {
                 "aliases": ["ipad", "айпад", "айпэд", "ipro", "pad mini", "pad pro", "айпад мини", "айпад про"],
@@ -116,8 +135,12 @@ BRANDS = {
                     "Pro 11 M5": ["pro 11 m5", "про 11 м5", "ipro 11 m5", "ipad pro 11 m5", "ipro 11"],
                     "Pro 13 M4": ["pro 13 m4", "про 13 м4", "ipad pro 13"],
                     "Pro 11 M4": ["pro 11 m4", "про 11 м4", "ipad pro 11 m4", "ipad pro 11"],
-                    "Air 13 M3": ["air 13 m3", "ipad air 13", "эир 13 м3"],
-                    "Air 11 M3": ["air 11 m3", "ipad air 11", "эир 11 м3"],
+                    "Air 13 M4": ["air 13 m4", "ipad air 13 m4", "air 13 (m4"],
+                    "Air 11 M4": ["air 11 m4", "ipad air 11 m4", "air 11 (m4"],
+                    "Air 13 M3": ["air 13 m3", "ipad air 13 m3", "air 13 (m3"],
+                    "Air 11 M3": ["air 11 m3", "ipad air 11 m3", "air 11 (m3"],
+                    "Air 13 M2": ["air 13 m2", "ipad air 13 m2", "air 13 (m2", "ipad air 13"],
+                    "Air 11 M2": ["air 11 m2", "ipad air 11 m2", "air 11 (m2", "ipad air 11"],
                     "Mini 7": ["mini 7", "мини 7", "pad mini 7", "ipad mini 7", "mini 7 2024"],
                     "Mini 6": ["mini 6", "мини 6", "ipad mini 6"],
                     "11": ["ipad 11", "айпад 11", "ipad 11 2025", "11 поколение", "md4"],
@@ -138,33 +161,36 @@ BRANDS = {
                 "aliases": ["macbook", "макбук", "мак бук"],
                 "category": "Компьютеры",
                 "models": {
-                    "Pro 16 M5 Max": ["pro 16 m5 max", "про 16 м5 макс"],
-                    "Pro 16 M5 Pro": ["pro 16 m5 pro", "про 16 м5 про"],
-                    "Pro 16 M5": ["pro 16 m5", "про 16 м5"],
-                    "Pro 16 M4 Pro": ["pro 16 m4 pro", "про 16 м4 про"],
-                    "Pro 16 M4 Max": ["pro 16 m4 max", "про 16 м4 макс"],
-                    "Pro 16 M4": ["pro 16 m4", "про 16 м4"],
-                    "Pro 16 M3 Pro": ["pro 16 m3 pro", "про 16 м3 про"],
-                    "Pro 16 M3 Max": ["pro 16 m3 max", "про 16 м3 макс"],
-                    "Pro 16 M3": ["pro 16 m3", "про 16 м3", "pro 16"],
-                    "Pro 16 M1": ["pro 16 m1", "про 16 м1"],
-                    "Pro 14 M5 Pro": ["pro 14 m5 pro", "про 14 м5 про"],
-                    "Pro 14 M5 Max": ["pro 14 m5 max", "про 14 м5 макс"],
-                    "Pro 14 M5": ["pro 14 m5", "про 14 м5"],
-                    "Pro 14 M4 Pro": ["pro 14 m4 pro", "про 14 м4 про"],
-                    "Pro 14 M4 Max": ["pro 14 m4 max", "про 14 м4 макс"],
-                    "Pro 14 M4": ["pro 14 m4", "про 14 м4"],
-                    "Pro 14 M3 Pro": ["pro 14 m3 pro", "про 14 м3 про"],
-                    "Pro 14 M3 Max": ["pro 14 m3 max", "про 14 м3 макс"],
-                    "Pro 14 M3": ["pro 14 m3", "про 14 м3", "pro 14"],
-                    "Pro 14 M1": ["pro 14 m1", "про 14 м1"],
-                    "Air 15 M4": ["air 15 m4", "air 15 (m4", "macbook air 15 m4", "macbook air 15", "air 15", "эир 15 м4"],
-                    "Air 15 M3": ["air 15 m3", "macbook air 15 m3", "air 15 (m3"],
-                    "Air 15 M2": ["air 15 m2", "macbook air 15 m2", "air 15 (m2"],
-                    "Air 13 M4": ["air 13 m4", "air 13 (m4", "macbook air 13 m4", "macbook air 13", "air 13", "эир 13 м4"],
-                    "Air 13 M3": ["air 13 m3", "air 13 (m3", "macbook air 13 m3"],
-                    "Air 13 M2": ["air 13 m2", "air 13 (m2", "macbook air 13 m2"],
-                    "Air 13 M1": ["air 13 m1", "air 13 (m1", "macbook air 13 m1"],
+                    "Pro 16 M5 Max": ["pro 16 m5 max", "про 16 м5 макс", "16 pro m5 max"],
+                    "Pro 16 M5 Pro": ["pro 16 m5 pro", "про 16 м5 про", "16 pro m5 pro"],
+                    "Pro 16 M5": ["pro 16 m5", "про 16 м5", "16 pro m5"],
+                    "Pro 16 M4 Pro": ["pro 16 m4 pro", "про 16 м4 про", "16 pro m4 pro", "16 m4 pro"],
+                    "Pro 16 M4 Max": ["pro 16 m4 max", "про 16 м4 макс", "16 pro m4 max", "16 m4 max"],
+                    "Pro 16 M4": ["pro 16 m4", "про 16 м4", "16 pro m4", "16 m4"],
+                    "Pro 16 M3 Pro": ["pro 16 m3 pro", "про 16 м3 про", "16 pro m3 pro"],
+                    "Pro 16 M3 Max": ["pro 16 m3 max", "про 16 м3 макс", "16 pro m3 max"],
+                    "Pro 16 M3": ["pro 16 m3", "про 16 м3", "pro 16", "16 pro m3"],
+                    "Pro 16 M1": ["pro 16 m1", "про 16 м1", "16 pro m1"],
+                    "Pro 14 M5 Pro": ["pro 14 m5 pro", "про 14 м5 про", "14 pro m5 pro"],
+                    "Pro 14 M5 Max": ["pro 14 m5 max", "про 14 м5 макс", "14 pro m5 max"],
+                    "Pro 14 M5": ["pro 14 m5", "про 14 м5", "14 pro m5"],
+                    "Pro 14 M4 Pro": ["pro 14 m4 pro", "про 14 м4 про", "14 pro m4 pro", "14 m4 pro"],
+                    "Pro 14 M4 Max": ["pro 14 m4 max", "про 14 м4 макс", "14 pro m4 max", "14 m4 max"],
+                    "Pro 14 M4": ["pro 14 m4", "про 14 м4", "14 pro m4", "14 m4"],
+                    "Pro 14 M3 Pro": ["pro 14 m3 pro", "про 14 м3 про", "14 pro m3 pro"],
+                    "Pro 14 M3 Max": ["pro 14 m3 max", "про 14 м3 макс", "14 pro m3 max"],
+                    "Pro 14 M3": ["pro 14 m3", "про 14 м3", "pro 14", "14 pro m3"],
+                    "Pro 14 M1": ["pro 14 m1", "про 14 м1", "14 pro m1"],
+                    "Air 15 M5": ["air 15 m5", "air 15 (m5", "macbook air 15 m5", "15 m5"],
+                    "Air 13 M5": ["air 13 m5", "air 13 (m5", "macbook air 13 m5", "13 m5"],
+                    "Air 15 M4": ["air 15 m4", "air 15 (m4", "macbook air 15 m4", "macbook air 15", "air 15", "эир 15 м4", "15 m4"],
+                    "Air 15 M3": ["air 15 m3", "macbook air 15 m3", "air 15 (m3", "15 m3"],
+                    "Air 15 M2": ["air 15 m2", "macbook air 15 m2", "air 15 (m2", "15 m2"],
+                    "Air 13 M4": ["air 13 m4", "air 13 (m4", "macbook air 13 m4", "macbook air 13", "air 13", "эир 13 м4", "13 m4"],
+                    "Air 13 M3": ["air 13 m3", "air 13 (m3", "macbook air 13 m3", "13 m3"],
+                    "Air 13 M2": ["air 13 m2", "air 13 (m2", "macbook air 13 m2", "13 m2"],
+                    "Air 13 M1": ["air 13 m1", "air 13 (m1", "macbook air 13 m1", "13 m1"],
+                    "NEO": ["neo"],
                 }
             },
             "EarPods": {
@@ -188,15 +214,19 @@ BRANDS = {
                 }
             },
             "Apple Watch": {
-                "aliases": ["apple watch", "эпл вотч", "часы apple", "iwatch", "watch ultra", "watch series"],
+                "aliases": ["apple watch", "эпл вотч", "часы apple", "iwatch", "watch ultra", "watch series", "watch se", "watch s"],
                 "category": "Часы",
                 "models": {
+                    "Ultra 3": ["watch ultra 3", "ultra 3", "ультра 3"],
                     "Ultra 2": ["watch ultra 2", "ultra 2", "ультра 2"],
                     "Ultra": ["watch ultra", "ультра"],
-                    "Series 11": ["series 11", "watch 11", "aw11", "s11 ", " s11 ", "series11", "apple watch 11", "s11\t"],
-                    "Series 10": ["series 10", "watch 10", "s10 ", " s10 ", "series10", "s10\t"],
-                    "SE 3": ["watch se 3", "watch se3", "se3", "watch se (3", "watch se 2025"],
-                    "SE 2": ["watch se 2", "watch se2", "se 2", "se2"],
+                    "Series 11": ["series 11", "watch 11", "aw11", "s11 ", " s11 ", "series11", "apple watch 11", "s11\t", "s11"],
+                    "Series 10": ["series 10", "watch 10", "s10 ", " s10 ", "series10", "s10\t", "s10"],
+                    "Series 9": ["series 9", "watch 9", "s9 ", " s9 ", "series9", "s9\t", "s9"],
+                    "Series 8": ["series 8", "watch 8", "s8 ", " s8 ", "series8", "s8\t", "s8"],
+                    "Series 7": ["series 7", "watch 7", "s7 ", " s7 ", "series7", "s7\t", "s7"],
+                    "SE 3": ["watch se 3", "watch se3", "se3", "watch se (3", "watch se 2025", "se 2025"],
+                    "SE 2": ["watch se 2", "watch se2", "se 2", "se2", "watch se (2", "watch se 2024", "watch se 2023", "watch se 2022", "se 2024", "se 2023", "se 2022"],
                 }
             },
             "Mac Mini": {
@@ -233,7 +263,7 @@ BRANDS = {
             },
             "Apple TV": {
                 "aliases": ["apple tv", "эпл тв"],
-                "category": "Остальное",
+                "category": "Умный дом",
                 "models": {
                     "4K": ["apple tv 4k", "эпл тв 4к"],
                 }
@@ -245,6 +275,32 @@ BRANDS = {
                     "Mini": ["homepod mini", "хоумпод мини"],
                     "2": ["homepod 2"],
                 }
+            },
+            "Studio Display": {
+                "aliases": ["studio display", "apple display 27", "apple display series"],
+                "category": "Мониторы",
+                "models": {
+                    "Nano-Texture Glass": ["nano glass", "nano-texture", "нанотекстур", "nano glass"],
+                    "Standard Glass": ["standart glass", "standard glass", "стандарт", "standard"],
+                }
+            },
+            "Pro Display XDR": {
+                "aliases": ["pro display xdr", "pro display", "display xdr"],
+                "category": "Мониторы",
+                "models": {
+                    "Nano-Texture Glass": ["nano glass", "nano-texture"],
+                    "Standard Glass": ["standard glass", "стандарт"],
+                }
+            },
+            "Pro Stand": {
+                "aliases": ["pro stand", "apple pro stand", "apple stand"],
+                "category": "Аксессуары",
+                "models": {}
+            },
+            "VESA Mount": {
+                "aliases": ["vesa mount", "apple vesa mount", "vesa adapter"],
+                "category": "Аксессуары",
+                "models": {}
             },
             "AirTag": {
                 "aliases": ["airtag", "аиртаг", "эиртаг", "метка apple", "air tag"],
@@ -277,6 +333,10 @@ BRANDS = {
                 "models": {
                     "Touch ID Numeric": ["touch id numeric", "numeric", "с цифровым блоком"],
                     "Touch ID": ["touch id", "тач айди"],
+                    "iPad Pro 13": ["ipad pro 13", "pro 13", "ipad 13 pro"],
+                    "iPad Pro 11": ["ipad pro 11", "pro 11", "ipad 11 pro"],
+                    "iPad Air 13": ["ipad air 13", "air 13", "ipad 13 air"],
+                    "iPad Air 11": ["ipad air 11", "air 11", "ipad 11 air"],
                 }
             },
             "Power Adapter": {
@@ -326,6 +386,7 @@ BRANDS = {
                 "models": {
                     "13": ["oneplus 13", "один плюс 13"],
                     "15": ["oneplus 15", "один плюс 15"],
+                    "15R": ["oneplus 15r", "15r"],
                     "13R": ["oneplus 13r", "13r"],
                     "12R": ["oneplus 12r", "12r"],
                     "12": ["oneplus 12", "один плюс 12"],
@@ -346,8 +407,34 @@ BRANDS = {
     "Samsung": {
         "aliases": ["samsung", "самсунг", "самс", "галакси", "galaxy"],
         "products": {
+            "Power Adapter": {
+                "aliases": ["блок samsung", "зарядка samsung", "power adapter", "адаптер samsung"],
+                "category": "Аксессуары",
+                "models": {
+                    "45W": ["45w", "45 w", "45вт", "45 вт"],
+                    "25W": ["25w", "25 w", "25вт", "25 вт"],
+                }
+            },
+            "TV": {
+                "aliases": ["samsung qe", "samsung ue", "qe85", "qe83", "qe77", "qe75", "qe65", "qe55", "qe50", "qe43", "qe32", "ue85", "ue55"],
+                "category": "Телевизоры",
+                "models": {}
+            },
+            "Soundbars": {
+                "aliases": ["samsung hw-", "hw-b650f", "hw-b750f", "hw-q930f"],
+                "category": "Саундбары",
+                "models": {}
+            },
+
+            "Earphones": {
+                "aliases": ["samsung earphones", "наушники samsung", "наушники type-c", "наушники akg"],
+                "category": "Наушники",
+                "models": {
+                    "Type-C": ["type-c", "type c"],
+                }
+            },
             "Galaxy S": {
-                "aliases": ["galaxy s", "галакси с", "галакси s", "samsung s ", " s2", " s24", " s25", " s26"],
+                "aliases": ["galaxy s", "галакси с", "галакси s", "samsung s", "s10", "s20", "s21", "s22", "s23", "s24", "s25", "s26"],
                 "category": "Телефоны",
                 "models": {
                     "S26 Ultra": ["s26 ultra", "с26 ультра", "s26u"],
@@ -362,16 +449,28 @@ BRANDS = {
                     "S24 FE": ["s24 fe", "с24 фе"],
                     "S24+": ["s24+", "s24 plus", "с24+"],
                     "S24": ["s24 ", "с24 ", "galaxy s24"],
+                    "S23 Ultra": ["s23 ultra", "с23 ультра", "s23u"],
+                    "S23 FE": ["s23 fe", "с23 фе"],
+                    "S23+": ["s23+", "s23 plus", "с23+"],
+                    "S23": ["s23 ", "с23 ", "galaxy s23"],
+                    "S22 Ultra": ["s22 ultra", "с22 ультра", "s22u"],
+                    "S22+": ["s22+", "s22 plus", "с22+"],
+                    "S22": ["s22 ", "с22 ", "galaxy s22"],
+                    "S21 FE": ["s21 fe", "с21 фе", "s21fe"],
+                    "S21 Ultra": ["s21 ultra", "с21 ультра", "s21u"],
+                    "S21+": ["s21+", "s21 plus", "с21+"],
+                    "S21": ["s21 ", "с21 ", "galaxy s21"],
                 }
             },
             "Galaxy A": {
-                "aliases": ["galaxy a", "галакси а", "samsung a", "самсунг a"],
+                "aliases": ["galaxy a", "галакси а", "samsung a", "самсунг a", "a15", "a16", "a17", "a25", "a26", "a35", "a36", "a55", "a56"],
                 "category": "Телефоны",
                 "models": {
                     "A56": ["galaxy a56", "a56", "а56"],
                     "A55": ["galaxy a55", "a55", "а55"],
                     "A36": ["galaxy a36", "a36", "а36"],
                     "A35": ["galaxy a35", "a35", "а35"],
+                    "A26": ["galaxy a26", "a26", "а26"],
                     "A17": ["galaxy a17", "a17", "а17"],
                     "A16": ["galaxy a16", "a16", "а16"],
                     "A15": ["galaxy a15", "a15", "а15"],
@@ -401,13 +500,18 @@ BRANDS = {
                 }
             },
             "Galaxy Watch": {
-                "aliases": ["galaxy watch", "галакси вотч"],
+                "aliases": ["galaxy watch", "галакси вотч", "samsung watch", "galaxy active"],
                 "category": "Часы",
                 "models": {
-                    "Ultra 2025": ["watch ultra 2025", "ultra 2025", "sm-l705"],
-                    "Ultra": ["galaxy watch ultra", "вотч ультра"],
-                    "8": ["watch 8", "вотч 8", "sm-l330"],
+                    "Ultra": ["watch ultra", "вотч ультра"],
+                    "8 Classic": ["watch 8 classic", "8 classic"],
+                    "8": ["watch 8", "вотч 8"],
+                    "7 Classic": ["watch 7 classic", "7 classic"],
                     "7": ["watch 7", "вотч 7"],
+                    "6 Classic": ["watch 6 classic", "series 6 classic", "6 classic"],
+                    "6": ["watch 6", "вотч 6"],
+                    "5 Pro": ["watch 5 pro", "5 pro"],
+                    "5": ["watch 5", "вотч 5"],
                     "FE": ["watch fe", "вотч фе"],
                 }
             },
@@ -433,7 +537,7 @@ BRANDS = {
     },
 
     "Xiaomi": {
-        "aliases": ["xiaomi", "сяоми", "ксиаоми", "миша", "xiomi", "redmi", "редми", "poco", "поко"],
+        "aliases": ["xiaomi", "сяоми", "ксиаоми", "ксиоми", "миша", "xiomi", "redmi", "редми", "poco", "поко", "mi ", "black shark"],
         "products": {
             "Xiaomi": {
                 "aliases": ["xiaomi", "сяоми", "xiomi"],
@@ -454,6 +558,31 @@ BRANDS = {
                     "14 Pro": ["xiaomi 14 pro", "сяоми 14 про"],
                     "14": ["xiaomi 14", "сяоми 14"],
                 }
+            },
+            "TV": {
+                "aliases": ["xiaomi tv", "tv a pro", "tv a32", "tv a43", "tv a50", "tv a55", "l32", "l43", "l50", "l55", "l65", "l75", "l85", "tv max"],
+                "category": "Телевизоры",
+                "models": {}
+            },
+            "Audio": {
+                "aliases": ["redmi buds", "mijia smart audio glasses", "bhr08vygl"],
+                "category": "Наушники",
+                "models": {}
+            },
+            "Vacuum": {
+                "aliases": ["xiaomi vacuum", "vacuum cleaner", "robot vacuum", "truclean"],
+                "category": "Пылесосы",
+                "models": {}
+            },
+            "Kitchen": {
+                "aliases": ["xiaomi air fryer", "xiaomi dual zone", "xiaomi smart air fryer", "air fryer"],
+                "category": "Бытовая техника",
+                "models": {}
+            },
+            "Climate": {
+                "aliases": ["xiaomi humidifier", "smart humidifier", "bhr6605eu", "bhr6026eu"],
+                "category": "Климатическая техника",
+                "models": {}
             },
             "Poco": {
                 "aliases": ["poco", "поко"],
@@ -505,6 +634,11 @@ BRANDS = {
                 "aliases": ["honor", "хонор"],
                 "category": "Телефоны",
                 "models": {
+                    "Magic 8 Pro": ["magic 8 pro", "мэджик 8 про"],
+                    "Magic 7 Pro": ["magic 7 pro", "мэджик 7 про"],
+                    "Magic 7": ["magic 7", "мэджик 7"],
+                    "Magic V3": ["magic v3", "мэджик в3"],
+                    "Magic V2": ["magic v2", "мэджик в2"],
                     "400 Pro": ["400 pro", "400 про"],
                     "400 Lite": ["400 lite", "400 лайт"],
                     "400": ["honor 400", "хонор 400"],
@@ -514,10 +648,11 @@ BRANDS = {
                     "200 Pro": ["200 pro", "200 про"],
                     "200 Lite": ["200 lite", "200 лайт"],
                     "200": ["honor 200", "хонор 200"],
-                    "Magic 7 Pro": ["magic 7 pro", "мэджик 7 про"],
-                    "Magic 7": ["magic 7", "мэджик 7"],
-                    "Magic V3": ["magic v3", "мэджик в3"],
-                    "Magic V2": ["magic v2", "мэджик в2"],
+                    "X9d": ["x9d"],
+                    "X8d": ["x8d"],
+                    "X7d": ["x7d"],
+                    "X7c": ["x7c"],
+                    "X6c": ["x6c"],
                 }
             },
         }
@@ -526,9 +661,28 @@ BRANDS = {
     "Huawei": {
         "aliases": ["huawei", "хуавей", "хуавэй", "хуавеи"],
         "products": {
+            "Huawei MatePad": {
+                "aliases": ["matepad", "мейтпад", "mate pad", "мэйтпад"],
+                "category": "Планшеты",
+                "models": {
+                    "Pro 13.2": ["pro 13.2", "про 13.2"],
+                    "Pro 12.2": ["pro 12.2", "про 12.2"],
+                    "12X": ["12x", "12 x"],
+                    "11.5S": ["11.5s", "11.5 s"],
+                    "11.5": ["11.5"],
+                    "SE 11": ["se 11", "се 11"],
+                }
+            },
             "Huawei": {
                 "aliases": ["huawei", "хуавей"],
                 "category": "Телефоны",
+
+            "Audio": {
+                "aliases": ["freebuds", "freeclip", "huawei buds"],
+                "category": "Наушники",
+                "models": {}
+            },
+
                 "models": {
                     "Pura 80 Ultra": ["pura 80 ultra", "пура 80 ультра"],
                     "Pura 80 Pro": ["pura 80 pro", "пура 80 про"],
@@ -536,10 +690,12 @@ BRANDS = {
                     "Pura 70 Ultra": ["pura 70 ultra", "пура 70 ультра"],
                     "Pura 70 Pro": ["pura 70 pro", "пура 70 про"],
                     "Pura 70": ["pura 70", "пура 70"],
+                    "Mate X7": ["mate x7", "мейт х7"],
                     "Mate 70 Pro": ["mate 70 pro", "мейт 70 про"],
                     "Mate 70": ["mate 70", "мейт 70"],
                     "Mate X6": ["mate x6", "мейт х6"],
                     "Mate X5": ["mate x5", "мейт х5"],
+                    "Nova 14i": ["nova 14i", "нова 14i", "нова 14 i"],
                     "Nova 13 Pro": ["nova 13 pro", "нова 13 про"],
                     "Nova 13": ["nova 13", "нова 13"],
                 }
@@ -548,7 +704,7 @@ BRANDS = {
     },
 
     "Nothing": {
-        "aliases": ["nothing", "нафинг"],
+        "aliases": ["nothing", "нафинг", "насинг"],
         "products": {
             "Nothing Phone": {
                 "aliases": ["nothing phone", "нафинг фон", "phone ("],
@@ -565,6 +721,26 @@ BRANDS = {
         }
     },
 
+    "SanDisk": {
+        "aliases": ["sandisk", "сандиск", "sun disk"],
+        "products": {
+            "Flash Drive": {
+                "aliases": ["usb", "type-c", "type c", "флешка", "flash"],
+                "category": "Остальное",
+                "models": {}
+            }
+        }
+    },
+    "Realme": {
+        "aliases": ["realme", "рилми", "реалми"],
+        "products": {
+            "Realme Телефоны": {
+                "aliases": ["realme", "gt", "narzo", "rilmi"],
+                "category": "Телефоны",
+                "models": {}
+            }
+        }
+    },
     "Google": {
         "aliases": ["google", "гугл", "pixel", "пиксель"],
         "products": {
@@ -587,6 +763,15 @@ BRANDS = {
                     "7 Pro": ["pixel 7 pro", "пиксель 7 про"],
                     "7a": ["pixel 7a", "пиксель 7а"],
                     "7": ["pixel 7", "пиксель 7"],
+                }
+            },
+            "Pixel Watch": {
+                "aliases": ["pixel watch", "пиксель вотч", "часы pixel", "часы пиксель"],
+                "category": "Часы",
+                "models": {
+                    "4": ["watch 4"],
+                    "3": ["watch 3"],
+                    "2": ["watch 2"]
                 }
             },
         }
@@ -628,7 +813,7 @@ BRANDS = {
                 }
             },
             "PlayStation VR2": {
-                "aliases": ["sony vr2", "vr2", "playstation vr", "ps vr", "psvr", "vr 2"],
+                "aliases": ["sony vr2", "vr2", "playstation vr", "ps vr", "psvr", "vr 2", "ps5 vr2", "ps vr2"],
                 "category": "VR",
                 "models": {
                     "VR2 + Horizon": ["horizon", "хорайзон"],
@@ -658,11 +843,12 @@ BRANDS = {
                 }
             },
             "PlayStation Accessories": {
-                "aliases": ["disc drive", "дисковод", "док станция", "charging station", "док-станция"],
+                "aliases": ["disc drive", "дисковод", "док станция", "charging station", "док-станция", "подставка", "stand", "вертикальная"],
                 "category": "Аксессуары",
                 "models": {
                     "Disc Drive PS5 Pro/Slim": ["disc drive", "дисковод"],
                     "Charging Station": ["док станция", "charging station", "зарядная"],
+                    "Vertical Stand": ["подставка", "stand", "вертикальная"],
                 }
             },
             "PlayStation Games": {
@@ -718,7 +904,7 @@ BRANDS = {
     },
 
     "Nintendo": {
-        "aliases": ["nintendo", "нинтендо"],
+        "aliases": ["nintendo", "нинтендо", "switch", "свитч"],
         "products": {
             "Switch": {
                 "aliases": ["switch", "свитч", "свич"],
@@ -727,6 +913,7 @@ BRANDS = {
                     "2": ["switch 2", "свитч 2"],
                     "OLED": ["oled", "олед"],
                     "Lite": ["lite", "лайт"],
+                    "V2": ["v2", "rev 2"],
                 }
             },
         }
@@ -861,37 +1048,12 @@ BRANDS = {
         }
     },
 
-    "DJI": {
-        "aliases": ["dji", "дджи", "джи", "дджиай"],
-        "products": {
-            "Mavic": {
-                "aliases": ["mavic", "мавик"],
-                "category": "Дроны",
-                "models": {
-                    "4 Pro": ["mavic 4 pro", "мавик 4 про"],
-                    "3 Pro": ["mavic 3 pro", "мавик 3 про"],
-                    "3 Classic": ["3 classic", "3 классик"],
-                    "Mini 4 Pro": ["mini 4 pro", "мини 4 про"],
-                    "Mini 3 Pro": ["mini 3 pro", "мини 3 про"],
-                }
-            },
-            "Osmo": {
-                "aliases": ["osmo", "осмо"],
-                "category": "Камеры",
-                "models": {
-                    "Pocket 3": ["pocket 3", "покет 3"],
-                    "Action 5 Pro": ["action 5 pro", "экшн 5 про"],
-                    "Action 4": ["action 4", "экшн 4"],
-                }
-            },
-        }
-    },
-
     "Logitech": {
         "aliases": ["logitech", "логитек", "логитех"],
         "products": {
             "Logitech": {
-                "aliases": ["logitech", "логитек"],
+                "aliases": ["logitech", "логитек", "z150", "z313", "g pro", "g435",
+                            "g321", "h110", "h111", "h390", "h540"],
                 "category": "Периферия",
                 "models": {}
             },
@@ -902,7 +1064,8 @@ BRANDS = {
         "aliases": ["anker", "анкер", "soundcore"],
         "products": {
             "Soundcore": {
-                "aliases": ["soundcore", "саундкор"],
+                "aliases": ["soundcore", "саундкор", "boom 3i", "select go", "h30i",
+                            "k20i", "liberty", "p41i", "r60i", "sport x20"],
                 "category": "Наушники",
                 "models": {
                     "Liberty 4 Pro": ["liberty 4 pro"],
@@ -937,22 +1100,86 @@ BRANDS = {
     "JBL": {
         "aliases": ["jbl", "джбл", "джибиэль"],
         "products": {
-            "Акустика": {
-                "aliases": ["partybox", "party light", "boombox", "charge", "flip", "clip", "go", "xtreme", "soundbar", "акустика", "колонка"],
+            "Partybox": {
+                "aliases": ["partybox", "патибокс"],
                 "category": "Акустика",
                 "models": {
-                    "Partybox": ["partybox", "патибокс"],
-                    "Boombox": ["boombox", "бумбокс"],
-                    "Charge": ["charge", "чардж"],
-                    "Flip": ["flip", "флип"],
-                    "Clip": ["clip", "клип"],
-                    "Go": ["go 3", "go 4", "гоу", "го 3", "го 4"],
-                    "Xtreme": ["xtreme", "экстрим"],
-                    "Soundbar": ["soundbar", "саундбар"]
+                    "Encore Essential": ["encore essential"],
+                    "On The Go": ["on the go"],
+                    "110": ["110"],
+                    "120": ["120"],
+                    "310": ["310"],
+                    "320": ["320"],
+                    "520": ["520"],
+                    "710": ["710"],
+                    "1000": ["1000"],
                 }
             },
-            "Наушники": {
-                "aliases": ["наушники", "tws", "quantum"],
+            "PartyLight": {
+                "aliases": ["partylight", "party light"],
+                "category": "Акустика",
+                "models": {
+                    "Beam": ["beam", "бим"]
+                }
+            },
+            "JBL Boombox": {
+                "aliases": ["boombox", "бумбокс"],
+                "category": "Акустика",
+                "models": {
+                    "3": ["boombox 3", "boombox3"],
+                    "4": ["boombox 4", "boombox4"]
+                }
+            },
+            "JBL Charge": {
+                "aliases": ["charge", "чардж"],
+                "category": "Акустика",
+                "models": {
+                    "5": ["charge 5", "charge5"],
+                    "6": ["charge 6", "charge6"]
+                }
+            },
+            "JBL Flip": {
+                "aliases": ["flip", "флип"],
+                "category": "Акустика",
+                "models": {
+                    "6": ["flip 6", "flip6"],
+                    "7": ["flip 7", "flip7"]
+                }
+            },
+            "JBL Clip": {
+                "aliases": ["clip", "клип"],
+                "category": "Акустика",
+                "models": {
+                    "4": ["clip 4", "clip4"],
+                    "5": ["clip 5", "clip5"]
+                }
+            },
+            "JBL Go": {
+                "aliases": ["jbl go", "jbl го"],
+                "category": "Акустика",
+                "models": {
+                    "3": ["jbl go 3", "go 3", "го 3", "гоу 3"],
+                    "4": ["jbl go 4", "go 4", "го 4", "гоу 4"]
+                }
+            },
+            "JBL Xtreme": {
+                "aliases": ["xtreme", "экстрим"],
+                "category": "Акустика",
+                "models": {
+                    "3": ["jbl xtreme 3", "xtreme 3", "xtreme3"],
+                    "4": ["jbl xtreme 4", "xtreme 4", "xtreme4"]
+                }
+            },
+            "JBL Soundbar": {
+                "aliases": ["soundbar", "саундбар"],
+                "category": "Акустика",
+                "models": {
+                    "120": ["120"],
+                    "1300": ["1300"]
+                }
+            },
+            "Earphones": {
+                "aliases": ["наушники jbl", "jbl наушники", "tws", "quantum", "tour", "tune", " jbl live", "live "],
                 "category": "Наушники",
                 "models": {
                     "Tour Pro": ["tour pro", "тур про"],
@@ -961,8 +1188,8 @@ BRANDS = {
                     "Live Pro": ["live pro", "лайв про"],
                 }
             },
-            "Микрофоны": {
-                "aliases": ["микрофоны", "микрофон", "microphone", "pm100"],
+            "Аксессуары JBL": {
+                "aliases": ["микрофоны", "микрофон", "microphone", "pm100", "доп батарея", "батарея"],
                 "category": "Аксессуары",
                 "models": {}
             }
@@ -987,23 +1214,149 @@ BRANDS = {
         }
     },
 
+    "Beats": {
+        "aliases": ["beats", "битс", "powerbeats", "beats solo", "beats studio", "beats fit"],
+        "products": {
+            "Наушники": {
+                "aliases": ["beats", "powerbeats", "beats solo", "beats studio",
+                            "beats fit", "beats flex", "beats pill"],
+                "category": "Наушники",
+                "models": {
+                    "Studio Pro": ["studio pro"],
+                    "Solo 4": ["solo 4"],
+                    "Solo Buds": ["solo buds"],
+                    "Fit Pro": ["fit pro"],
+                    "Powerbeats Pro 2": ["powerbeats pro 2", "powerbeats 2"],
+                    "Pill": ["beats pill", "pill+"],
+                }
+            }
+        }
+    },
+
     "Garmin": {
         "aliases": ["garmin", "гармин"],
         "products": {
-            "Garmin": {
-                "aliases": ["garmin", "гармин"],
+            "Garmin Fenix": {
+                "aliases": ["fenix", "феникс"],
+                "category": "Часы",
+                "models": {"8 Pro": ["8 pro"], "8": ["8"], "7 Pro": ["7 pro"], "7": ["7"]}
+            },
+            "Garmin Tactix": {
+                "aliases": ["tactix", "тактикс"],
+                "category": "Часы",
+                "models": {"8": ["8"], "7": ["7"]}
+            },
+            "Garmin Venu": {
+                "aliases": ["venu", "вену"],
+                "category": "Часы",
+                "models": {"X1": ["x1"], "4": ["4"], "3": ["3"], "2": ["2"]}
+            },
+            "Garmin Forerunner": {
+                "aliases": ["forerunner", "форераннер", "fore runner"],
                 "category": "Часы",
                 "models": {
-                    "Fenix 8": ["fenix 8", "феникс 8"],
-                    "Fenix 7": ["fenix 7", "феникс 7"],
-                    "Epix 2": ["epix 2", "эпикс 2"],
-                    "Venu X1": ["venu x1", "вену х1"],
-                    "Venu 3": ["venu 3", "вену 3"],
-                    "Venu 2": ["venu 2", "вену 2"],
-                    "Forerunner 965": ["forerunner 965", "форераннер 965"],
-                    "Forerunner 265": ["forerunner 265", "форераннер 265"],
-                    "Instinct 3": ["instinct 3", "инстинкт 3"],
-                    "Instinct 2": ["instinct 2", "инстинкт 2"],
+                    "55": ["55"], "165 Music": ["165 music", "165 m", "165m"], "165": ["165"], 
+                    "265": ["265"], "570": ["570"], "965": ["965"], "970": ["970"]
+                }
+            },
+            "Garmin Instinct": {
+                "aliases": ["instinct", "инстинкт"],
+                "category": "Часы",
+                "models": {"3": ["3"], "Crossover": ["crossover"], "E": ["e ", "e\t", "instinct e "], "2": ["2"]}
+            },
+            "Garmin Lily": {
+                "aliases": ["lily", "лили"],
+                "category": "Часы",
+                "models": {"2 Active": ["2 active"], "2": ["2"]}
+            },
+            "Garmin Marq": {
+                "aliases": ["marq", "марк"],
+                "category": "Часы",
+                "models": {
+                    "Gen 2": ["gen2", "gen 2", "gen2 athlete", "gen2 adventurer", "commander"],
+                    "2": ["marq 2 ", "marq 2\t", "2 aviator"]
+                }
+            },
+            "Garmin HRM": {
+                "aliases": ["hrm", "пульсометр"],
+                "category": "Аксессуары",
+                "models": {"200": ["200"], "600": ["600"]}
+            },
+            "Garmin Index": {
+                "aliases": ["index sleep", "sleep monitor", "sleep moniror"],
+                "category": "Аксессуары",
+                "models": {}
+            }
+        }
+    },
+
+    "DJI": {
+        "aliases": ["dji", "джи", "mavic", "osmo", "dji mini"],
+        "products": {
+            "Drones": {
+                "aliases": ["mavic", "мавик", "dji mini", "air 3", "avata"],
+                "category": "Дроны",
+                "models": {
+                    "Mini 4 Pro": ["mini 4 pro", "мини 4 про"],
+                    "Mini 3 Pro": ["mini 3 pro", "мини 3 про"],
+                    "Mini 3": ["mini 3", "мини 3"],
+                    "Mavic 4 Pro": ["mavic 4 pro", "мавик 4 про"],
+                    "Mavic 3 Pro": ["mavic 3 pro", "мавик 3 про"],
+                    "Mavic 3 Classic": ["mavic 3 classic", "3 classic"],
+                    "Mavic 3": ["mavic 3", "мавик 3"],
+                    "Air 3": ["air 3", "эир 3"],
+                    "Avata 2": ["avata 2", "авата 2"],
+                }
+            },
+            "Action Cameras": {
+                "aliases": ["action", "экшен камера", "osmo action", "osmo pocket", "pocket 3"],
+                "category": "Фототехника",
+                "models": {
+                    "Osmo Pocket 3": ["pocket 3", "osmo pocket 3", "покет 3"],
+                    "Action 5 Pro": ["action 5 pro", "экшн 5 про"],
+                    "Action 4": ["action 4", "экшен 4"],
+                    "Action 3": ["action 3", "экшен 3"],
+                }
+            },
+            "Gimbals": {
+                "aliases": ["osmo mobile", "ronin", "rs 3", "rs 4", "gimbal", "стабилизатор"],
+                "category": "Фототехника",
+                "models": {
+                    "OM 6": ["om 6", "osmo mobile 6"],
+                    "RS 4": ["rs 4", "ronin 4"],
+                    "RS 3": ["rs 3", "ronin 3"],
+                }
+            },
+        }
+    },
+
+    "GoPro": {
+        "aliases": ["gopro", "гопро", "go pro", "hero"],
+        "products": {
+            "GoPro Hero": {
+                "aliases": ["hero", "хиро", "gopro"],
+                "category": "Фототехника",
+                "models": {
+                    "13 Black": ["13 black", "hero 13"],
+                    "12 Black": ["12 black", "hero 12"],
+                    "11 Black": ["11 black", "hero 11"],
+                    "10 Black": ["10 black", "hero 10"],
+                }
+            },
+        }
+    },
+
+    "Oculus": {
+        "aliases": ["oculus", "окулус", "meta quest", "мета квест", "quest"],
+        "products": {
+            "Meta Quest": {
+                "aliases": ["quest", "квест", "oculus"],
+                "category": "Консоли",
+                "models": {
+                    "3S": ["3s"],
+                    "3": ["quest 3", "квест 3"],
+                    "2": ["quest 2", "квест 2"],
+                    "Pro": ["quest pro", "про"],
                 }
             },
         }
@@ -1027,17 +1380,33 @@ BRANDS = {
     },
 
     "Яндекс": {
-        "aliases": ["яндекс", "yandex"],
+        "aliases": ["яндекс", "yandex", "станция", "station", "yndx", "алиса", "alisa", "колонка"],
         "products": {
+            "TV": {
+                "aliases": ["яндекс тв", "тв станция", "yndx tv", "телевизор яндекс"],
+                "category": "Телевизоры",
+                "models": {}
+            },
             "Яндекс Станция": {
-                "aliases": ["яндекс станция", "станция мини", "станция"],
+                "aliases": [
+                    "яндекс станция", "станция мини", "станция", "алиса", "колонка алиса",
+                    "яндекс лайт", "яндекс миди", "яндекс макс", "яндекс мини",
+                    "яндекс стрит", "яндекс дуо", "яндекс 3", "яндекс lite",
+                    "yandex station", "yandex mini", "yandex max"
+                ],
                 "category": "Умный дом",
                 "models": {
-                    "Макс": ["станция макс"],
-                    "Мини 3 Про": ["мини 3 про", "мини 3 про с часами"],
+                    "Дуо Макс": ["дуо макс", "duo max"],
+                    "Дуо": ["дуо", "duo"],
+                    "Миди": ["миди", "midi"],
+                    "Стрит": ["стрит", "street"],
+                    "3": ["станция 3", "яндекс 3"],
+                    "Макс": ["макс", "max", "станция макс"],
+                    "Мини 3 Про": ["мини 3 про", "мини 3про", "3про", "3 про"],
                     "Мини 3": ["мини 3 с часами", "мини 3"],
                     "Мини 2": ["мини 2"],
-                    "Лайт": ["станция лайт"],
+                    "Лайт 2": ["лайт 2", "station light 2", "станция лайт 2"],
+                    "Лайт": ["лайт", "станция лайт"],
                 }
             },
         }
@@ -1104,31 +1473,35 @@ BRANDS = {
         }
     },
 
-    "GoPro": {
-        "aliases": ["gopro", "гопро", "go pro"],
-        "products": {
-            "GoPro": {
-                "aliases": ["gopro", "гопро"],
-                "category": "Камеры",
-                "models": {
-                    "Hero 13 Black": ["hero 13", "хиро 13"],
-                    "Hero 12 Black": ["hero 12", "хиро 12"],
-                }
-            },
-        }
-    },
-
     "Bang & Olufsen": {
         "aliases": ["bang & olufsen", "bang&olufsen", "b&o", "beoplay", "beosound", "бэнг олуфсен"],
         "products": {
             "B&O": {
-                "aliases": ["beoplay", "beosound", "b&o"],
+                "aliases": ["beoplay", "beosound", "b&o", "beoplay portal"],
                 "category": "Наушники",
                 "models": {
                     "Beoplay H100": ["beoplay h100", "h100"],
                     "Beoplay H95": ["beoplay h95", "h95"],
                     "Beoplay EX": ["beoplay ex"],
                     "Beosound A5": ["beosound a5"],
+                }
+            },
+        }
+    },
+
+    "Bowers & Wilkins": {
+        "aliases": ["bowers & wilkins", "bowers&wilkins", "bowers", "b&w", "боуэрс"],
+        "products": {
+            "Bowers": {
+                "aliases": ["px7", "px8", "px6", "pi5", "pi6", "pi7", "pi8"],
+                "category": "Наушники",
+                "models": {
+                    "Px8": ["px8"],
+                    "Px7 S3": ["px7 s3"],
+                    "Px7 S2e": ["px7 s2e", "px7 s2"],
+                    "Pi8": ["pi8"],
+                    "Pi7 S2": ["pi7 s2", "pi7"],
+                    "Pi6": ["pi6"],
                 }
             },
         }
@@ -1284,6 +1657,343 @@ BRANDS = {
             },
         }
     },
+
+    "Hisense": {
+        "aliases": ["hisense", "хайсенс"],
+        "products": {
+            "TV": {
+                "aliases": ["hisense ", "hisense tv", "тв hisense", "hisense 100", "hisense 32", "hisense 40", "hisense 43", "hisense 50", "hisense 55", "hisense 65", "hisense e7q", "hisense u8q"],
+                "category": "Телевизоры",
+                "models": {}
+            },
+            "Акустика": {
+                "aliases": ["party rocker one", "party rocket", "party thunder", "hisense ax", "hisense hs", "hisense ht"],
+                "category": "Акустика",
+                "models": {}
+            }
+        }
+    },
+    "LG": {
+        "aliases": ["lg", "элджи"],
+        "products": {
+            "TV": {
+                "aliases": ["lg ", "lg tv", "oled", "qned", "nano", "lg 100", "lg 86", "lg 83", "lg 77", "lg 75", "lg 65", "lg 55", "lg 50", "lg 43", "lg 42", "lg 32"],
+                "category": "Телевизоры",
+                "models": {}
+            }
+        }
+    },
+    "Topdevice": {
+        "aliases": ["topdevice", "топдевайс"],
+        "products": {
+            "TV": {
+                "aliases": ["topdevice", "tdtv"],
+                "category": "Телевизоры",
+                "models": {}
+            }
+        }
+    },
+    "ВК ASRock": {
+        "aliases": ["asrock"],
+        "products": {
+            "GPU": {
+                "aliases": ["asrock", "arc b580", "b580", "arc b570", "b570"],
+                "category": "Видеокарты",
+                "models": {}
+            }
+        }
+    },
+    "ВК Gigabyte": {
+        "aliases": ["gigabyte", "гигабайт"],
+        "products": {
+            "GPU": {
+                "aliases": ["gigabyte"],
+                "category": "Видеокарты",
+                "models": {}
+            }
+        }
+    },
+    "ВК Inno3D": {
+        "aliases": ["inno3d"],
+        "products": {
+            "GPU": {
+                "aliases": ["inno3d"],
+                "category": "Видеокарты",
+                "models": {}
+            }
+        }
+    },
+    "ВК MAXSUN": {
+        "aliases": ["maxsun"],
+        "products": {
+            "GPU": {
+                "aliases": ["maxsun"],
+                "category": "Видеокарты",
+                "models": {}
+            }
+        }
+    },
+    "ВК MSI": {
+        "aliases": ["msi"],
+        "products": {
+            "GPU": {
+                "aliases": ["msi", "geforce rtx msi", "msi rtx"],
+                "category": "Видеокарты",
+                "models": {}
+            }
+        }
+    },
+    "ВК Palit": {
+        "aliases": ["palit"],
+        "products": {
+            "GPU": {
+                "aliases": ["palit"],
+                "category": "Видеокарты",
+                "models": {}
+            }
+        }
+    },
+    "AMD": {
+        "aliases": ["amd", "ryzen", "райзен", "амд"],
+        "products": {
+            "CPU": {
+                "aliases": ["amd", "ryzen"],
+                "category": "Процессоры",
+                "models": {}
+            }
+        }
+    },
+    "Intel": {
+        "aliases": ["intel", "интел", "core i3", "core i5", "core i7", "core i9", "core ultra", "lga1700", "lga1851"],
+        "products": {
+            "CPU": {
+                "aliases": ["intel", "core i", "core ultra"],
+                "category": "Процессоры",
+                "models": {}
+            }
+        }
+    },
+    "Devialet": {
+        "aliases": ["devialet", "девиалет"],
+        "products": {
+            "Speakers": {
+                "aliases": ["devialet", "phantom", "astra", "opera de paris", "light pearl", "deep forest"],
+                "category": "Акустика",
+                "models": {}
+            }
+        }
+    },
+    "Saeco": {
+        "aliases": ["saeco"],
+        "products": {
+            "Coffee": {
+                "aliases": ["saeco", "phedra", "magic m1"],
+                "category": "Кофемашины",
+                "models": {}
+            }
+        }
+    },
+    "Kitfort": {
+        "aliases": ["kitfort", "китфорт"],
+        "products": {
+            "Tech": {
+                "aliases": ["kitfort", "kt-"],
+                "category": "Бытовая техника",
+                "models": {}
+            }
+        }
+    },
+    "Ballu": {
+        "aliases": ["ballu", "баллу"],
+        "products": {
+            "Climate": {
+                "aliases": ["ballu", "apollo", "solo turbo", "eclipse", "orbis", "igreen", "platinum", "artendo", "brief", "cetrion", "rodon", "bhg", "bhp", "bsag", "bsui", "bwh", "gwh", "bif"],
+                "category": "Климатическая техника",
+                "models": {}
+            }
+        }
+    },
+    "Denzel": {
+        "aliases": ["denzel", "дензел"],
+        "products": {
+            "Climate": {
+                "aliases": ["denzel", "hybridx", "xce-"],
+                "category": "Климатическая техника",
+                "models": {}
+            }
+        }
+    },
+    "Sony Sound": {
+        "aliases": ["sony"],
+        "products": {
+            "Soundbars": {
+                "aliases": ["sony ht-", "ht-g700", "ht-s20r", "ht-s400", "ht-s500rf", "ht-s700rf"],
+                "category": "Саундбары",
+                "models": {}
+            }
+        }
+    },
+    "Electrolux": {
+        "aliases": ["electrolux", "электролюкс"],
+        "products": {
+            "Climate": {
+                "aliases": ["electrolux", "eacs", "npx", "air stream", "ewh", "gwh", "eafs", "efp/w"],
+                "category": "Климатическая техника",
+                "models": {}
+            }
+        }
+    },
+    "Royal Thermo": {
+        "aliases": ["royal thermo"],
+        "products": {
+            "Climate": {
+                "aliases": ["royal thermo", "rwh", "gwh 10", "gwh 11"],
+                "category": "Климатическая техника",
+                "models": {}
+            }
+        }
+    },
+    "СHiQ": {
+        "aliases": ["chiq"],
+        "products": {
+            "Climate": {
+                "aliases": ["chiq", "csdh-"],
+                "category": "Климатическая техника",
+                "models": {}
+            }
+        }
+    },
+    "Hommyn": {
+        "aliases": ["hommyn"],
+        "products": {
+            "Climate": {
+                "aliases": ["hommyn"],
+                "category": "Климатическая техника",
+                "models": {}
+            }
+        }
+    },
+    "Ac Electric": {
+        "aliases": ["ac electric"],
+        "products": {
+            "Climate": {
+                "aliases": ["ac electric", "ace-07"],
+                "category": "Климатическая техника",
+                "models": {}
+            }
+        }
+    },
+    "MTX": {
+        "aliases": ["mtx"],
+        "products": {
+            "Climate": {
+                "aliases": ["mtx", "fh-3000", "och-1000"],
+                "category": "Климатическая техника",
+                "models": {}
+            }
+        }
+    },
+    "Firelight": {
+        "aliases": ["firelight"],
+        "products": {
+            "Climate": {
+                "aliases": ["firelight", "bfp/p"],
+                "category": "Климатическая техника",
+                "models": {}
+            }
+        }
+    },
+    "Sharp": {
+        "aliases": ["sharp", "шарп"],
+        "products": {
+            "Climate": {
+                "aliases": ["sharp fz", "fz-d60hfe", "fz-d60dfe"],
+                "category": "Климатическая техника",
+                "models": {}
+            }
+        }
+    },
+    "Vention": {
+        "aliases": ["vention"],
+        "products": {
+            "Audio": {
+                "aliases": ["vention", "nbks0"],
+                "category": "Наушники",
+                "models": {}
+            }
+        }
+    },
+    "A4Tech": {
+        "aliases": ["a4tech", "fstyler"],
+        "products": {
+            "Audio": {
+                "aliases": ["a4tech", "fstyler", "fh100", "fh100i"],
+                "category": "Наушники",
+                "models": {}
+            }
+        }
+    },
+    "Fifine": {
+        "aliases": ["fifine"],
+        "products": {
+            "Audio": {
+                "aliases": ["fifine", "h9", "ampligame", "a6t", "a8", "am8", "k669"],
+                "category": "Наушники",
+                "models": {}
+            }
+        }
+    },
+    "Mad Catz": {
+        "aliases": ["mad catz"],
+        "products": {
+            "Audio": {
+                "aliases": ["mad catz", "p.i.l.o.t."],
+                "category": "Наушники",
+                "models": {}
+            }
+        }
+    },
+    "Dreame": {
+        "aliases": ["dreame"],
+        "products": {
+            "Vacuum": {
+                "aliases": ["dreame", "h12s"],
+                "category": "Пылесосы",
+                "models": {}
+            }
+        }
+    },
+    "Tineco": {
+        "aliases": ["tineco"],
+        "products": {
+            "Vacuum": {
+                "aliases": ["tineco", "icarpet", "ifloor"],
+                "category": "Пылесосы",
+                "models": {}
+            }
+        }
+    },
+
+    "TBS": {
+        "aliases": ["tbs"],
+        "products": {
+            "Drone": {
+                "aliases": ["tbs 2 pro"],
+                "category": "Дроны",
+                "models": {}
+            }
+        }
+    },
+    "Insta360": {
+        "aliases": ["insta360", "insta 360", "инста"],
+        "products": {
+            "Camera": {
+                "aliases": ["insta360", "insta 360"],
+                "category": "Камеры",
+                "models": {}
+            }
+        }
+    },
 }
 
 
@@ -1298,6 +2008,14 @@ CATEGORIES = {
     "🏠 Умный дом": "Умный дом",
     "🔌 Бытовая техника": "Бытовая техника",
     "📷 Фототехника": "Фототехника",
+
+    "🖥️ Видеокарты": "Видеокарты",
+    "⚙️ Процессоры": "Процессоры",
+    "❄️ Климатическая техника": "Климатическая техника",
+    "🚿 Водонагреватели": "Водонагреватели",
+    "☕ Кофемашины": "Кофемашины",
+    "🔊 Акустика": "Акустика",
+
     "📸 Камеры": "Камеры",
     "🚁 Дроны": "Дроны",
     "🎮 Аксессуары": "Аксессуары",
@@ -1465,6 +2183,7 @@ DYSON_NAKED_PATTERNS = [
     r'\bairstrait\b',
     r'\bsupersonic\b',
     r'\b(pencilvac|fluffycone)\b',
+    r'\\b(wash|submarine)\\b',
 ]
 
 # Паттерны для "голых" Garmin (без слова garmin)
@@ -1621,7 +2340,16 @@ REQUIRED_FIELDS_BY_CATEGORY = {
     'Умный дом':           ['model'],              # Яндекс Станция Макс
     'Телевизоры':          ['model'],              # LG OLED55C5RLA
     'Портативные колонки': ['model'],              # JBL Flip 6
-    'Саундбары':           ['model'],              # Samsung HW-B650F
+    'Саундбары':           ['model'],
+
+    'Видеокарты':          [],
+    'Процессоры':          [],
+    'Климатическая техника':[],
+    'Водонагреватели':     [],
+    'Обогреватели':        [],
+    'Кофемашины':          [],
+    'Акустика':            [],
+              # Samsung HW-B650F
     'Аксессуары':          [],                     # бренд + продукт достаточно
     'Бытовая техника':     ['model'],              # Xiaomi Air Fryer 6.5L
 }

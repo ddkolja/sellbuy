@@ -51,6 +51,8 @@
   .source-badge { font-size: 11px; padding: 2px 7px; border-radius: 10px; font-weight: 600; flex-shrink: 0; }
   .source-badge.active { background: rgba(39,174,96,0.15); color: var(--green); }
   .source-badge.inactive { background: rgba(231,76,60,0.12); color: var(--red); }
+  .source-badge.error { background: rgba(255,152,0,0.15); color: #f57c00; }
+  .source-error-hint { font-size: 11px; color: #f57c00; margin-top: 2px; }
 
   /* Edit row for sources */
   .source-edit-row { padding: 10px 0; border-bottom: 1px solid var(--border); }
@@ -184,9 +186,48 @@
   .chip-del:hover { color: var(--red); }
   .filter-add-row { display: flex; gap: 8px; margin-top: 8px; }
   .filter-add-row input { flex: 1; }
+
+  /* ── Десктоп: широкая раскладка ──────────────────────────── */
+  @media (min-width: 1024px) {
+    body .container { max-width: 1100px; margin: 0; padding: 0 0 60px; }
+
+    body .tabs { max-width: 620px; margin-bottom: 18px; }
+    body .tab { font-size: 13.5px; padding: 9px 10px; }
+
+    /* Панели с секциями — masonry в 2 колонки */
+    #tab-master.tab-panel.active,
+    #tab-markup.tab-panel.active,
+    #tab-tilda.tab-panel.active,
+    #tab-avito.tab-panel.active {
+      display: block; columns: 2; column-gap: 14px;
+    }
+    #tab-master > *, #tab-markup > *, #tab-tilda > *, #tab-avito > * {
+      break-inside: avoid;
+    }
+
+    /* Источники: список просторнее, редактирование — одна колонка 640px */
+    #tab-sources .section { padding: 18px; }
+    #tab-sources .source-item { padding: 12px 0; }
+    #edit-source-page.subpage.active { max-width: 680px; }
+
+    /* Список источников — в 2 колонки */
+    #sources-main.subpage.active .section { column-span: all; }
+    #sources-list { columns: 2; column-gap: 24px; }
+    #sources-list > * { break-inside: avoid; }
+
+    .stats-box .stat-value { font-size: 26px; }
+    .check-list { max-height: 300px; }
+
+    /* Тест парсера: результаты в 2 колонки */
+    #test-results { columns: 2; column-gap: 14px; }
+    #test-results > * { break-inside: avoid; }
+  }
 </style>
+<link rel="stylesheet" href="/static/ui.css">
+<script src="/static/app.js"></script>
 </head>
-<body>
+<body data-page="parser" data-title="Наши цены">
+<main class="app-main">
 <div class="container">
   <div id="loading">Загружаю данные...</div>
   <div id="error-msg"></div>
@@ -199,6 +240,7 @@
       <div class="tab" onclick="switchTab('markup')">Наценка</div>
       <div class="tab" onclick="switchTab('tilda')">Tilda</div>
       <div class="tab" onclick="switchTab('avito')">Авито</div>
+      <div class="tab" onclick="switchTab('suspicious')">⚠️ Спорные</div>
       <div class="tab" onclick="switchTab('test')">Тест</div>
     </div>
 
@@ -325,6 +367,20 @@
         <div class="form-row" style="margin-top:12px">
           <button class="btn btn-primary" onclick="addSource()" style="width:100%">➕ Добавить</button>
         </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Дополнительно</div>
+        <label class="toggle-row" style="cursor:pointer">
+          <div class="toggle-label">
+            Ручная привязка постов
+            <div class="toggle-sub">Устаревшее. Бот сканирует весь чат автоматически — привязки не нужны. Включи, если хочешь указывать конкретные посты вручную.</div>
+          </div>
+          <div class="toggle">
+            <input type="checkbox" id="cb-legacy-links" onchange="toggleLegacyLinks(this.checked)">
+            <span class="slider"></span>
+          </div>
+        </label>
       </div>
 
       <div class="section">
@@ -536,6 +592,22 @@
       </div>
     </div>
 
+    <!-- SUSPICIOUS TAB -->
+    <div id="tab-suspicious" class="tab-panel">
+      <div class="info-box">
+        Позиции, которые фильтр НЕ пустил в прайс клиентам — спорные цены,
+        путаница товаров, нечёткие названия. Проверь и удали мусор или
+        поправь правила/цены, чтобы хорошие вернулись в прайс.
+      </div>
+      <div class="section">
+        <div class="section-title" style="display:flex;justify-content:space-between;align-items:center">
+          <span>Спорные позиции (<span id="susp-count">0</span>)</span>
+          <button class="btn btn-secondary btn-sm" onclick="loadSuspicious()">↻ Обновить</button>
+        </div>
+        <div id="susp-list"><div class="empty-hint">Загрузка…</div></div>
+      </div>
+    </div>
+
     <!-- TEST TAB -->
     <div id="tab-test" class="tab-panel">
       <div class="section">
@@ -554,13 +626,14 @@
   </div><!-- /content -->
 </div><!-- /container -->
 
+</main>
 <script>
 const tg = window.Telegram.WebApp;
 tg.expand();
 tg.ready();
 
 const BASE = '';
-const uid = new URLSearchParams(location.search).get('uid') || '0';
+const uid = String(SB.uid() || '');
 let currentTab = 'sources';
 let allItems = [];
 let allMarkupRules = [];
@@ -577,12 +650,46 @@ let _mainBtnRegistered = false;
 
 function switchTab(name) {
   currentTab = name;
-  const tabs = ['sources', 'master', 'markup', 'tilda', 'avito', 'test'];
+  const tabs = ['sources', 'master', 'markup', 'tilda', 'avito', 'suspicious', 'test'];
   document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', tabs[i] === name));
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
   const panel = document.getElementById('tab-' + name);
   if (panel) panel.classList.add('active');
+  if (name === 'suspicious') loadSuspicious();
   updateMainButton();
+}
+
+async function loadSuspicious() {
+  const box = document.getElementById('susp-list');
+  box.innerHTML = '<div class="empty-hint">Загрузка…</div>';
+  try {
+    const items = await api('GET', '/api/parser/suspicious');
+    document.getElementById('susp-count').textContent = items.length;
+    if (!items.length) { box.innerHTML = '<div class="empty-hint">✅ Спорных позиций нет — всё чисто</div>'; return; }
+    box.innerHTML = items.map(it => `
+      <div class="item-card" style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">
+        <div style="flex:1;min-width:0">
+          <div style="font-weight:600">${SB.esc(it.full_name)}</div>
+          <div style="font-size:12px;color:var(--hint);margin-top:2px">
+            ${SB.esc(it.category || '—')} · ${SB.esc(it.brand || '—')} · <b>${SB.fmt(it.our_price)}₽</b>
+          </div>
+          <div style="font-size:12px;color:var(--red);margin-top:3px">⚠️ ${SB.esc(it.reason)}</div>
+        </div>
+        <button class="btn btn-danger btn-icon" onclick="deleteSuspicious(${it.id}, this)" title="Удалить">🗑</button>
+      </div>`).join('');
+  } catch (e) {
+    box.innerHTML = '<div class="empty-hint">Ошибка загрузки</div>';
+  }
+}
+
+async function deleteSuspicious(id, btn) {
+  btn.disabled = true;
+  try {
+    await api('DELETE', '/api/parser/suspicious/' + id);
+    btn.closest('.item-card').remove();
+    const c = document.getElementById('susp-count');
+    c.textContent = Math.max(0, parseInt(c.textContent) - 1);
+  } catch (e) { btn.disabled = false; SB.toast('Не удалось удалить', 'error'); }
 }
 
 function updateMainButton() {
@@ -639,6 +746,8 @@ async function loadAll() {
     }
 
     allSources = sourcesData || [];
+    const cbLegacy = document.getElementById('cb-legacy-links');
+    if (cbLegacy) cbLegacy.checked = localStorage.getItem('sb_legacy_links') === '1';
     renderSources();
     renderTestSources();
 
@@ -676,16 +785,37 @@ function renderSources() {
     list.innerHTML = '<div class="empty-hint">Нет источников</div>';
     return;
   }
+  const now = Date.now();
   list.innerHTML = allSources.map(s => {
     const type = s.source_type || 'new';
     const typeLabel = type === 'updated'
       ? '<span class="src-dot updated"></span>Обновляемые'
       : '<span class="src-dot new"></span>Новые';
-    return `<div class="source-item" id="src-${s.chat_id}">
+    const hasError = !!s.access_error;
+    const errorBadge = hasError
+      ? `<span class="source-badge error" title="${escHtml(s.access_error)}">⚠️ Нет доступа</span>`
+      : '';
+    const errorHint = hasError
+      ? `<div class="source-error-hint">Нет доступа — войдите в канал или удалите источник</div>`
+      : '';
+
+    // #14: Bадж "спящего" источника — если last_seen > 7 дней назад
+    let staleBadge = '';
+    if (!hasError && s.last_seen_at) {
+      const lastSeen = new Date(s.last_seen_at).getTime();
+      const daysSinceLastSeen = (now - lastSeen) / 86400000;
+      if (daysSinceLastSeen > 7) {
+        const days = Math.floor(daysSinceLastSeen);
+        staleBadge = `<span class="source-badge error" title="Последнее сообщение ${days} дн. назад">💤 ${days}д без данных</span>`;
+      }
+    }
+
+    return `<div class="source-item" id="src-${s.chat_id}" ${hasError ? 'style="opacity:0.75"' : ''}>
       <input type="checkbox" class="source-cb" value="${s.chat_id}" ${s.is_active ? 'checked' : ''}>
       <div class="source-info">
-        <div class="source-title">${escHtml(s.chat_title || String(s.chat_id))}</div>
+        <div class="source-title">${escHtml(s.chat_title || String(s.chat_id))}${errorBadge ? ' ' + errorBadge : ''}${staleBadge ? ' ' + staleBadge : ''}</div>
         <div class="source-meta" style="display:flex;align-items:center;gap:4px">${typeLabel}</div>
+        ${errorHint}
       </div>
       <input type="checkbox" class="toggle source-toggle" value="${s.chat_id}" ${s.is_active ? 'checked' : ''}>
       <button class="btn-icon edit" onclick="openEditPage(${s.chat_id})">✏️</button>
@@ -843,8 +973,16 @@ function epSetType(type, loadLinks = true) {
   document.getElementById('ep-type-hint').textContent = type === 'new'
     ? 'Бот читает все новые сообщения в чате и парсит их.'
     : 'Укажи конкретные сообщения ниже — они проверяются каждые 30 минут.';
-  document.getElementById('ep-links-section').style.display = type === 'updated' ? 'block' : 'none';
-  if (type === 'updated' && loadLinks && epChatId) epLoadLinks();
+  const showLinks = type === 'updated' && localStorage.getItem('sb_legacy_links') === '1';
+  document.getElementById('ep-links-section').style.display = showLinks ? 'block' : 'none';
+  if (showLinks && loadLinks && epChatId) epLoadLinks();
+}
+
+function toggleLegacyLinks(on) {
+  localStorage.setItem('sb_legacy_links', on ? '1' : '0');
+  tg.showAlert(on
+    ? 'Ручная привязка постов включена — появится при редактировании «обновляемого» источника.'
+    : 'Ручная привязка постов скрыта. Бот сканирует чаты целиком автоматически.');
 }
 
 async function epSave() {

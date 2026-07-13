@@ -92,8 +92,11 @@
   #loading { text-align: center; padding: 40px; color: var(--hint); }
   #error { color: var(--red); text-align: center; padding: 20px; display: none; }
 </style>
+<link rel="stylesheet" href="/static/ui.css">
+<script src="/static/app.js"></script>
 </head>
-<body>
+<body data-page="autoreply" data-title="Правила автоответа">
+<main class="app-main">
 <div class="container">
   <div id="loading">Загружаю...</div>
   <div id="error">Ошибка загрузки. Попробуй снова.</div>
@@ -135,12 +138,13 @@
   </div>
 </div>
 
+</main>
 <script>
 const tg = window.Telegram.WebApp;
 tg.ready();
 tg.expand();
 
-const uid = parseInt(new URLSearchParams(location.search).get('uid') || '0');
+const uid = SB.uid();
 const BASE = location.origin;
 
 let rulesCache = [];

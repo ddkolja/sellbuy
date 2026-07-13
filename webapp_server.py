@@ -9,11 +9,12 @@ import logging
 import urllib.parse
 from pathlib import Path
 
+import os
 import ssl
 
 from aiohttp import web
 
-from config import BOT_TOKEN, WEBAPP_PORT, SSL_CERT, SSL_KEY, PREDEFINED_CHATS
+from config import BOT_TOKEN, WEBAPP_PORT, PREDEFINED_CHATS
 from database import (
     get_radar_settings, save_radar_settings,
     get_autopost_settings, get_autoreply_settings,
@@ -28,6 +29,14 @@ from database import (
     get_templates, get_template, add_template, update_template, delete_template,
     get_filter_presets, save_filter_preset, delete_filter_preset,
     get_autoreply_rules, save_autoreply_rule, delete_autoreply_rule, toggle_autoreply_rule,
+    # ── аналитика v2 ──
+    get_marketplace_overview, get_analytics_velocity,
+    get_analytics_chat_activity, get_analytics_price_history,
+    get_analytics_timeline_extended, get_analytics_price_stats_v2,
+    get_parser_stats_v2,
+    aggregate_old_listings,  # #4: принудительная агрегация
+    get_dashboard_summary,
+    get_parser_monitor,
 )
 
 _bot = None
@@ -55,9 +64,106 @@ def verify_init_data(init_data: str) -> dict | None:
 def cors_headers():
     return {
         "Access-Control-Allow-Origin": "*",
-        "Access-Control-Allow-Methods": "GET, POST, DELETE, PATCH, OPTIONS",
-        "Access-Control-Allow-Headers": "Content-Type, X-Init-Data",
+        "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, PATCH, OPTIONS",
+        "Access-Control-Allow-Headers": "Content-Type, X-Init-Data, X-Auth-Token",
     }
+
+
+# ── Веб-авторизация (токен для браузера) ────────────────────
+
+_WEB_SECRET = hmac.new(b"sellbuy-web-auth", BOT_TOKEN.encode(), hashlib.sha256).digest()
+WEB_TOKEN_TTL = 60 * 60 * 24 * 30  # 30 дней
+
+
+def make_web_token(user_id: int, ttl: int = WEB_TOKEN_TTL) -> str:
+    """Выпускает подписанный токен для входа в веб-интерфейс."""
+    import time
+    exp = int(time.time()) + ttl
+    payload = f"{user_id}:{exp}"
+    sig = hmac.new(_WEB_SECRET, payload.encode(), hashlib.sha256).hexdigest()
+    return f"{payload}:{sig}"
+
+
+def verify_web_token(token: str) -> int | None:
+    """Проверяет токен, возвращает user_id или None."""
+    import time
+    try:
+        uid_s, exp_s, sig = token.split(":")
+        payload = f"{uid_s}:{exp_s}"
+        expected = hmac.new(_WEB_SECRET, payload.encode(), hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(expected, sig):
+            return None
+        if int(exp_s) < time.time():
+            return None
+        return int(uid_s)
+    except Exception:
+        return None
+
+
+def _request_auth_uid(request: web.Request) -> int | None:
+    """Извлекает авторизованного пользователя из запроса:
+    1) Telegram WebApp initData (заголовок X-Init-Data);
+    2) веб-токен (X-Auth-Token / cookie sb_token / ?token=)."""
+    init_data = request.headers.get("X-Init-Data", "")
+    if init_data:
+        user = verify_init_data(init_data)
+        if user and user.get("id"):
+            return int(user["id"])
+    token = (
+        request.headers.get("X-Auth-Token")
+        or request.cookies.get("sb_token")
+        or request.query.get("token", "")
+    )
+    if token:
+        return verify_web_token(token)
+    return None
+
+
+@web.middleware
+async def auth_middleware(request: web.Request, handler):
+    """Закрывает /api/* от неавторизованных запросов."""
+    if request.method == "OPTIONS" or not request.path.startswith("/api/"):
+        return await handler(request)
+    uid = _request_auth_uid(request)
+    if uid is None:
+        return web.json_response(
+            {"error": "unauthorized", "detail": "Открой веб-панель по ссылке из бота (/web) или через меню бота."},
+            status=401, headers=cors_headers(),
+        )
+    request["auth_uid"] = uid
+    return await handler(request)
+
+
+async def serve_index(request: web.Request) -> web.Response:
+    """GET / — отдаёт дашборд (index.html)."""
+    request.match_info["filename"] = "index.html"
+    return await serve_html(request)
+
+
+async def serve_static(request: web.Request) -> web.Response:
+    """Отдаёт статику из webapp/static/ с no-cache (обновления сразу видны)."""
+    filename = request.match_info.get("filename", "")
+    path = (WEBAPP_DIR / "static" / filename).resolve()
+    static_dir = (WEBAPP_DIR / "static").resolve()
+    if static_dir not in path.parents or not path.is_file():
+        raise web.HTTPNotFound()
+    ctype = {
+        ".css": "text/css", ".js": "application/javascript",
+        ".svg": "image/svg+xml", ".png": "image/png",
+    }.get(path.suffix, "application/octet-stream")
+    headers = {"Cache-Control": "no-cache, no-store, must-revalidate", "Pragma": "no-cache"}
+    return web.Response(body=path.read_bytes(), content_type=ctype, headers=headers)
+
+
+def _static_version() -> str:
+    """Версия статики = максимальный mtime файлов в webapp/static/.
+    Нужна для cache-busting: Cloudflare кэширует .js/.css на edge,
+    а версионный ?v= заставляет отдавать свежее после деплоя."""
+    try:
+        sd = WEBAPP_DIR / "static"
+        return str(int(max(p.stat().st_mtime for p in sd.iterdir() if p.is_file())))
+    except Exception:
+        return "1"
 
 
 async def serve_html(request: web.Request) -> web.Response:
@@ -67,8 +173,124 @@ async def serve_html(request: web.Request) -> web.Response:
     if not path.exists() or not path.suffix == ".html":
         raise web.HTTPNotFound()
     content = path.read_text(encoding="utf-8")
+    # cache-busting для /static/*.css|js — обходит edge-кэш Cloudflare
+    ver = _static_version()
+    content = content.replace('href="/static/', f'href="/static/__V__').replace(
+        'src="/static/', f'src="/static/__V__')
+    import re as _re
+    content = _re.sub(r'/static/__V__([\w./-]+\.(?:css|js))',
+                      rf'/static/\1?v={ver}', content)
+    content = content.replace('/static/__V__', '/static/')  # прочие (не css/js)
     headers = {**cors_headers(), "Cache-Control": "no-cache, no-store, must-revalidate", "Pragma": "no-cache"}
     return web.Response(text=content, content_type="text/html", charset="utf-8", headers=headers)
+
+
+# ── API: Дашборд ────────────────────────────────────────────
+
+async def api_parser_monitor(request: web.Request) -> web.Response:
+    """GET /api/parser/monitor — полный мониторинг парсера."""
+    data = await get_parser_monitor()
+    return web.json_response(data, headers=cors_headers())
+
+
+async def api_parser_refresh(request: web.Request) -> web.Response:
+    """POST /api/parser/refresh — принудительно обновить все источники сейчас."""
+    try:
+        import main
+        res = await main.force_refresh_all()
+        return web.json_response({"ok": True, **res}, headers=cors_headers())
+    except Exception as e:
+        logger.error(f"api_parser_refresh error: {e}")
+        return web.json_response({"ok": False, "error": str(e)}, status=500, headers=cors_headers())
+
+
+async def api_catalog(request: web.Request) -> web.Response:
+    """GET /api/catalog — каталог: продукты (Категория→Бренд→Продукт→варианты)."""
+    from parser_module import get_price_catalog
+    q = request.query.get("q", "").strip().lower()
+    cat = request.query.get("category", "").strip()
+    data = await get_price_catalog(force=request.query.get("force") == "1")
+    prods = data["catalog"]
+    if cat:
+        prods = [p for p in prods if p["category"] == cat]
+    if q:
+        prods = [p for p in prods
+                 if q in p["product"].lower() or q in (p["brand"] or "").lower()
+                 or any(q in v["full_name"].lower() for v in p["variants"])]
+    return web.json_response({
+        "total": data["total"], "products": data["products"], "suspicious": data["suspicious"],
+        "categories": data["categories"], "brands": data["brands"],
+        "catalog": prods[:400], "matched": len(prods),
+    }, headers=cors_headers())
+
+
+async def api_dict(request: web.Request) -> web.Response:
+    """GET /api/dict — словарь распознавания (бренды → категории → продукты)."""
+    try:
+        from dictionaries import BRANDS
+        out = []
+        for bname, bdata in BRANDS.items():
+            prods = []
+            cats = set()
+            for pname, pdata in bdata.get("products", {}).items():
+                c = pdata.get("category", "")
+                if c:
+                    cats.add(c)
+                prods.append({"name": pname, "category": c,
+                              "aliases": pdata.get("aliases", [])[:6]})
+            out.append({"brand": bname, "categories": sorted(cats),
+                        "products": sorted(prods, key=lambda x: x["name"]),
+                        "product_count": len(prods)})
+        out.sort(key=lambda x: x["brand"])
+        return web.json_response({"brands": out}, headers=cors_headers())
+    except Exception as e:
+        logger.error(f"api_dict error: {e}")
+        return web.json_response({"brands": [], "error": str(e)}, headers=cors_headers())
+
+
+async def api_parser_suspicious(request: web.Request) -> web.Response:
+    """GET /api/parser/suspicious — спорные позиции, не попавшие в прайс."""
+    from database import get_suspicious_items
+    items = await get_suspicious_items()
+    return web.json_response(items, headers=cors_headers())
+
+
+async def api_parser_suspicious_delete(request: web.Request) -> web.Response:
+    """DELETE /api/parser/suspicious/{id}"""
+    from database import delete_suspicious_item
+    await delete_suspicious_item(int(request.match_info["id"]))
+    return web.json_response({"ok": True}, headers=cors_headers())
+
+
+async def api_parser_refresh_one(request: web.Request) -> web.Response:
+    """POST /api/parser/refresh/{chat_id} — обновить один источник сейчас."""
+    try:
+        import main
+        chat_id = int(request.match_info["chat_id"])
+        res = await main.force_refresh_one(chat_id)
+        return web.json_response(res, headers=cors_headers())
+    except Exception as e:
+        logger.error(f"api_parser_refresh_one error: {e}")
+        return web.json_response({"ok": False, "error": str(e)}, status=500, headers=cors_headers())
+
+
+async def api_dashboard(request: web.Request) -> web.Response:
+    """GET /api/dashboard — сводка для главной страницы."""
+    uid = request.get("auth_uid", 0)
+    summary = await get_dashboard_summary()
+    try:
+        radar = await get_radar_settings(uid) or {}
+        autopost = await get_autopost_settings(uid) or {}
+        summary["radar_status"] = radar.get("status", "stopped")
+        summary["autopost_status"] = autopost.get("status", "stopped")
+    except Exception:
+        summary["radar_status"] = summary["autopost_status"] = "unknown"
+    try:
+        summary["parser"] = await get_parser_stats_v2()
+    except Exception:
+        summary["parser"] = {}
+    summary["user_id"] = uid
+    return web.json_response(summary, headers=cors_headers())
 
 
 # ── API: Категории ──────────────────────────────────────────
@@ -198,6 +420,43 @@ async def api_autopost_settings(request: web.Request) -> web.Response:
         s = {"status": "stopped", "interval_min": 30, "chats": [], "categories": []}
     return web.json_response(s, headers=cors_headers())
 
+
+async def api_autopost_preview(request: web.Request) -> web.Response:
+    """GET /api/autopost/{user_id}/preview"""
+    uid = int(request.match_info["user_id"])
+    s = await get_autopost_settings(uid)
+    if not s:
+        s = {"status": "stopped", "interval_min": 30, "chats": [], "categories": []}
+        
+    pricelist = await get_pricelist(uid)
+    cat_filter = s.get("categories", [])
+    if cat_filter:
+        pricelist = [p for p in pricelist if p.get("category_id") in cat_filter]
+        
+    if not pricelist:
+        return web.json_response({"text": "Прайс-лист пуст или нет товаров в выбранных категориях.", "next_time": "—"}, headers=cors_headers())
+        
+    from main import _format_autopost
+    post_text = _format_autopost(pricelist)
+    
+    from datetime import datetime, timedelta
+    last_sent_raw = s.get("last_sent_at", "")
+    next_time = "—"
+    if last_sent_raw and s.get("status") == "active":
+        try:
+            last_sent = datetime.fromisoformat(last_sent_raw)
+            interval_min = max(s.get("interval_min", 30), 30)
+            next_t = last_sent + timedelta(minutes=interval_min)
+            now = datetime.now()
+            if next_t > now:
+                mins = int((next_t - now).total_seconds() / 60)
+                next_time = f"через {mins} мин."
+            else:
+                next_time = "В ожидании публикации"
+        except Exception:
+            pass
+            
+    return web.json_response({"text": post_text, "next_time": next_time}, headers=cors_headers())
 
 # ── API: Настройки автоответчика ────────────────────────────
 
@@ -613,6 +872,62 @@ async def api_auth_logout(request: web.Request) -> web.Response:
         return web.json_response({"error": str(e)}, status=500, headers=cors_headers())
 
 
+async def api_auth_qr_start(request: web.Request) -> web.Response:
+    """POST /api/auth/qr/start  {user_id} — начать QR-вход"""
+    import sessions as user_sessions
+    try:
+        data = await request.json()
+        uid = int(data.get("user_id", 0))
+        if not uid:
+            return web.json_response({"error": "user_id required"}, status=400, headers=cors_headers())
+        result = await user_sessions.start_qr_auth(uid)
+        return web.json_response(result, headers=cors_headers())
+    except Exception as e:
+        logger.error(f"api_auth_qr_start error: {e}")
+        return web.json_response({"error": str(e)}, status=500, headers=cors_headers())
+
+
+async def api_auth_qr_status(request: web.Request) -> web.Response:
+    """GET /api/auth/qr/status/{user_id} — статус QR-входа (поллинг)"""
+    import sessions as user_sessions
+    uid = int(request.match_info["user_id"])
+    result = await user_sessions.qr_status(uid)
+    return web.json_response(result, headers=cors_headers())
+
+
+async def api_auth_qr_image(request: web.Request) -> web.Response:
+    """GET /api/auth/qr/image/{user_id} — SVG с текущим QR-токеном"""
+    import sessions as user_sessions
+    uid = int(request.match_info["user_id"])
+    entry = getattr(user_sessions, "_pending_qr", {}).get(uid)
+    if not entry or entry.get("status") != "waiting":
+        raise web.HTTPNotFound()
+    import io
+    import qrcode as qrlib
+    import qrcode.image.svg as qrsvg
+    img = qrlib.make(entry["url"], image_factory=qrsvg.SvgPathImage, box_size=12, border=1)
+    buf = io.BytesIO()
+    img.save(buf)
+    return web.Response(body=buf.getvalue(), content_type="image/svg+xml",
+                        headers={**cors_headers(), "Cache-Control": "no-store"})
+
+
+async def api_auth_qr_2fa(request: web.Request) -> web.Response:
+    """POST /api/auth/qr/2fa  {user_id, password} — облачный пароль после скана"""
+    import sessions as user_sessions
+    try:
+        data = await request.json()
+        uid = int(data.get("user_id", 0))
+        password = str(data.get("password", ""))
+        if not uid or not password:
+            return web.json_response({"error": "user_id and password required"}, status=400, headers=cors_headers())
+        result = await user_sessions.qr_2fa(uid, password)
+        return web.json_response(result, headers=cors_headers())
+    except Exception as e:
+        logger.error(f"api_auth_qr_2fa error: {e}")
+        return web.json_response({"error": str(e)}, status=500, headers=cors_headers())
+
+
 # ── Parser API ─────────────────────────────────────────────
 
 async def api_parser_sources_get(request: web.Request) -> web.Response:
@@ -828,35 +1143,200 @@ async def api_parser_export_run(request: web.Request) -> web.Response:
 
 async def api_parser_export_clear_sheet(request: web.Request) -> web.Response:
     """DELETE /api/parser/export/{type}/sheet — clear Google Sheets without touching DB"""
-    from parser_module import clear_sheet
+    from parser_module import _sync_clear_sheet
     from config import GSHEETS_CREDS_FILE
+    from google.oauth2.service_account import Credentials
+    import os
+
     etype = request.match_info['type']
     body = {}
     try:
         body = await request.json()
     except Exception:
         pass
+
     sheet_id = body.get('sheet_id', '')
+
+    # Если sheet_id не передан — пробуем взять из настроек
+    if not sheet_id:
+        from database import get_export_settings
+        settings = await get_export_settings(etype)
+        sheet_id = settings.get('sheet_id', '')
+
     if not sheet_id:
         return web.json_response({'ok': False, 'message': 'Sheet ID не указан'}, headers=cors_headers())
-    success, msg = await clear_sheet(sheet_id, GSHEETS_CREDS_FILE)
-    return web.json_response({'ok': success, 'message': msg}, headers=cors_headers())
+
+    creds_file = GSHEETS_CREDS_FILE
+    if not os.path.exists(creds_file):
+        return web.json_response({'ok': False, 'message': f'Файл creds не найден: {creds_file}'}, headers=cors_headers())
+
+    try:
+        import asyncio
+        creds = Credentials.from_service_account_file(
+            creds_file,
+            scopes=['https://www.googleapis.com/auth/spreadsheets']
+        )
+        loop = asyncio.get_event_loop()
+        success, msg = await loop.run_in_executor(None, _sync_clear_sheet, sheet_id, creds)
+        return web.json_response({'ok': success, 'message': msg}, headers=cors_headers())
+    except Exception as e:
+        return web.json_response({'ok': False, 'message': str(e)}, headers=cors_headers())
 
 
 async def api_parser_stats(request: web.Request) -> web.Response:
-    """GET /api/parser/stats"""
+    """GET /api/parser/stats — расширенная статистика парсера v2"""
     try:
-        from database import get_parser_stats
-        stats = await get_parser_stats()
+        stats = await get_parser_stats_v2()
         return web.json_response(stats, headers=cors_headers())
     except Exception as e:
         logger.error(f"Parser stats error: {e}")
         return web.json_response({
-            'total_items': 0,
-            'sources_count': 0,
-            'last_update': None,
+            'total_items': 0, 'sources_active': 0, 'sources_inactive': 0,
+            'last_update': None, 'items_with_price': 0, 'items_without_price': 0,
+            'by_supplier': [], 'stale_sources_count': 0,
         }, headers=cors_headers())
 
+
+# ── API: Аналитика v2 ───────────────────────────────────────────────────────────
+
+async def api_overview_v2_new(request: web.Request) -> web.Response:
+    """GET /api/analytics/v2/overview?days=30 — обзор рынка с дельтами"""
+    try:
+        days = min(max(int(request.rel_url.query.get("days", 30)), 1), 365)
+        data = await get_marketplace_overview(days)
+        return web.json_response(data, headers=cors_headers())
+    except Exception as e:
+        logger.error(f"Overview v2 error: {e}")
+        return web.json_response({"error": str(e)}, status=500, headers=cors_headers())
+
+
+async def api_analytics_velocity(request: web.Request) -> web.Response:
+    """GET /api/analytics/velocity?days=30&limit=25 — 'горячие' позиции"""
+    try:
+        days  = min(max(int(request.rel_url.query.get("days",  30)), 1), 365)
+        limit = min(max(int(request.rel_url.query.get("limit", 25)), 5), 100)
+        data  = await get_analytics_velocity(days, limit)
+        return web.json_response(data, headers=cors_headers())
+    except Exception as e:
+        logger.error(f"Velocity API error: {e}")
+        return web.json_response({"error": str(e)}, status=500, headers=cors_headers())
+
+
+async def api_analytics_chats(request: web.Request) -> web.Response:
+    """GET /api/analytics/chats?days=30 — рейтинг чатов-источников"""
+    try:
+        days = min(max(int(request.rel_url.query.get("days", 30)), 1), 365)
+        data = await get_analytics_chat_activity(days)
+        return web.json_response(data, headers=cors_headers())
+    except Exception as e:
+        logger.error(f"Chats analytics error: {e}")
+        return web.json_response({"error": str(e)}, status=500, headers=cors_headers())
+
+
+async def api_analytics_price_history(request: web.Request) -> web.Response:
+    """GET /api/analytics/price-history?brand=Apple&product=iPhone&model=15+Pro&weeks=52"""
+    try:
+        brand   = request.rel_url.query.get("brand",   "").strip()
+        product = request.rel_url.query.get("product", "").strip()
+        model   = request.rel_url.query.get("model",   "").strip()
+        weeks   = min(max(int(request.rel_url.query.get("weeks", 52)), 4), 260)
+        if not brand or not product:
+            return web.json_response({"error": "brand and product required"}, status=400, headers=cors_headers())
+        data = await get_analytics_price_history(brand, product, model, weeks)
+        return web.json_response(data, headers=cors_headers())
+    except Exception as e:
+        logger.error(f"Price history error: {e}")
+        return web.json_response({"error": str(e)}, status=500, headers=cors_headers())
+
+
+async def api_analytics_timeline_ext(request: web.Request) -> web.Response:
+    """GET /api/analytics/timeline-extended?type=all|wtb|wts&days=30&weeks=52"""
+    try:
+        msg_type   = request.rel_url.query.get("type", "all")
+        days_raw   = min(max(int(request.rel_url.query.get("days",  30)), 1), 90)
+        weeks_total = min(max(int(request.rel_url.query.get("weeks", 52)), 4), 260)
+        data = await get_analytics_timeline_extended(msg_type, days_raw, weeks_total)
+        return web.json_response(data, headers=cors_headers())
+    except Exception as e:
+        logger.error(f"Timeline extended error: {e}")
+        return web.json_response({"error": str(e)}, status=500, headers=cors_headers())
+
+
+async def api_analytics_price_stats_v2(request: web.Request) -> web.Response:
+    """GET /api/analytics/price-stats-v2?category_id=0&brand=&product=&days=30
+    Возвращает min/avg/max/median/p10/p90/count/no_price_count
+    """
+    try:
+        category_id = int(request.rel_url.query.get("category_id", 0))
+        brand       = request.rel_url.query.get("brand",   "")
+        product     = request.rel_url.query.get("product", "")
+        days        = min(max(int(request.rel_url.query.get("days", 30)), 1), 365)
+        data = await get_analytics_price_stats_v2(category_id, brand, product, days)
+        return web.json_response(data, headers=cors_headers())
+    except Exception as e:
+        logger.error(f"Price stats v2 error: {e}")
+        return web.json_response({"error": str(e)}, status=500, headers=cors_headers())
+
+
+async def api_admin_aggregate(request: web.Request) -> web.Response:
+    """POST /api/admin/aggregate — принудительная агрегация (#4).
+    Собирает listings_daily_agg из ВСЕХ существующих данных (cutoff_days=0).
+    """
+    try:
+        body = {}
+        try:
+            body = await request.json()
+        except Exception:
+            pass
+        cutoff_days = int(body.get("cutoff_days", 0))
+        await aggregate_old_listings(cutoff_days=cutoff_days)
+        return web.json_response({"ok": True, "message": f"Агрегация выполнена (cutoff={cutoff_days}d)"}, headers=cors_headers())
+    except Exception as e:
+        logger.error(f"Admin aggregate error: {e}")
+        return web.json_response({"error": str(e)}, status=500, headers=cors_headers())
+
+
+async def api_supply_prices(request: web.Request) -> web.Response:
+    """GET /api/analytics/supply-prices?brand=&product=&model=&days=30
+    #12: WTS-цены для конкретной позиции — используется в drawer спроса.
+    """
+    from database import get_analytics_supply
+    try:
+        brand   = request.rel_url.query.get("brand", "")
+        product = request.rel_url.query.get("product", "")
+        model   = request.rel_url.query.get("model", "")
+        days    = min(max(int(request.rel_url.query.get("days", 30)), 1), 90)
+        import aiosqlite
+        from datetime import datetime, timedelta
+        DB = "database.db"
+        since = (datetime.now() - timedelta(days=days)).isoformat()
+        async with aiosqlite.connect(DB) as db:
+            cursor = await db.execute("""
+                SELECT
+                    COUNT(*) AS cnt,
+                    COUNT(DISTINCT sender_id) AS sellers,
+                    MIN(CASE WHEN price>0 THEN price ELSE NULL END) AS min_price,
+                    AVG(CASE WHEN price>0 THEN price ELSE NULL END) AS avg_price,
+                    MAX(CASE WHEN price>0 THEN price ELSE NULL END) AS max_price,
+                    COUNT(CASE WHEN price>0 THEN 1 END) AS price_cnt
+                FROM listings
+                WHERE msg_type='wts' AND is_spam=0 AND created_at>?
+                  AND LOWER(brand)=LOWER(?) AND LOWER(product)=LOWER(?)
+                  AND (? = '' OR LOWER(model)=LOWER(?))
+            """, (since, brand, product, model, model))
+            r = await cursor.fetchone()
+        result = {
+            "supply_count": r[0] or 0,
+            "sellers": r[1] or 0,
+            "min_price": round(r[2]) if r[2] else None,
+            "avg_price": round(r[3]) if r[3] else None,
+            "max_price": round(r[4]) if r[4] else None,
+            "with_price": r[5] or 0,
+        }
+        return web.json_response(result, headers=cors_headers())
+    except Exception as e:
+        logger.error(f"Supply prices error: {e}")
+        return web.json_response({"error": str(e)}, status=500, headers=cors_headers())
 
 
 async def api_parser_sources_bulk_toggle(request: web.Request) -> web.Response:
@@ -1028,8 +1508,8 @@ async def api_parser_reparse(request: web.Request) -> web.Response:
                     except Exception: continue
                 continue
 
-            # Для "новых" - парсим только ПОСЛЕДНЕЕ сообщение
-            async for msg in userbot.get_chat_history(chat_id, limit=1):
+            # Для "новых" - парсим последние 30 сообщений (один прайс = одно сообщение, но их несколько)
+            async for msg in userbot.get_chat_history(chat_id, limit=30):
                 text = msg.text or msg.caption or ''
                 if not text or len(text) < 5:
                     continue
@@ -1239,12 +1719,14 @@ async def api_requests_delete(request: web.Request) -> web.Response:
 async def api_requests_send(request: web.Request) -> web.Response:
     """POST /api/requests/send — отправляет текст в выбранные чаты через Telethon"""
     import sessions as user_sessions
-    from database import add_request_history
+    from database import add_request_history, create_request_session
+    from request_monitor import start_session_monitor
     data = await request.json()
     user_id = int(data['user_id'])
     text = data.get('text', '').strip()
     chats = data.get('chats', [])
     items = data.get('items', [])
+    name = data.get('name', '') or (items[0].get('brand', '') + ' ' + items[0].get('product', '') if items else text[:40])
 
     if not text:
         return web.json_response({'ok': False, 'error': 'Пустой текст'}, headers=cors_headers())
@@ -1253,21 +1735,30 @@ async def api_requests_send(request: web.Request) -> web.Response:
 
     client = await user_sessions.get_client(user_id)
     if not client:
-        return web.json_response({'ok': False, 'error': 'Нет авторизации. Войдите через /auth'}, headers=cors_headers())
+        return web.json_response(
+            {'ok': False, 'error': 'Нет авторизации Telethon. Войдите через /auth в боте.'},
+            headers=cors_headers()
+        )
 
     sent = []
     failed = []
+    not_member = []  # чёткое разделение: не состоит в чате
     try:
         for chat in chats:
             try:
                 await client.send_message(chat, text)
                 sent.append(chat)
             except Exception as e:
-                failed.append({'chat': chat, 'error': str(e)})
+                err_str = str(e)
+                if 'not a participant' in err_str.lower() or 'USER_NOT_PARTICIPANT' in err_str:
+                    not_member.append(chat)
+                    failed.append({'chat': chat, 'error': f'Вы не состоите в чате @{chat}'})
+                else:
+                    failed.append({'chat': chat, 'error': err_str})
     finally:
         await client.disconnect()
 
-    # Record history entries
+    # Сохраняем в историю
     for item in items:
         if item.get('brand') or item.get('product'):
             await add_request_history(
@@ -1278,11 +1769,62 @@ async def api_requests_send(request: web.Request) -> web.Response:
                 item.get('storage', ''),
             )
 
+    session_id = None
+    if sent:
+        # Создаём сессию мониторинга на 10 минут
+        session_id = await create_request_session(
+            user_id=user_id,
+            name=name.strip(),
+            text=text,
+            items=items,
+            chats=sent,
+            duration_minutes=10,
+        )
+        # Запускаем мониторинг входящих DM
+        if _bot:
+            start_session_monitor(_bot, user_id, session_id)
+
     return web.json_response({
         'ok': len(sent) > 0,
         'sent': sent,
         'failed': failed,
+        'not_member': not_member,
+        'session_id': session_id,
+        'monitoring': session_id is not None,
     }, headers=cors_headers())
+
+
+# api/requests/chats/* — устаревшие эндпоинты, заменены на api/my_chats/*
+# Оставлены только роуты (ниже), они теперь проксируют на новые обработчики
+async def api_user_chats_get(request: web.Request) -> web.Response:
+    """GET /api/requests/chats/{user_id} — проксирует на api_my_chats"""
+    return await api_my_chats(request)
+
+async def api_user_chats_add(request: web.Request) -> web.Response:
+    """POST /api/requests/chats — проксирует на api_my_chats_add"""
+    return await api_my_chats_add(request)
+
+async def api_user_chats_update(request: web.Request) -> web.Response:
+    """PUT /api/requests/chats/{id} — проксирует на api_my_chats_update"""
+    return await api_my_chats_update(request)
+
+async def api_user_chats_delete(request: web.Request) -> web.Response:
+    """DELETE /api/requests/chats/{id} — проксирует на api_my_chats_delete"""
+    return await api_my_chats_delete(request)
+
+
+
+async def api_requests_rename(request: web.Request) -> web.Response:
+    """PATCH /api/requests/saved/{id}/rename"""
+    from database import rename_saved_request
+    req_id = int(request.match_info['id'])
+    data = await request.json()
+    user_id = int(data.get('user_id', 0))
+    name = data.get('name', '').strip()
+    if not name:
+        return web.json_response({'ok': False, 'error': 'name required'}, status=400, headers=cors_headers())
+    ok = await rename_saved_request(req_id, user_id, name)
+    return web.json_response({'ok': ok}, headers=cors_headers())
 
 
 async def handle_options(request: web.Request) -> web.Response:
@@ -1290,15 +1832,237 @@ async def handle_options(request: web.Request) -> web.Response:
     return web.Response(headers=cors_headers())
 
 
+async def api_my_chats(request: web.Request):
+    uid = int(request.match_info['user_id'])
+    from config import ADMIN_IDS
+    import aiosqlite
+    import json
+    from database import DB
+    
+    chats = []
+    async with aiosqlite.connect(DB) as db:
+        db.row_factory = aiosqlite.Row
+        
+        # 1. Get user's monitor chats
+        monitor_chats = []
+        cursor = await db.execute("SELECT monitor_chats FROM radar_settings WHERE user_id=?", (uid,))
+        row = await cursor.fetchone()
+        if row and row['monitor_chats']:
+            try:
+                monitor_chats = json.loads(row['monitor_chats'])
+            except:
+                pass
+                
+        # 2. Get chats added by this user or global chats
+        if uid in ADMIN_IDS:
+            cursor = await db.execute("SELECT * FROM parser_sources WHERE added_by > 0 ORDER BY added_at DESC")
+        else:
+            try:
+                cursor = await db.execute("SELECT * FROM parser_sources WHERE added_by=? OR is_global=1 ORDER BY added_at DESC", (uid,))
+            except Exception:
+                cursor = await db.execute("SELECT * FROM parser_sources WHERE added_by=? ORDER BY added_at DESC", (uid,))
+                
+        rows = [dict(r) for r in await cursor.fetchall()]
+        
+        # 3. If any monitor_chats are missing from rows, they might have been added by another account. Fetch them!
+        if uid not in ADMIN_IDS and monitor_chats:
+            existing_unames = {str(r.get('chat_username') or '').replace('@', '').lower() for r in rows}
+            existing_ids = {str(r.get('chat_id') or '') for r in rows}
+            
+            missing_chats = [c for c in monitor_chats if str(c).replace('@', '').lower() not in existing_unames and str(c) not in existing_ids]
+            if missing_chats:
+                placeholders = ','.join(['?'] * len(missing_chats))
+                numeric_missing = [c for c in missing_chats if str(c).lstrip('-').isdigit()]
+                
+                query = f"SELECT * FROM parser_sources WHERE chat_username IN ({placeholders})"
+                params = list(missing_chats)
+                
+                if numeric_missing:
+                    placeholders_num = ','.join(['?'] * len(numeric_missing))
+                    query += f" OR chat_id IN ({placeholders_num})"
+                    params.extend(numeric_missing)
+                    
+                cursor = await db.execute(query, params)
+                extra_rows = [dict(r) for r in await cursor.fetchall()]
+                
+                for er in extra_rows:
+                    if er['id'] not in [r['id'] for r in rows]:
+                        rows.append(er)
+                        
+        chats = rows
+        
+    return web.json_response(chats, headers=cors_headers())
+
+
+async def api_my_chats_add(request: web.Request):
+    data = await request.json()
+    uid = data.get("uid")
+    title = data.get("title", "")
+    link = data.get("link", "")
+    chat_id_raw = data.get("chat_id", "")
+    is_global = 1 if data.get("is_global") else 0
+
+    chat_id = None
+    if chat_id_raw:
+        try:
+            chat_id = int(chat_id_raw)
+        except ValueError:
+            pass
+
+    username = link.split("/")[-1] if "/" in link else link.replace("@", "")
+    import aiosqlite
+    from database import DB
+
+    async with aiosqlite.connect(DB) as db:
+        db.row_factory = aiosqlite.Row
+
+        if chat_id:
+            cursor = await db.execute("SELECT * FROM parser_sources WHERE chat_id=?", (chat_id,))
+        else:
+            cursor = await db.execute("SELECT * FROM parser_sources WHERE chat_username=? AND chat_username!=''", (username,))
+
+        existing = await cursor.fetchone()
+
+        if existing:
+            # Update is_global if changed
+            await db.execute(
+                "UPDATE parser_sources SET is_global=? WHERE id=?",
+                (is_global, existing['id'])
+            )
+            await db.commit()
+            chat_obj = dict(existing)
+            chat_obj['is_global'] = is_global
+            
+            # Sync with monitor_chats
+            monitor_val = username if username else str(chat_id)
+            if monitor_val:
+                import json
+                c_rad = await db.execute("SELECT monitor_chats FROM radar_settings WHERE user_id=?", (uid,))
+                r_row = await c_rad.fetchone()
+                current_monitor = []
+                if r_row and r_row['monitor_chats']:
+                    try:
+                        current_monitor = json.loads(r_row['monitor_chats'])
+                    except:
+                        pass
+                if monitor_val not in current_monitor:
+                    current_monitor.append(monitor_val)
+                    await db.execute(
+                        "INSERT INTO radar_settings (user_id, monitor_chats) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET monitor_chats=?",
+                        (uid, json.dumps(current_monitor), json.dumps(current_monitor))
+                    )
+                    await db.commit()
+            
+            return web.json_response({"success": True, "chat": chat_obj}, headers=cors_headers())
+
+        try:
+            await db.execute(
+                "INSERT INTO parser_sources (chat_id, chat_title, chat_username, source_type, added_by, is_global) VALUES (?, ?, ?, ?, ?, ?)",
+                (chat_id, title, username, 'radar', uid, is_global)
+            )
+            await db.commit()
+            
+            # Sync with monitor_chats
+            monitor_val = username if username else str(chat_id)
+            if monitor_val:
+                import json
+                c_rad = await db.execute("SELECT monitor_chats FROM radar_settings WHERE user_id=?", (uid,))
+                r_row = await c_rad.fetchone()
+                current_monitor = []
+                if r_row and r_row['monitor_chats']:
+                    try:
+                        current_monitor = json.loads(r_row['monitor_chats'])
+                    except:
+                        pass
+                if monitor_val not in current_monitor:
+                    current_monitor.append(monitor_val)
+                    await db.execute(
+                        "INSERT INTO radar_settings (user_id, monitor_chats) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET monitor_chats=?",
+                        (uid, json.dumps(current_monitor), json.dumps(current_monitor))
+                    )
+                    await db.commit()
+                    
+            cursor = await db.execute("SELECT * FROM parser_sources WHERE id=last_insert_rowid()")
+            new_chat = await cursor.fetchone()
+            return web.json_response({"success": True, "chat": dict(new_chat)}, headers=cors_headers())
+        except Exception as e:
+            import logging
+            logging.error(f"Failed to add parser source: {e}")
+            return web.json_response({"success": False, "error": str(e)}, headers=cors_headers())
+
+async def api_my_chats_delete(request: web.Request):
+    data = await request.json()
+    source_id = data.get("id")
+    if source_id:
+        from database import delete_parser_source
+        await delete_parser_source(int(source_id))
+        return web.json_response({"success": True})
+    return web.json_response({"success": False})
+
+async def api_my_chats_update(request: web.Request):
+    data = await request.json()
+    chat_id_db = data.get("id")
+    chat_id_raw = data.get("chat_id", "")
+    title = data.get("title", "").strip()
+    link = data.get("link", "").strip()
+
+    if not chat_id_db:
+        return web.json_response({"success": False, "error": "No DB ID"}, headers=cors_headers())
+
+    import aiosqlite
+    from database import DB
+    try:
+        async with aiosqlite.connect(DB) as db:
+            db.row_factory = aiosqlite.Row
+            # Fetch current values so we don't overwrite with empty
+            cur = await db.execute("SELECT chat_id, chat_title, chat_username FROM parser_sources WHERE id=?", (int(chat_id_db),))
+            existing = await cur.fetchone()
+            if not existing:
+                return web.json_response({"success": False, "error": "Not found"}, headers=cors_headers())
+
+            new_chat_id = existing['chat_id']
+            if chat_id_raw:
+                try:
+                    new_chat_id = int(chat_id_raw)
+                except ValueError:
+                    pass
+
+            new_username = existing['chat_username']
+            if link:
+                new_username = link.split("/")[-1] if "/" in link else link.replace("@", "")
+
+            new_title = title if title else existing['chat_title']
+
+            await db.execute(
+                "UPDATE parser_sources SET chat_id=?, chat_title=?, chat_username=? WHERE id=?",
+                (new_chat_id, new_title, new_username, int(chat_id_db))
+            )
+            await db.commit()
+        return web.json_response({"success": True}, headers=cors_headers())
+    except Exception as e:
+        import logging
+        logging.error(f"Failed to update parser source: {e}")
+        return web.json_response({"success": False, "error": str(e)}, headers=cors_headers())
+
 async def run_webapp_server(bot_instance=None, userbot_instance=None):
     """Запускает aiohttp-сервер"""
     global _bot
     _bot = bot_instance
-    app = web.Application()
+    app = web.Application(middlewares=[auth_middleware])
     app['userbot'] = userbot_instance
     app.router.add_route("OPTIONS", "/{path_info:.*}", handle_options)
+    app.router.add_get("/", serve_index)
+    app.router.add_get("/static/{filename}", serve_static)
     app.router.add_get("/{filename}", serve_html)
     app.router.add_get("/webapp/{filename}", serve_html)
+    app.router.add_get("/api/dashboard", api_dashboard)
+    app.router.add_get("/api/parser/monitor", api_parser_monitor)
+    app.router.add_get("/api/catalog", api_catalog)
+    app.router.add_get("/api/dict", api_dict)
+    app.router.add_get("/api/parser/suspicious", api_parser_suspicious)
+    app.router.add_delete("/api/parser/suspicious/{id}", api_parser_suspicious_delete)
+    app.router.add_post("/api/parser/refresh", api_parser_refresh)
+    app.router.add_post("/api/parser/refresh/{chat_id}", api_parser_refresh_one)
     app.router.add_get("/api/categories", api_categories)
     app.router.add_get("/api/radar/{user_id}", api_radar_settings)
     app.router.add_post("/api/radar/save", api_radar_save)
@@ -1306,6 +2070,7 @@ async def run_webapp_server(bot_instance=None, userbot_instance=None):
     app.router.add_post("/api/radar/presets", api_presets_save)
     app.router.add_delete("/api/radar/presets/{id}", api_presets_delete)
     app.router.add_get("/api/autopost/{user_id}", api_autopost_settings)
+    app.router.add_get("/api/autopost/{user_id}/preview", api_autopost_preview)
     app.router.add_get("/api/autoreply/{user_id}", api_autoreply_settings)
     app.router.add_get("/api/pricelist/{user_id}", api_pricelist)
     app.router.add_get("/api/templates/{user_id}", api_templates_list)
@@ -1313,6 +2078,10 @@ async def run_webapp_server(bot_instance=None, userbot_instance=None):
     app.router.add_post("/api/templates/update", api_templates_update)
     app.router.add_delete("/api/templates/{id}", api_templates_delete)
     app.router.add_get("/api/chats", api_monitored_chats)
+    app.router.add_get("/api/my_chats/{user_id}", api_my_chats)
+    app.router.add_post("/api/my_chats/add", api_my_chats_add)
+    app.router.add_post("/api/my_chats/update", api_my_chats_update)
+    app.router.add_post("/api/my_chats/delete", api_my_chats_delete)
     app.router.add_get("/api/predefined_chats", api_predefined_chats)
     app.router.add_get("/api/analytics", api_analytics)
     app.router.add_get("/api/analytics/demand", api_analytics_demand)
@@ -1337,6 +2106,10 @@ async def run_webapp_server(bot_instance=None, userbot_instance=None):
     app.router.add_post("/api/auth/code", api_auth_code)
     app.router.add_post("/api/auth/2fa", api_auth_2fa)
     app.router.add_post("/api/auth/logout", api_auth_logout)
+    app.router.add_post("/api/auth/qr/start", api_auth_qr_start)
+    app.router.add_get("/api/auth/qr/status/{user_id}", api_auth_qr_status)
+    app.router.add_get("/api/auth/qr/image/{user_id}", api_auth_qr_image)
+    app.router.add_post("/api/auth/qr/2fa", api_auth_qr_2fa)
     app.router.add_get("/api/parser/sources", api_parser_sources_get)
     app.router.add_post("/api/parser/sources", api_parser_sources_add)
     app.router.add_delete("/api/parser/sources/{chat_id}", api_parser_sources_delete)
@@ -1353,6 +2126,13 @@ async def run_webapp_server(bot_instance=None, userbot_instance=None):
     app.router.add_post("/api/parser/export/{type}/run", api_parser_export_run)
     app.router.add_delete("/api/parser/export/{type}/sheet", api_parser_export_clear_sheet)
     app.router.add_get("/api/parser/stats", api_parser_stats)
+    # ── аналитика v2 ──
+    app.router.add_get("/api/analytics/v2/overview",       api_overview_v2_new)
+    app.router.add_get("/api/analytics/velocity",           api_analytics_velocity)
+    app.router.add_get("/api/analytics/chats",              api_analytics_chats)
+    app.router.add_get("/api/analytics/price-history",      api_analytics_price_history)
+    app.router.add_get("/api/analytics/timeline-extended",  api_analytics_timeline_ext)
+    app.router.add_get("/api/analytics/price-stats-v2",     api_analytics_price_stats_v2)
     app.router.add_put("/api/parser/sources/{chat_id}", api_parser_sources_update)
     app.router.add_get("/api/parser/sources/{chat_id}/filter", api_source_filter_get)
     app.router.add_post("/api/parser/sources/{chat_id}/filter", api_source_filter_save)
@@ -1373,24 +2153,25 @@ async def run_webapp_server(bot_instance=None, userbot_instance=None):
     app.router.add_get("/api/requests/saved/{user_id}", api_requests_saved_get)
     app.router.add_post("/api/requests/save", api_requests_save)
     app.router.add_put("/api/requests/saved/{id}", api_requests_update)
+    app.router.add_patch("/api/requests/saved/{id}/rename", api_requests_rename)
     app.router.add_delete("/api/requests/saved/{id}", api_requests_delete)
     app.router.add_post("/api/requests/send", api_requests_send)
+    app.router.add_get("/api/requests/chats/{user_id}", api_user_chats_get)
+    app.router.add_post("/api/requests/chats", api_user_chats_add)
+    app.router.add_put("/api/requests/chats/{id}", api_user_chats_update)
+    app.router.add_delete("/api/requests/chats/{id}", api_user_chats_delete)
+    app.router.add_post("/api/admin/aggregate", api_admin_aggregate)  # #4
+    app.router.add_get("/api/analytics/supply-prices", api_supply_prices)  # #12
 
     runner = web.AppRunner(app)
     await runner.setup()
 
-    # HTTPS на порту 443
-    try:
-        ssl_context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-        ssl_context.load_cert_chain(SSL_CERT, SSL_KEY)
-        site = web.TCPSite(runner, "0.0.0.0", 443, ssl_context=ssl_context)
-        await site.start()
-        logger.info("🌐 Web App server listening on port 443 (HTTPS)")
-    except Exception as e:
-        logger.warning(f"HTTPS failed ({e}), falling back to HTTP port {WEBAPP_PORT}")
-        site = web.TCPSite(runner, "0.0.0.0", WEBAPP_PORT)
-        await site.start()
-        logger.info(f"🌐 Web App server listening on port {WEBAPP_PORT} (HTTP)")
+    # HTTP на 127.0.0.1:9443 — SSL терминирует nginx (proxy_pass → бот)
+    # Порт 443 освобождён для nginx/WordPress (dieza.net)
+    bot_port = int(os.environ.get("BOT_WEBAPP_PORT", "9443"))
+    site = web.TCPSite(runner, "127.0.0.1", bot_port)
+    await site.start()
+    logger.info(f"🌐 Web App server listening on http://127.0.0.1:{bot_port} (nginx proxies HTTPS)")
 
     # Держим сервер живым
     while True:

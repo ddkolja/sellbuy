@@ -34,11 +34,22 @@ PREDEFINED_CHATS = [
     {"username": "gorbushka_digital",     "title": "Горбушка Digital"},
     {"username": "gorbushka_trade",       "title": "Горбушка Trade"},
 ]
-WEBAPP_URL = os.getenv("WEBAPP_URL", "https://bot.dieza.net")
+WEBAPP_URL = os.getenv("WEBAPP_URL", "https://sellbuybot.dieza.net")
 WEBAPP_PORT = int(os.getenv("WEBAPP_PORT", "8080"))
 DB_PATH = "database.db"
 AUTOPOST_MIN_INTERVAL = 1800   # секунд (30 минут)
 HISTORY_DAYS = 302
+
+# ── Расписание парсера цен ──────────────────────────────────
+# Магазин/ТЦ работает 10:00–21:00. Вне окна парсер спит.
+# Утром (до PEAK_END) сканируем часто, днём — раз в час.
+PARSER_TZ          = "Europe/Moscow"   # UTC+3 (Москва/Минск)
+PARSER_WORK_START  = 10                # час открытия (вкл.)
+PARSER_WORK_END    = 21                # час закрытия (выкл.)
+PARSER_PEAK_END    = 12                # до этого часа — частый скан
+PARSER_SCAN_PEAK   = 900               # интервал утром, сек (15 мин)
+PARSER_SCAN_NORMAL = 3600              # интервал днём, сек (1 час)
+PARSER_SCAN_DEPTH  = 150               # сколько последних сообщений сканировать
 SSL_CERT = "/etc/letsencrypt/live/bot.dieza.net/fullchain.pem"
 SSL_KEY = "/etc/letsencrypt/live/bot.dieza.net/privkey.pem"
 

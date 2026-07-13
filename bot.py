@@ -23,7 +23,7 @@ from database import (
     get_pricelist, add_pricelist_item, delete_pricelist_item, upsert_pricelist_items,
     get_templates, get_template, add_template, update_template, delete_template,
     get_stats, get_top_wtb, get_top_wts,
-    add_blacklist, remove_blacklist, get_blacklist, is_blacklisted,
+    add_blacklist, remove_blacklist, get_blacklist, is_blacklisted, update_blacklist_types,
     submit_chat_request, get_pending_chats, approve_chat, reject_chat,
     get_user_stats,
     get_autopost_settings, save_autopost_settings,
@@ -96,6 +96,7 @@ async def set_bot_commands():
         BotCommand(command="stats", description="[Admin] Статистика за час"),
         BotCommand(command="log", description="[Admin] Последние 20 сообщений"),
         BotCommand(command="restart", description="[Admin] Перезапустить бота"),
+        BotCommand(command="web", description="Веб-панель в браузере"),
         BotCommand(command="auth", description="Авторизовать Telegram аккаунт"),
         BotCommand(command="logout", description="Отозвать авторизацию аккаунта"),
     ]
@@ -104,10 +105,15 @@ async def set_bot_commands():
 
 # ── Keyboards ──────────────────────────────────────────────────────────────────
 
-def main_menu_kb(is_admin: bool = False, is_price_manager: bool = False):
+def main_menu_kb(is_admin: bool = False, is_price_manager: bool = False, uid: int = 0):
+    pricelist_btn = KeyboardButton(
+        text="📋 Мои прайсы", 
+        web_app=WebAppInfo(url=f"{WEBAPP_URL}/pricelist.html?uid={uid}")
+    ) if uid else KeyboardButton(text="📋 Мои прайсы")
+    
     keyboard = [
         [KeyboardButton(text="🎯 Перехват запросов"), KeyboardButton(text="📮 Автопостинг")],
-        [KeyboardButton(text="📋 Мои прайсы"), KeyboardButton(text="📊 Анализ рынка")],
+        [pricelist_btn, KeyboardButton(text="📊 Анализ рынка")],
         [KeyboardButton(text="💬 Шаблоны ответов"), KeyboardButton(text="🤖 Автоответчик")],
         [KeyboardButton(text="📨 Запросы")],
         [KeyboardButton(text="⚙️ Настройки"), KeyboardButton(text="👤 Мой профиль")],
@@ -121,7 +127,7 @@ def main_menu_kb(is_admin: bool = False, is_price_manager: bool = False):
 
 def main_menu_kb_for(uid: int) -> ReplyKeyboardMarkup:
     """Строит главное меню с учётом прав конкретного пользователя."""
-    return main_menu_kb(is_admin=(uid in ADMIN_IDS), is_price_manager=(uid in PRICE_MANAGERS))
+    return main_menu_kb(is_admin=(uid in ADMIN_IDS), is_price_manager=(uid in PRICE_MANAGERS), uid=uid)
 
 
 def parser_menu_kb(uid=0):
@@ -194,7 +200,7 @@ def radar_menu_kb(uid=0, status="stopped", show_wtb=1, show_wts=1, show_spam=0, 
             row1,
             [KeyboardButton(text=wtb_txt), KeyboardButton(text=wts_txt)],
             [
-                KeyboardButton(text="📋 Мои прайсы"),
+                KeyboardButton(text="📋 Мои прайсы", web_app=WebAppInfo(url=f"{WEBAPP_URL}/pricelist.html?uid={uid}")) if uid else KeyboardButton(text="📋 Мои прайсы"),
                 KeyboardButton(text="💬 Шаблоны ответов"),
                 KeyboardButton(text="🤖 Автоответчик"),
             ],
@@ -286,6 +292,7 @@ def settings_menu_kb(uid: int = 0):
         keyboard=[
             [KeyboardButton(text="👥 Аккаунты"), KeyboardButton(text="🚫 Игнор-лист")],
             [auth_btn],
+            [KeyboardButton(text="🔄 Обновить данные")],
             [KeyboardButton(text="➕ Предложить чат"), KeyboardButton(text="❓ Справка")],
             [KeyboardButton(text="◀️ Назад")],
         ],
@@ -300,12 +307,18 @@ def back_only_kb():
     )
 
 
-def listing_buttons_kb(listing_id, sender_username="", user_id=0, sender_id=0):
+def listing_buttons_kb(listing_id, sender_username="", user_id=0, sender_id=0, linked_tpl_id=0, linked_tpl_name=""):
     u = sender_username or "none"
     row3 = [
         InlineKeyboardButton(text="💬 Ответить", callback_data=f"reply_{listing_id}_{u}"),
-        InlineKeyboardButton(text="💬 Шаблоном", callback_data=f"tplreply_{listing_id}_{u}"),
     ]
+    if linked_tpl_id:
+        lbl = f"⚡ {linked_tpl_name}" if linked_tpl_name else "⚡ Быстрый шаблон"
+        row3.append(InlineKeyboardButton(
+            text=lbl,
+            callback_data=f"sendtpl_{listing_id}_{u}_{linked_tpl_id}"
+        ))
+    row3.append(InlineKeyboardButton(text="💬 Шаблоном", callback_data=f"tplreply_{listing_id}_{u}"))
     if sender_username and sender_username not in ("", "none"):
         row3.append(InlineKeyboardButton(text="💬 Лично", url=f"https://t.me/{sender_username}"))
     return InlineKeyboardMarkup(
@@ -399,16 +412,31 @@ def category_select_kb(categories, listing_id):
     return InlineKeyboardMarkup(inline_keyboard=buttons)
 
 
-def template_select_kb(templates, listing_id, username):
-    buttons = [
-        [InlineKeyboardButton(
-            text=f"📝 {t.get('name') or t['text'][:25]}",
+def template_select_kb(templates, listing_id, username, default_tpl_id=0):
+    buttons = []
+    for t in templates:
+        is_default = t['id'] == default_tpl_id
+        label = ("✅ " if is_default else "📝 ") + (t.get('name') or t['text'][:25])
+        buttons.append([InlineKeyboardButton(
+            text=label,
             callback_data=f"sendtpl_{listing_id}_{username}_{t['id']}",
-        )]
-        for t in templates
-    ]
-    buttons.append([InlineKeyboardButton(text="❌ Отмена", callback_data="cancelaction")])
+        )])
+    buttons.append([InlineKeyboardButton(text="❌ Отмена", callback_data=f"cancelrecat_{listing_id}")])
     return InlineKeyboardMarkup(inline_keyboard=buttons)
+
+
+def ignore_type_kb(listing_id):
+    """Keyboard to choose what type of messages to ignore from a user."""
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [
+            InlineKeyboardButton(text="🔵 Только спрос (куплю)", callback_data=f"ignoretype_{listing_id}_wtb"),
+            InlineKeyboardButton(text="🟠 Только предложения (продам)", callback_data=f"ignoretype_{listing_id}_wts"),
+        ],
+        [
+            InlineKeyboardButton(text="🚷 Оба типа", callback_data=f"ignoretype_{listing_id}_both"),
+            InlineKeyboardButton(text="❌ Отмена", callback_data="cancelaction"),
+        ]
+    ])
 
 
 # ── FSM States ─────────────────────────────────────────────────────────────────
@@ -469,7 +497,7 @@ async def cmd_start(message: Message, state: FSMContext):
 
 @router.message(Command("restart"))
 async def cmd_restart(message: Message, state: FSMContext):
-    if message.from_user.id not in ADMIN_IDS:
+    if message.fromuser.id not in ADMIN_IDS:
         await message.answer("⛔ Нет доступа")
         return
     await message.answer("🔄 Перезапускаю бота...")
@@ -477,6 +505,18 @@ async def cmd_restart(message: Message, state: FSMContext):
     subprocess.Popen(["systemctl", "restart", "sellbuybot"])
 
 
+@router.message(Command("aggregate"))
+async def cmd_aggregate(message: Message, state: FSMContext):
+    """#4: Ручной запуск агрегации для старых данных."""
+    if message.from_user.id not in ADMIN_IDS:
+        return
+    await message.answer("🔄 Запуск принудительной агрегации всех данных...")
+    from database import aggregate_old_listings
+    try:
+        await aggregate_old_listings(cutoff_days=0)
+        await message.answer("✅ Агрегация завершена успешно!")
+    except Exception as e:
+        await message.answer(f"❌ Ошибка агрегации: {e}")
 @router.message(Command("stop"))
 async def cmd_stop(message: Message, state: FSMContext):
     await state.clear()
@@ -769,19 +809,6 @@ async def autopost_settings_btn(message: Message):
 async def pricelist_module(message: Message):
     uid = message.from_user.id
     _nav_enter(uid, "pricelist")
-    items = await get_pricelist(uid)
-    count = len(items)
-    await message.answer(
-        f"📋 <b>Мои прайсы</b>\n\n"
-        f"Позиций в прайсе: <b>{count}</b>\n\n"
-        "Управляй базой товаров, синхронизируй с Google Sheets 👇",
-        reply_markup=pricelist_menu_kb(),
-    )
-
-
-@router.message(F.text == "📂 Открыть управление базой")
-async def pricelist_open_webapp(message: Message):
-    uid = message.from_user.id
     url = f"{WEBAPP_URL}/pricelist.html?uid={uid}"
     kb = ReplyKeyboardMarkup(
         keyboard=[
@@ -790,7 +817,8 @@ async def pricelist_open_webapp(message: Message):
         ],
         resize_keyboard=True,
     )
-    await message.answer("📂 Открой управление базой:", reply_markup=kb)
+    await message.answer("📂 Открой управление базой для изменения списка ваших товаров:", reply_markup=kb)
+
 
 
 # ── Analytics module ───────────────────────────────────────────────────────────
@@ -819,18 +847,13 @@ async def templates_module(message: Message):
     uid = message.from_user.id
     _nav_enter(uid, "templates")
     url = f"{WEBAPP_URL}/templates.html?uid={uid}"
-    kb = ReplyKeyboardMarkup(
-        keyboard=[
-            [KeyboardButton(text="📝 Управление шаблонами", web_app=WebAppInfo(url=url))],
-            [KeyboardButton(text="◀️ Назад")],
-        ],
-        resize_keyboard=True,
-    )
     templates = await get_templates(uid)
     await message.answer(
         f"💬 <b>Шаблоны ответов</b>\n\nШаблонов: <b>{len(templates)}</b>\n\n"
-        "Открой управление для создания, редактирования и удаления шаблонов 👇",
-        reply_markup=kb,
+        "Создавай, редактируй и удаляй шаблоны 👇",
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="📝 Управление шаблонами", web_app=WebAppInfo(url=url))],
+        ]),
     )
 
 
@@ -859,11 +882,14 @@ async def autoreply_module(message: Message):
     ar = await get_autoreply_settings(uid)
     enabled = bool(ar.get("enabled", 0)) if ar else False
     status_text = "🟢 Включён" if enabled else "🔴 Выключен"
+    url = f"{WEBAPP_URL}/autoreply.html?uid={uid}"
     await message.answer(
         f"🤖 <b>Автоответчик</b>\n\nСтатус: {status_text}\n\n"
         "Автоматически отвечает на запросы, совпадающие с вашим прайсом.\n"
         "Работает только при полном совпадении бренда и продукта.",
-        reply_markup=autoreply_menu_kb(uid, enabled),
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="⚙️ Настроить правила", web_app=WebAppInfo(url=url))],
+        ]),
     )
 
 
@@ -1148,6 +1174,36 @@ async def handle_web_app_data(message: Message):
         await save_radar_settings(uid, s)
         await message.answer("🟢 <b>Радар запущен!</b>", reply_markup=await _radar_kb(uid))
 
+    elif action == "add_custom_chat":
+        title = data.get("title", "")
+        link = data.get("link", "")
+        chat_id_raw = data.get("chat_id", "")
+        
+        chat_id = 0
+        if chat_id_raw:
+            try:
+                chat_id = int(chat_id_raw)
+            except:
+                pass
+                
+        username = link.split("/")[-1] if "/" in link else link.replace("@", "")
+        
+        from database import add_parser_source, delete_parser_source
+        await add_parser_source(
+            chat_id=chat_id if chat_id else None,
+            chat_title=title,
+            chat_username=username,
+            added_by=uid
+        )
+        await message.answer(f"✅ <b>Источник «{title}» успешно добавлен!</b>\nТеперь бот будет отслеживать его для всех пользователей.")
+
+    elif action == "delete_custom_chat":
+        source_id = data.get("id")
+        if source_id:
+            from database import delete_parser_source
+            await delete_parser_source(int(source_id))
+            await message.answer("🗑 <b>Источник удален!</b>")
+
     elif action == "radar_settings":
         s = await get_radar_settings(uid) or {}
         s["categories"] = data.get("include_categories", data.get("categories", s.get("categories", [])))
@@ -1187,12 +1243,12 @@ async def handle_web_app_data(message: Message):
 
     elif action == "autoreply_settings":
         ar = await get_autoreply_settings(uid) or {}
-        ar["rules"] = json.dumps(data.get("rules", []))
-        ar["enabled"] = data.get("enabled", ar.get("enabled", 0))
+        ar["rules"] = json.dumps(data.get("enabled_items", []))
+        # webapp only toggles rules. The enable/disable is done from the telegram button
         await save_autoreply_settings(uid, ar)
         enabled = bool(ar.get("enabled", 0))
         await message.answer(
-            "✅ <b>Настройки автоответчика сохранены!</b>",
+            "✅ <b>Настройки автоответчика сохранены!</b>\n\nВыбрано товаров для автоответа: <b>{}</b>".format(len(data.get("enabled_items", []))),
             reply_markup=autoreply_menu_kb(uid, enabled),
         )
 
@@ -1207,13 +1263,31 @@ async def handle_web_app_data(message: Message):
             "category_id": int(data.get("category_id", 0)),
         }
         await add_pricelist_item(uid, item)
-        await message.answer("✅ <b>Позиция добавлена в прайс!</b>", reply_markup=pricelist_menu_kb())
+        # Отправлять ответ не нужно, так как WebApp останется открытым/состояние обновится, 
+        # но мы можем подтвердить просто текстом в чат:
+        await message.answer("✅ <b>Позиция добавлена!</b>")
+
+    elif action == "pricelist_update":
+        item_id = int(data.get("item_id", 0))
+        if item_id:
+            item = {
+                "brand": data.get("brand", ""),
+                "product": data.get("product", ""),
+                "model": data.get("model", ""),
+                "price": float(data.get("price", 0)),
+                "currency": data.get("currency", "RUB"),
+                "description": data.get("description", ""),
+                "category_id": int(data.get("category_id", 0)),
+            }
+            from database import update_pricelist_item
+            await update_pricelist_item(uid, item_id, item)
+            await message.answer(f"✅ <b>Позиция #{item_id} обновлена!</b>")
 
     elif action == "pricelist_delete":
         item_id = int(data.get("item_id", 0))
         if item_id:
             await delete_pricelist_item(uid, item_id)
-        await message.answer("🗑 <b>Позиция удалена из прайса</b>", reply_markup=pricelist_menu_kb())
+        await message.answer("🗑 <b>Позиция удалена</b>")
 
     elif action == "pricelist_sync":
         sheets_url = data.get("sheets_url", "")
@@ -1323,6 +1397,26 @@ async def cb_spam(call: CallbackQuery):
     lid = int(call.data.split("_")[1])
     await mark_listing_spam(lid)
     await call.answer("📢 Отмечено как спам")
+    try:
+        await call.message.delete()
+    except Exception:
+        pass
+
+
+@router.callback_query(F.data.startswith("ignoretype_"))
+async def cb_ignoretype(call: CallbackQuery):
+    parts = call.data.split("_")
+    lid = int(parts[1])
+    block_type = parts[2]  # wtb, wts, or both
+    uid = call.from_user.id
+    listing = await get_listing(lid)
+    if not listing or not listing.get("sender_id"):
+        await call.answer("❗️ Нет данных")
+        return
+    await add_blacklist(uid, listing["sender_id"], listing.get("sender_username", ""), block_types=block_type)
+    type_labels = {"wtb": "🔵 спрос (куплю)", "wts": "🟠 предложения (продам)", "both": "🚷 все сообщения"}
+    label = type_labels.get(block_type, block_type)
+    await call.answer(f"🚧 Игнорирую: {label}")
     try:
         await call.message.delete()
     except Exception:
@@ -1510,10 +1604,11 @@ async def cb_tplreply(call: CallbackQuery):
 
 @router.callback_query(F.data.startswith("sendtpl_"))
 async def cb_sendtpl(call: CallbackQuery):
-    parts = call.data.split("_", 3)
+    parts = call.data.split("_")
     lid = int(parts[1])
-    username = parts[2] if len(parts) > 2 else "none"
-    tpl_id = int(parts[3]) if len(parts) > 3 else 0
+    # Поддержка юзернеймов с подчеркиваниями: tpl_id всегда последний, username посередине
+    tpl_id = int(parts[-1]) if len(parts) > 3 else 0
+    username = "_".join(parts[2:-1]) if len(parts) > 3 else "none"
     uid = call.from_user.id
     tpl = await get_template(uid, tpl_id)
     if not tpl:
@@ -1526,11 +1621,68 @@ async def cb_sendtpl(call: CallbackQuery):
         reply_markup=listing_buttons_kb(lid, u, user_id=uid, sender_id=sender_id)
     )
     tpl_text = tpl.get("text", "")
-    if username and username != "none":
-        await call.message.answer(f"📝 Шаблон для @{username}:\n\n<i>{tpl_text}</i>")
+
+    sent = False
+    # Отправляем ЛИЧНОЕ СООБЩЕНИЕ отправителю, а не в чат
+    # Используем username если есть, чтобы избежать ошибок PeerIdInvalid в Pyrogram
+    target_user_id = username if (username and username != "none") else sender_id
+
+    if target_user_id:
+        try:
+            import sessions as user_sessions
+            client = await user_sessions.get_client(uid)
+            if client:
+                try:
+                    await client.send_message(target_user_id, tpl_text)
+                    sent = True
+                except Exception as e:
+                    if "entity" in str(e).lower() and listing:
+                        chat_id = listing.get('chat_id')
+                        msg_id = listing.get('message_id')
+                        if chat_id and msg_id:
+                            try:
+                                await client.get_messages(chat_id, ids=msg_id)
+                                await client.send_message(target_user_id, tpl_text)
+                                sent = True
+                            except Exception as e2:
+                                logger.error(f"Failed entity discovery: {e2}")
+                    if not sent:
+                        logger.error(f"Failed to send template DM via user session: {e}")
+                finally:
+                    await client.disconnect()
+        except Exception as e:
+            logger.error(f"User session error: {e}")
+
+        if not sent:
+            try:
+                import sys
+                main_module = sys.modules.get('__main__')
+                if main_module and hasattr(main_module, 'userbot'):
+                    await main_module.userbot.send_message(target_user_id, tpl_text)
+                    sent = True
+            except Exception as e:
+                logger.error(f"Failed to send template DM via main userbot: {e}")
+
+    if sent:
+        if username and username != "none":
+            await call.message.answer(f"✅ Шаблон отправлен в личку @{username}:\n\n<i>{tpl_text}</i>")
+        else:
+            await call.message.answer(f"✅ Шаблон отправлен в личку:\n\n<i>{tpl_text}</i>")
+        await call.answer("✅ Отправлено")
     else:
-        await call.message.answer(f"📝 Шаблон:\n\n<i>{tpl_text}</i>")
-    await call.answer("✅ Шаблон отправлен")
+        hint = "❌ <b>Не удалось отправить</b> — возможно, пользователь первым не писал боту или закрыл личные сообщения.\n\n"
+        if username and username != "none":
+            hint += f"Напишите вручную: @{username}\n\n"
+        else:
+            hint += f"Отправитель не имеет username (ID: {sender_id})\n\n"
+        hint += f"Текст для копирования:\n<code>{tpl_text}</code>"
+        
+        btn = []
+        if username and username != "none":
+            btn.append([InlineKeyboardButton(text=f"Написать @{username}", url=f"https://t.me/{username}")])
+            
+        await call.message.answer(hint, reply_markup=InlineKeyboardMarkup(inline_keyboard=btn) if btn else None)
+        await call.answer("❌ Не удалось отправить", show_alert=True)
 
 
 @router.callback_query(F.data == "cancelaction")
@@ -1618,38 +1770,63 @@ async def admin_stats(message: Message):
     await message.answer("\n".join(lines))
 
 
+
+
+
 @router.message(Command("log"))
 @router.message(F.text == "📝 Лог")
 async def admin_log(message: Message):
     if message.from_user.id not in ADMIN_IDS:
         return
-    entries = await get_admin_log_recent(20)
+
+    # Parse optional limit argument: /log 50
+    limit = 100
+    parts = (message.text or '').split()
+    if len(parts) > 1:
+        try:
+            limit = max(1, min(500, int(parts[1])))
+        except ValueError:
+            pass
+
+    entries = await get_admin_log_recent(limit)
     if not entries:
         await message.answer("📝 <b>Лог пуст</b>")
         return
+
     TYPE_EMOJI = {
         "wtb": "🔵", "wts": "🟠", "service": "🛠", "crypto": "💰",
         "buyout": "🏪", "exchange": "💳", "storage": "📦",
         "repair": "🔧", "delivery": "🚚", "warranty": "🛡",
         "spam": "🚫", "ads": "📢", "other": "❓",
     }
-    lines = ["📝 <b>Последние 20 обработанных сообщений:</b>\n"]
+
+    lines = []
     for e in entries:
         emoji = TYPE_EMOJI.get(e["msg_type"], "❔")
-        result = "✅ прошло" if e["passed_filter"] else "❌ отброшено"
-        title = e["chat_title"] or str(e["chat_id"])
-        preview = e["text_preview"] or "—"
-        ts = e["created_at"][:16].replace("T", " ")
+        result = "✅" if e["passed_filter"] else "❌"
+        title = (e["chat_title"] or str(e["chat_id"]))[:25]
+        preview = (e["text_preview"] or "—")[:70]
+        ts = e["created_at"][5:16].replace("T", " ")  # MM-DD HH:MM
         lines.append(
-            f"{emoji} <b>{title}</b> [{ts}]\n"
-            f"   <i>{preview}</i>\n"
-            f"   → {result}\n"
+            f"{emoji}{result} <b>{title}</b> [{ts}]\n"
+            f"   <i>{preview}</i>"
         )
-    # Telegram limit: split if too long
-    text = "\n".join(lines)
-    if len(text) > 4000:
-        text = text[:4000] + "\n…"
-    await message.answer(text)
+
+    # Split into chunks of max 4000 chars
+    header = f"📝 <b>Лог — последние {len(entries)} записей:</b>\n\n"
+    chunks = []
+    current = header
+    for line in lines:
+        if len(current) + len(line) + 3 > 4000:
+            chunks.append(current)
+            current = ""
+        current += line + "\n\n"
+    if current.strip():
+        chunks.append(current)
+
+    for i, chunk in enumerate(chunks):
+        suffix = f"\n<i>Часть {i+1}/{len(chunks)}</i>" if len(chunks) > 1 else ""
+        await message.answer(chunk.strip() + suffix)
 
 
 # ── Admin panel ────────────────────────────────────────────────────────────────
@@ -1932,6 +2109,23 @@ async def auth_cmd(message: Message):
     )
 
 
+@router.message(Command("web"))
+async def web_cmd(message: Message):
+    """Выдаёт персональную ссылку для входа в веб-панель из браузера."""
+    from webapp_server import make_web_token, WEB_TOKEN_TTL
+    uid = message.from_user.id
+    token = make_web_token(uid)
+    days = WEB_TOKEN_TTL // 86400
+    url = f"{WEBAPP_URL}/?token={token}"
+    await message.answer(
+        "🖥 <b>Веб-панель SellBuy</b>\n\n"
+        f"Твоя персональная ссылка для входа (действует {days} дней):\n"
+        f"{url}\n\n"
+        "⚠️ Не пересылай её никому — по ней открывается твой аккаунт.",
+        disable_web_page_preview=True,
+    )
+
+
 @router.message(Command("logout"))
 async def logout_cmd(message: Message):
     import sessions as user_sessions
@@ -2016,6 +2210,7 @@ async def parser_update_master(message: Message):
     await message.answer("⏳ Выгружаю данные из базы в Мастер-таблицу Google Sheets...")
     from parser_module import run_export
     success, msg = await run_export('master')
+    await run_export('markup')
     await message.answer(f"{'✅' if success else '❌'} Мастер-таблица: {msg}", reply_markup=parser_menu_kb(message.from_user.id))
 
 
@@ -2330,6 +2525,7 @@ async def parser_upload_text(message: Message, state: FSMContext):
     try:
         from parser_module import run_export
         ok, msg = await run_export('master')
+        await run_export('markup')
         sync_line = f"\n📤 Google Sheets: {msg}"
     except Exception as e:
         sync_line = f"\n⚠️ Синхронизация не удалась: {e}"
@@ -2417,6 +2613,7 @@ async def parser_upload_file(message: Message, state: FSMContext, bot: Bot):
     try:
         from parser_module import run_export
         ok, msg = await run_export('master')
+        await run_export('markup')
         sync_line = f"\n📤 Google Sheets: {msg}"
     except Exception as e:
         sync_line = f"\n⚠️ Синхронизация не удалась: {e}"
@@ -2453,3 +2650,134 @@ async def parser_back_to_menu(message: Message, state: FSMContext):
     _nav_reset(uid)
     user = await get_user(uid)
     await message.answer("Главное меню", reply_markup=main_menu_kb_for(uid))
+
+
+# ============================================================
+# ОБРАБОТЧИКИ МОДУЛЯ МОНИТОРИНГА ЗАПРОСОВ
+# ============================================================
+
+# Хранилище ожидающих ответов: user_id → {sender_id, sender_username, chat_id}
+_pending_req_reply: dict[int, dict] = {}
+
+
+@router.callback_query(F.data.startswith("req_reply_pm:"))
+async def req_reply_pm_handler(call: CallbackQuery, state: FSMContext):
+    """Пользователь нажал «Ответить в личку» на ответ продавца."""
+    parts = call.data.split(":")
+    sender_id = int(parts[1]) if len(parts) > 1 else 0
+    sender_username = parts[2] if len(parts) > 2 else ""
+
+    if not sender_id:
+        await call.answer("Ошибка: нет ID отправителя", show_alert=True)
+        return
+
+    _pending_req_reply[call.from_user.id] = {
+        "sender_id": sender_id,
+        "sender_username": sender_username,
+    }
+
+    target = f"@{sender_username}" if sender_username else f"ID {sender_id}"
+    await call.message.answer(
+        f"✏️ <b>Вы пишете в личку: {target}</b>\n\n"
+        f"Введите текст сообщения. Оно будет отправлено от вашего имени через Telethon-аккаунт.\n\n"
+        f"/cancel — отменить",
+        reply_markup=None
+    )
+    await call.answer()
+
+
+@router.message(F.text.startswith("/cancel"))
+async def cancel_req_reply(message: Message, state: FSMContext):
+    uid = message.from_user.id
+    if uid in _pending_req_reply:
+        del _pending_req_reply[uid]
+        await message.answer("❌ Отменено")
+        return
+    # Pass to other handlers
+    await message.answer("Нечего отменять")
+
+
+# ВАЖНО: фильтр обязателен. Голый @router.message() съедает ВСЕ сообщения
+# и блокирует хендлеры, зарегистрированные позже (в т.ч. из main.py).
+@router.message(lambda m: bool(m.from_user and m.from_user.id in _pending_req_reply))
+async def handle_req_reply_text(message: Message, state: FSMContext):
+    """Перехватываем текст ответа в личку продавцу если ожидаем ввод."""
+    uid = message.from_user.id
+    if uid not in _pending_req_reply:
+        return  # не наш кейс
+
+    pending = _pending_req_reply.pop(uid)
+    sender_id = pending["sender_id"]
+    sender_username = pending.get("sender_username", "")
+
+    reply_text = message.text or ""
+    if not reply_text:
+        await message.answer("Пустое сообщение, отмена")
+        return
+
+    import sessions as user_sessions
+    client = await user_sessions.get_client(uid)
+    if not client:
+        await message.answer(
+            "⚠️ Нет авторизации Telethon. Войдите через /auth"
+        )
+        return
+
+    target = f"@{sender_username}" if sender_username else sender_id
+    try:
+        await client.send_message(target, reply_text)
+        await message.answer(
+            f"✅ Сообщение отправлено в личку <b>{target}</b>:\n\n"
+            f"<i>{reply_text[:200]}</i>"
+        )
+    except Exception as e:
+        await message.answer(f"❌ Ошибка отправки: {e}")
+    finally:
+        await client.disconnect()
+
+
+@router.callback_query(F.data.startswith("req_summary:"))
+async def req_summary_handler(call: CallbackQuery):
+    """Показываем сводку ответов на запрос, отсортированных по цене."""
+    from database import get_session_responses, get_request_session
+    session_id = int(call.data.split(":")[1])
+    session = await get_request_session(session_id)
+    if not session:
+        await call.answer("Сессия не найдена", show_alert=True)
+        return
+
+    responses = await get_session_responses(session_id)
+    if not responses:
+        await call.answer("Ответов пока нет", show_alert=True)
+        return
+
+    def fmt_price(p):
+        return f"{p:,.0f}".replace(",", " ") + " ₽" if p > 0 else ""
+
+    def sender_tag(r):
+        return f"@{r['sender_username']}" if r['sender_username'] else (r['sender_name'] or "неизвестный")
+
+    with_price = [r for r in responses if r['price'] > 0]
+    no_price = [r for r in responses if r['price'] <= 0]
+
+    lines = [f"📊 <b>Ответы на «{session.get('name', '?')}»</b>"]
+    lines.append(f"Получено: <b>{len(responses)}</b> ответ(ов)\n")
+
+    if with_price:
+        lines.append("💰 <b>По цене (меньше → больше):</b>")
+        for i, r in enumerate(with_price, 1):
+            tag = sender_tag(r)
+            lines.append(f"{i}. <b>{fmt_price(r['price'])}</b> • {tag}")
+
+    if no_price:
+        if with_price:
+            lines.append("")
+        lines.append("📝 <b>Без цены:</b>")
+        for r in no_price:
+            tag = sender_tag(r)
+            preview = (r['text'] or "")[:60].replace("\n", " ")
+            lines.append(f"• {tag}: «{preview}»")
+
+    await call.message.answer("\n".join(lines))
+    await call.answer()
+

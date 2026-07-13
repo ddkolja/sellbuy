@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SellBuy — Каталог</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="stylesheet" href="/static/ui.css">
+<style>
+  .prod-row { cursor: pointer; }
+  .prod-row:hover td { background: var(--surface-2); }
+  .variants { background: var(--surface-2); }
+  .variants td { padding: 0 !important; }
+  .var-inner { padding: 4px 14px 10px; }
+  .var-line { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px dashed var(--border); font-size: 13px; }
+  .var-line:last-child { border-bottom: none; }
+  .var-price { font-weight: 700; white-space: nowrap; }
+  .chev { display: inline-block; transition: transform .15s; color: var(--hint); }
+  .open .chev { transform: rotate(90deg); }
+</style>
+</head>
+<body data-page="catalog" data-title="Каталог">
+<main class="app-main">
+
+  <div class="row" style="margin-bottom:16px">
+    <div>
+      <h1>Каталог прайса</h1>
+      <div class="muted small">Как видит клиент: продукт → внутри варианты с ценами</div>
+    </div>
+    <div class="spacer"></div>
+    <button class="btn secondary sm" onclick="load(true)">↻ Пересчитать</button>
+  </div>
+
+  <div class="stat-grid" id="stats">
+    <div class="stat"><div class="stat-label">Продуктов</div><div class="stat-value skeleton" style="height:28px;width:56px"></div></div>
+    <div class="stat"><div class="stat-label">Вариантов (цен)</div><div class="stat-value skeleton" style="height:28px;width:56px"></div></div>
+    <div class="stat"><div class="stat-label">Категорий</div><div class="stat-value skeleton" style="height:28px;width:40px"></div></div>
+    <div class="stat"><div class="stat-label">Спорных</div><div class="stat-value skeleton" style="height:28px;width:40px"></div></div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" data-tab="catalog" onclick="showTab('catalog')">Каталог</div>
+    <div class="tab" data-tab="cats" onclick="showTab('cats')">Категории</div>
+    <div class="tab" data-tab="dict" onclick="showTab('dict')">Словарь распознавания</div>
+  </div>
+
+  <div id="tab-catalog" class="tab-content active">
+    <div class="field" style="margin-bottom:10px">
+      <input type="text" id="search" placeholder="Поиск: iPhone 17 Pro Max, AirPods…" oninput="onSearch()">
+    </div>
+    <div class="row wrap" style="gap:6px;margin-bottom:10px" id="cat-chips"></div>
+    <div class="muted small" id="meta" style="margin-bottom:8px"></div>
+    <div class="table-wrap">
+      <table class="tbl">
+        <thead><tr><th>Продукт</th><th>Категория</th><th>Вариантов</th><th>Цена</th></tr></thead>
+        <tbody id="catalog-body"><tr><td colspan="4"><div class="skeleton" style="height:16px"></div></td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div id="tab-cats" class="tab-content">
+    <div class="card">
+      <div class="card-title">Категории — сколько продуктов и вариантов</div>
+      <div class="table-wrap">
+        <table class="tbl">
+          <thead><tr><th>Категория</th><th>Вариантов</th><th></th></tr></thead>
+          <tbody id="cats-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div id="tab-dict" class="tab-content">
+    <div class="alert info">Справочник распознавания: бренд → продукты → категории.</div>
+    <div class="field" style="margin-bottom:12px">
+      <input type="text" id="dict-search" placeholder="Поиск бренда или продукта…" oninput="renderDict()">
+    </div>
+    <div id="dict-body"><div class="empty-state">Загрузка…</div></div>
+  </div>
+
+</main>
+<script src="/static/app.js"></script>
+<script>
+let DATA = null, DICT = null, curCat = "";
+
+function showTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.toggle('active', c.id === 'tab-' + name));
+  if (name === 'dict' && !DICT) loadDict();
+}
+
+async function load(force) {
+  try { DATA = await SB.api('/api/catalog' + (force ? '?force=1' : '')); }
+  catch (e) { return; }
+  document.getElementById('stats').innerHTML = `
+    <div class="stat"><div class="stat-label">Продуктов</div><div class="stat-value">${SB.fmt(DATA.products)}</div></div>
+    <div class="stat"><div class="stat-label">Вариантов (цен)</div><div class="stat-value">${SB.fmt(DATA.total)}</div></div>
+    <div class="stat"><div class="stat-label">Категорий</div><div class="stat-value">${DATA.categories.length}</div></div>
+    <div class="stat"><div class="stat-label">Спорных</div><div class="stat-value" style="color:${DATA.suspicious?'var(--warn)':'var(--text)'}">${SB.fmt(DATA.suspicious)}</div><div class="stat-sub"><a href="parser.html">разобрать →</a></div></div>`;
+
+  // чипы категорий
+  document.getElementById('cat-chips').innerHTML =
+    `<button class="btn sm ${curCat===''?'':'secondary'}" onclick="pickCat('')">Все</button>` +
+    DATA.categories.slice(0, 10).map(c =>
+      `<button class="btn sm ${curCat===c.name?'':'secondary'}" onclick="pickCat('${SB.esc(c.name)}')">${SB.esc(c.name)}</button>`
+    ).join('');
+
+  // категории таблица
+  document.getElementById('cats-body').innerHTML = DATA.categories.map(c => `
+    <tr><td><b>${SB.esc(c.name)}</b></td><td>${SB.fmt(c.count)}</td>
+    <td><a class="small" href="#" onclick="pickCat('${SB.esc(c.name)}');return false">показать →</a></td></tr>`).join('');
+
+  renderCatalog(DATA.catalog, DATA.matched);
+}
+
+function renderCatalog(prods, matched) {
+  document.getElementById('meta').textContent =
+    `Показано ${prods.length}${matched>prods.length?' из '+SB.fmt(matched):''} продуктов`;
+  document.getElementById('catalog-body').innerHTML = prods.map((p, i) => {
+    const price = p.price_min === p.price_max ? SB.fmt(p.price_min)+'₽'
+                : SB.fmt(p.price_min)+'–'+SB.fmt(p.price_max)+'₽';
+    const vars = p.variants.map(v =>
+      `<div class="var-line"><span>${SB.esc(v.full_name)}</span><span class="var-price">${SB.fmt(v.our_price)}₽</span></div>`
+    ).join('');
+    return `<tr class="prod-row" onclick="toggle(${i})" id="pr-${i}">
+        <td><span class="chev">▶</span> <b>${SB.esc(p.product)}</b></td>
+        <td><span class="badge neutral">${SB.esc(p.category)}</span></td>
+        <td>${p.variant_count}</td>
+        <td><b>${price}</b></td>
+      </tr>
+      <tr class="variants hidden" id="vr-${i}"><td colspan="4"><div class="var-inner">${vars}</div></td></tr>`;
+  }).join('') || '<tr><td colspan="4" class="muted">Ничего не найдено</td></tr>';
+}
+
+function toggle(i) {
+  document.getElementById('pr-'+i).classList.toggle('open');
+  document.getElementById('vr-'+i).classList.toggle('hidden');
+}
+
+let st = null;
+function onSearch() {
+  clearTimeout(st);
+  st = setTimeout(async () => {
+    const q = document.getElementById('search').value.trim();
+    const url = '/api/catalog?q=' + encodeURIComponent(q) + (curCat ? '&category=' + encodeURIComponent(curCat) : '');
+    const r = await SB.api(url);
+    renderCatalog(r.catalog, r.matched);
+  }, 300);
+}
+
+function pickCat(cat) {
+  curCat = cat;
+  showTab('catalog');
+  document.querySelectorAll('#cat-chips .btn').forEach(b => {});
+  load();
+  const q = document.getElementById('search').value.trim();
+  const url = '/api/catalog?' + (q ? 'q=' + encodeURIComponent(q) + '&' : '') + (cat ? 'category=' + encodeURIComponent(cat) : '');
+  SB.api(url).then(r => renderCatalog(r.catalog, r.matched));
+}
+
+async function loadDict() {
+  try { DICT = (await SB.api('/api/dict')).brands || []; renderDict(); }
+  catch (e) { document.getElementById('dict-body').innerHTML = '<div class="empty-state">Ошибка</div>'; }
+}
+function renderDict() {
+  if (!DICT) return;
+  const q = document.getElementById('dict-search').value.trim().toLowerCase();
+  let list = DICT;
+  if (q) list = DICT.map(b => ({...b, products: b.products.filter(p => p.name.toLowerCase().includes(q) || b.brand.toLowerCase().includes(q))}))
+                    .filter(b => b.brand.toLowerCase().includes(q) || b.products.length);
+  document.getElementById('dict-body').innerHTML = list.map(b => `
+    <div class="card">
+      <div class="card-title" style="text-transform:none;font-size:14px;color:var(--text)">
+        ${SB.esc(b.brand)} <span class="muted" style="font-weight:400">· ${b.product_count} товаров · ${b.categories.map(SB.esc).join(', ')}</span>
+      </div>
+      <div class="table-wrap"><table class="tbl"><thead><tr><th>Продукт</th><th>Категория</th></tr></thead>
+      <tbody>${b.products.map(p => `<tr><td>${SB.esc(p.name)}</td><td><span class="badge neutral">${SB.esc(p.category||'—')}</span></td></tr>`).join('')}</tbody>
+      </table></div>
+    </div>`).join('') || '<div class="empty-state">Ничего не найдено</div>';
+}
+
+load();
+</script>
+</body>
+</html>

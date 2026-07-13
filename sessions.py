@@ -136,3 +136,130 @@ async def revoke_session(user_id: int):
         except Exception:
             pass
         del _pending[user_id]
+
+
+# ═══════════════════════════════════════════════════════════════
+# QR-вход — как «Подключить устройство» в Telegram Desktop.
+# Пользователь ничего не вводит: сканирует QR камерой из
+# «Настройки → Устройства → Подключить устройство».
+# ═══════════════════════════════════════════════════════════════
+
+import asyncio as _asyncio
+
+# user_id -> {"client", "qr", "status", "url", "error", "task"}
+_pending_qr: dict[int, dict] = {}
+
+
+async def cancel_qr(user_id: int) -> None:
+    """Отменяет незавершённый QR-вход."""
+    entry = _pending_qr.pop(user_id, None)
+    if not entry:
+        return
+    task = entry.get("task")
+    if task and not task.done():
+        task.cancel()
+    client = entry.get("client")
+    if client:
+        try:
+            await client.disconnect()
+        except Exception:
+            pass
+
+
+async def start_qr_auth(user_id: int) -> dict:
+    """Начинает QR-вход. Возвращает {"status":"waiting","url":...}."""
+    await cancel_qr(user_id)
+    # Обычная авторизация по телефону в процессе — не мешаем
+    if user_id in _pending:
+        try:
+            await _pending[user_id]["client"].disconnect()
+        except Exception:
+            pass
+        del _pending[user_id]
+
+    path = _session_path(user_id)
+    client = TelegramClient(path, API_ID, API_HASH)
+    await client.connect()
+    if await client.is_user_authorized():
+        await client.disconnect()
+        return {"status": "already_authorized"}
+
+    try:
+        qr = await client.qr_login()
+    except Exception as e:
+        await client.disconnect()
+        return {"status": "error", "error": str(e)}
+
+    entry = {"client": client, "qr": qr, "status": "waiting",
+             "url": qr.url, "error": None, "task": None}
+    _pending_qr[user_id] = entry
+
+    async def _waiter():
+        while True:
+            try:
+                await qr.wait(30)
+                entry["status"] = "done"
+                try:
+                    await client.disconnect()
+                except Exception:
+                    pass
+                return
+            except _asyncio.TimeoutError:
+                # QR-токен живёт ~30 сек — обновляем и продолжаем ждать
+                try:
+                    await qr.recreate()
+                    entry["url"] = qr.url
+                except Exception as e:
+                    entry["status"] = "error"
+                    entry["error"] = str(e)
+                    return
+            except SessionPasswordNeededError:
+                entry["status"] = "password_needed"
+                return
+            except _asyncio.CancelledError:
+                return
+            except Exception as e:
+                entry["status"] = "error"
+                entry["error"] = str(e)
+                return
+
+    entry["task"] = _asyncio.create_task(_waiter())
+    return {"status": "waiting", "url": qr.url}
+
+
+async def qr_status(user_id: int) -> dict:
+    """Текущий статус QR-входа (для поллинга фронтом)."""
+    entry = _pending_qr.get(user_id)
+    if not entry:
+        return {"status": "none"}
+    out = {"status": entry["status"]}
+    if entry["status"] == "waiting":
+        out["url"] = entry["url"]
+    if entry["status"] == "error":
+        out["error"] = entry.get("error") or "unknown"
+    if entry["status"] == "done":
+        _pending_qr.pop(user_id, None)
+    return out
+
+
+async def qr_2fa(user_id: int, password: str) -> dict:
+    """Завершает QR-вход облачным паролем (2FA)."""
+    entry = _pending_qr.get(user_id)
+    if not entry or entry["status"] != "password_needed":
+        return {"error": "no_pending"}
+    client: TelegramClient = entry["client"]
+    try:
+        await client.sign_in(password=password)
+        entry["status"] = "done"
+        try:
+            await client.disconnect()
+        except Exception:
+            pass
+        _pending_qr.pop(user_id, None)
+        return {"ok": True}
+    except PasswordHashInvalidError:
+        return {"error": "invalid_password"}
+    except FloodWaitError as e:
+        return {"error": "flood_wait", "wait": e.seconds}
+    except Exception as e:
+        return {"error": str(e)}

@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SellBuy — Мониторинг</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="stylesheet" href="/static/ui.css">
+</head>
+<body data-page="monitor" data-title="Мониторинг">
+<main class="app-main">
+
+  <div class="row" style="margin-bottom:16px">
+    <div>
+      <h1>Мониторинг парсера</h1>
+      <div class="muted small">Что собирается, откуда и в каком состоянии</div>
+    </div>
+    <div class="spacer"></div>
+    <button class="btn secondary sm" onclick="load()">↻ Обновить</button>
+  </div>
+
+  <div class="stat-grid" id="stats">
+    <div class="stat"><div class="stat-label">Всего позиций</div><div class="stat-value skeleton" style="height:28px;width:64px"></div></div>
+    <div class="stat"><div class="stat-label">Источников</div><div class="stat-value skeleton" style="height:28px;width:64px"></div></div>
+    <div class="stat"><div class="stat-label">Работают</div><div class="stat-value skeleton" style="height:28px;width:64px"></div></div>
+    <div class="stat"><div class="stat-label">Проблемные</div><div class="stat-value skeleton" style="height:28px;width:64px"></div></div>
+  </div>
+
+  <div id="alerts"></div>
+
+  <div class="card">
+    <div class="card-title">
+      <span>Источники — состояние</span>
+      <button class="btn sm" id="btn-refresh-all" onclick="refreshAll()">↻ Обновить все</button>
+    </div>
+    <div id="refresh-status"></div>
+    <div class="table-wrap">
+      <table class="tbl">
+        <thead><tr><th>Источник</th><th>Тип</th><th>Позиций</th><th>Обновлён</th><th>Статус</th><th></th></tr></thead>
+        <tbody id="sources"><tr><td colspan="6"><div class="skeleton" style="height:16px"></div></td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Поставщики в базе цен</div>
+    <div class="table-wrap">
+      <table class="tbl">
+        <thead><tr><th>Поставщик</th><th>Позиций</th><th>Обновлён</th></tr></thead>
+        <tbody id="suppliers"><tr><td colspan="3"><div class="skeleton" style="height:16px"></div></td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+</main>
+<script src="/static/app.js"></script>
+<script>
+function agoText(min) {
+  if (min == null) return "нет данных";
+  if (min < 1) return "только что";
+  if (min < 60) return min + " мин назад";
+  const h = Math.floor(min / 60);
+  if (h < 24) return h + " ч назад";
+  return Math.floor(h / 24) + " дн назад";
+}
+
+const STATUS = {
+  ok:    ["success", "работает"],
+  empty: ["warn", "пусто — нет прайсов"],
+  stale: ["warn", "устарел"],
+  error: ["danger", "нет доступа"],
+};
+const TYPE = { new: "поток", updated: "каталог" };
+
+async function load() {
+  let d;
+  try { d = await SB.api("/api/parser/monitor"); }
+  catch (e) { return; }
+
+  const t = d.totals;
+  document.getElementById("stats").innerHTML = `
+    <div class="stat"><div class="stat-label">Всего позиций</div><div class="stat-value">${SB.fmt(t.items)}</div><div class="stat-sub">${SB.fmt(t.with_price)} с ценой</div></div>
+    <div class="stat"><div class="stat-label">Источников</div><div class="stat-value">${t.sources_active}</div></div>
+    <div class="stat"><div class="stat-label">Работают</div><div class="stat-value" style="color:var(--success)">${t.sources_ok}</div></div>
+    <div class="stat"><div class="stat-label">Проблемные</div><div class="stat-value" style="color:${t.sources_problem?'var(--danger)':'var(--text)'}">${t.sources_problem}</div></div>`;
+
+  // Алерты по проблемным источникам
+  const probs = d.sources.filter(s => s.status !== "ok");
+  document.getElementById("alerts").innerHTML = probs.length ? (
+    '<div class="alert warn">⚠️ <div><b>' + probs.length + ' источников требуют внимания:</b><br>' +
+    probs.map(s => SB.esc(s.title) + " — " + STATUS[s.status][1]).join("; ") + '</div></div>'
+  ) : '<div class="alert info">✅ <div>Все источники работают штатно.</div></div>';
+
+  // Таблица источников
+  document.getElementById("sources").innerHTML = d.sources.map(s => {
+    const [cls, label] = STATUS[s.status] || STATUS.ok;
+    return `<tr data-cid="${s.chat_id}">
+      <td><b>${SB.esc(s.title)}</b>${s.username ? '<div class="muted" style="font-size:11px">@'+SB.esc(s.username)+'</div>' : ''}</td>
+      <td><span class="badge neutral">${TYPE[s.type] || s.type}</span></td>
+      <td class="s-items">${SB.fmt(s.items)}</td>
+      <td class="muted s-ago">${agoText(s.ago_min)}</td>
+      <td class="s-status"><span class="badge ${cls}">${label}</span></td>
+      <td><button class="btn ghost sm s-btn" title="Обновить источник" onclick="refreshOne(${s.chat_id}, this)">↻</button></td>
+    </tr>`;
+  }).join("");
+
+  // Таблица поставщиков
+  document.getElementById("suppliers").innerHTML = d.suppliers.map(s => `
+    <tr>
+      <td>${SB.esc(s.supplier)}${s.known ? '' : ' <span class="badge warn" style="font-size:10px">не источник</span>'}</td>
+      <td>${SB.fmt(s.items)}</td>
+      <td class="muted">${agoText(s.ago_min)}</td>
+    </tr>`).join("") || '<tr><td colspan="3" class="muted">Пусто</td></tr>';
+}
+
+async function refreshOne(chatId, btn) {
+  const row = btn.closest("tr");
+  btn.disabled = true; btn.textContent = "⏳";
+  try {
+    const r = await SB.api("/api/parser/refresh/" + chatId, { method: "POST" });
+    if (r.ok) {
+      row.querySelector(".s-items").textContent = SB.fmt(r.items);
+      row.querySelector(".s-ago").textContent = "только что";
+      row.querySelector(".s-status").innerHTML = '<span class="badge success">работает</span>';
+      SB.toast(SB.esc(r.title) + ": " + r.items + " позиций", "success");
+    } else {
+      row.querySelector(".s-status").innerHTML = '<span class="badge danger">ошибка</span>';
+      SB.toast("Ошибка: " + SB.esc(r.error || "не удалось"), "error", 4000);
+    }
+  } catch (e) { SB.toast("Не удалось обновить источник", "error"); }
+  finally { btn.disabled = false; btn.textContent = "↻"; }
+}
+
+async function refreshAll() {
+  const btn = document.getElementById("btn-refresh-all");
+  const st = document.getElementById("refresh-status");
+  btn.disabled = true; const orig = btn.textContent; btn.textContent = "⏳ Обновляю…";
+  st.innerHTML = '<div class="alert info" style="margin:8px 0">Опрашиваю все источники, до минуты…</div>';
+  try {
+    const r = await SB.api("/api/parser/refresh", { method: "POST" });
+    if (r.ok) {
+      let html = `<div class="alert info" style="margin:8px 0">✅ Обновлено: <b>${r.updated.length}</b>`;
+      if (r.exported) html += " · цены обновлены";
+      if (r.failed && r.failed.length) html += "<br>⛔ Недоступны: " + r.failed.map(SB.esc).join(", ");
+      st.innerHTML = html + "</div>";
+    } else {
+      st.innerHTML = '<div class="alert danger" style="margin:8px 0">❌ ' + SB.esc(r.error || "ошибка") + "</div>";
+    }
+  } catch (e) {
+    st.innerHTML = '<div class="alert danger" style="margin:8px 0">❌ Не удалось обновить</div>';
+  } finally { btn.disabled = false; btn.textContent = orig; load(); }
+}
+load();
+</script>
+</body>
+</html>

@@ -65,8 +65,11 @@
   .auth-icon { font-size: 40px; text-align: center; margin-bottom: 10px; }
   #loading { text-align: center; padding: 40px; color: var(--hint); }
 </style>
+<link rel="stylesheet" href="/static/ui.css">
+<script src="/static/app.js"></script>
 </head>
-<body>
+<body data-page="auth" data-title="Авторизация аккаунта">
+<main class="app-main">
 <div id="loading">Загружаю...</div>
 <div id="app" style="display:none">
 
@@ -81,6 +84,33 @@
     </div>
     <button class="btn-outline btn-danger" onclick="doLogout()">🔓 Выйти из аккаунта</button>
     <button class="btn-outline" style="margin-top:8px" onclick="tg.close()">✕ Закрыть</button>
+  </div>
+
+  <!-- QR-вход (по умолчанию) -->
+  <div id="state-qr" style="display:none">
+    <div class="info-box">
+      📷 Вход без номера и кодов — как подключение Telegram Desktop
+    </div>
+    <div class="section">
+      <div class="section-title">Вход по QR-коду</div>
+      <div style="display:flex;justify-content:center;margin:8px 0 14px">
+        <div id="qr-svg-box" style="background:#fff;border-radius:14px;padding:12px;line-height:0;width:256px;height:256px">
+          <div class="skeleton" style="width:232px;height:232px"></div>
+        </div>
+      </div>
+      <div style="font-size:13.5px;line-height:1.7">
+        На телефоне с нужным аккаунтом:<br>
+        1️⃣ <b>Настройки → Устройства</b><br>
+        2️⃣ <b>Подключить устройство</b><br>
+        3️⃣ Наведи камеру на этот код
+      </div>
+      <div style="font-size:12px;color:var(--hint);margin-top:10px;line-height:1.5">
+        💡 Код нужно сканировать с другого экрана: открой эту страницу
+        на компьютере, а сканируй телефоном.
+      </div>
+      <div id="qr-error" class="error-box"></div>
+    </div>
+    <button class="btn-outline" onclick="switchToPhone()">📲 Войти по номеру телефона</button>
   </div>
 
   <!-- Шаг 1: Телефон -->
@@ -140,20 +170,95 @@
 
 </div>
 
+</main>
 <script>
 const tg = window.Telegram.WebApp;
 tg.ready();
 tg.expand();
 
-const uid = parseInt(new URLSearchParams(location.search).get('uid') || '0');
+const uid = SB.uid();
 const BASE = location.origin;
 
 // ── helpers ──────────────────────────────────────────────────
 
 function showState(name) {
-  ['authorized','phone','code','2fa','success'].forEach(s => {
+  ['authorized','qr','phone','code','2fa','success'].forEach(s => {
     document.getElementById('state-' + s).style.display = s === name ? 'block' : 'none';
   });
+}
+
+// ── QR-вход ──────────────────────────────────────────────────
+
+let qrTimer = null, qrMode = false, lastQrUrl = '';
+
+async function renderQr(url) {
+  lastQrUrl = url;
+  try {
+    const res = await fetch(`${BASE}/api/auth/qr/image/${uid}?t=${Date.now()}`);
+    if (!res.ok) return;
+    const svg = await res.text();
+    const box = document.getElementById('qr-svg-box');
+    box.innerHTML = svg;
+    const el = box.querySelector('svg');
+    if (el) { el.style.width = '232px'; el.style.height = '232px'; el.style.display = 'block'; }
+  } catch (e) { /* следующий тик поллинга перерисует */ }
+}
+
+function stopQr() {
+  if (qrTimer) clearInterval(qrTimer);
+  qrTimer = null;
+}
+
+async function startQr() {
+  qrMode = true;
+  hideError('qr-error');
+  try {
+    const res = await fetch(`${BASE}/api/auth/qr/start`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ user_id: uid }),
+    });
+    const data = await res.json();
+    if (data.status === 'already_authorized') { showState('authorized'); return; }
+    if (data.status === 'error' || data.error) {
+      showError('qr-error', '❌ ' + (data.error || 'Не удалось создать QR'));
+      return;
+    }
+    renderQr(data.url);
+    stopQr();
+    qrTimer = setInterval(pollQr, 2000);
+  } catch (e) {
+    showError('qr-error', '❌ Ошибка сети. Обновите страницу.');
+  }
+}
+
+async function pollQr() {
+  try {
+    const res = await fetch(`${BASE}/api/auth/qr/status/${uid}`);
+    const d = await res.json();
+    if (d.status === 'waiting') {
+      if (d.url && d.url !== lastQrUrl) renderQr(d.url);  // токен обновился
+    } else if (d.status === 'password_needed') {
+      stopQr();
+      showState('2fa');
+      setTimeout(() => document.getElementById('pass-input').focus(), 150);
+    } else if (d.status === 'done') {
+      stopQr();
+      showState('success');
+    } else if (d.status === 'error') {
+      stopQr();
+      showError('qr-error', '❌ ' + (d.error || 'Ошибка') + ' — обновите страницу');
+    } else if (d.status === 'none') {
+      stopQr();
+    }
+  } catch (e) { /* сеть мигнула — следующий тик */ }
+}
+
+function switchToPhone() {
+  stopQr();
+  qrMode = false;
+  showState('phone');
+  setTimeout(() => document.getElementById('phone-input').focus(), 150);
 }
 
 function showError(id, msg) {
@@ -187,8 +292,12 @@ async function loadStatus() {
     const data = await res.json();
     document.getElementById('loading').style.display = 'none';
     document.getElementById('app').style.display = 'block';
-    showState(data.authorised ? 'authorized' : 'phone');
-    if (!data.authorised) setTimeout(() => document.getElementById('phone-input').focus(), 200);
+    if (data.authorised) {
+      showState('authorized');
+    } else {
+      showState('qr');
+      startQr();
+    }
   } catch (e) {
     document.getElementById('loading').textContent = '❌ Ошибка загрузки. Попробуй снова.';
   }
@@ -279,7 +388,7 @@ async function submit2fa() {
   }
   setBusy('pass-btn', true);
   try {
-    const res = await fetch(`${BASE}/api/auth/2fa`, {
+    const res = await fetch(`${BASE}${qrMode ? '/api/auth/qr/2fa' : '/api/auth/2fa'}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ user_id: uid, password }),
@@ -315,8 +424,8 @@ function doLogout() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ user_id: uid }),
       });
-      showState('phone');
-      setTimeout(() => document.getElementById('phone-input').focus(), 150);
+      showState('qr');
+      startQr();
     } catch (e) {
       tg.showAlert('❌ Ошибка. Попробуйте снова.');
     }

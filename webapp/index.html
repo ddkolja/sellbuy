@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SellBuy — Дашборд</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="stylesheet" href="/static/ui.css">
+</head>
+<body data-page="dashboard" data-title="Дашборд">
+<main class="app-main">
+
+  <div class="row" style="margin-bottom:16px">
+    <div>
+      <h1>Дашборд</h1>
+      <div class="muted small" id="date-line"></div>
+    </div>
+    <div class="spacer"></div>
+    <span class="badge neutral" id="last-seen">—</span>
+  </div>
+
+  <div id="alerts"></div>
+
+  <div class="stat-grid" id="stats">
+    <div class="stat"><div class="stat-label">Сегодня объявлений</div><div class="stat-value skeleton" style="height:28px;width:64px"></div></div>
+    <div class="stat"><div class="stat-label">Спрос (WTB)</div><div class="stat-value skeleton" style="height:28px;width:64px"></div></div>
+    <div class="stat"><div class="stat-label">Предложения (WTS)</div><div class="stat-value skeleton" style="height:28px;width:64px"></div></div>
+    <div class="stat"><div class="stat-label">За 7 дней</div><div class="stat-value skeleton" style="height:28px;width:64px"></div></div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">Активность за неделю</div>
+      <div class="mini-bars" id="week-chart"><div class="skeleton" style="height:72px;width:100%"></div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Статус модулей</div>
+      <div class="setting-row">
+        <div><div class="setting-name">🎯 Радар</div><div class="setting-desc">Перехват запросов в чатах</div></div>
+        <span class="badge neutral" id="st-radar">…</span>
+      </div>
+      <div class="setting-row">
+        <div><div class="setting-name">📮 Автопостинг</div><div class="setting-desc">Рассылка прайса по чатам</div></div>
+        <span class="badge neutral" id="st-autopost">…</span>
+      </div>
+      <div class="setting-row">
+        <div><div class="setting-name">📡 Источники парсера</div><div class="setting-desc">Чаты, откуда собираются цены</div></div>
+        <span class="badge neutral" id="st-sources">…</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <span>Источники цен — все</span>
+      <a class="small" href="monitor.html">Мониторинг →</a>
+    </div>
+    <div class="row wrap" style="margin-bottom:12px;gap:8px">
+      <span class="badge info" id="p-items">— позиций</span>
+      <button class="btn sm" id="btn-refresh" onclick="refreshAll()">↻ Обновить все источники</button>
+    </div>
+    <div id="refresh-status"></div>
+    <div class="table-wrap">
+      <table class="tbl">
+        <thead><tr><th>Источник</th><th>Тип</th><th>Позиций</th><th>Обновлён</th><th>Статус</th><th></th></tr></thead>
+        <tbody id="sources"><tr><td colspan="6"><div class="skeleton" style="height:16px"></div></td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+</main>
+<script src="/static/app.js"></script>
+<script>
+const MONTHS = ["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"];
+const DOW = ["вс","пн","вт","ср","чт","пт","сб"];
+const now = new Date();
+document.getElementById("date-line").textContent =
+  DOW[now.getDay()] + ", " + now.getDate() + " " + MONTHS[now.getMonth()] + " " + now.getFullYear();
+
+function agoText(iso) {
+  if (!iso) return "нет данных";
+  const d = new Date(iso.replace(" ", "T"));
+  const mins = Math.round((Date.now() - d.getTime()) / 60000);
+  if (mins < 1) return "только что";
+  if (mins < 60) return mins + " мин назад";
+  const h = Math.floor(mins / 60);
+  if (h < 24) return h + " ч назад";
+  return Math.floor(h / 24) + " дн назад";
+}
+
+function statusBadge(el, status) {
+  const map = {
+    active:  ["success", "работает"],
+    running: ["success", "работает"],
+    paused:  ["warn", "пауза"],
+    stopped: ["neutral", "остановлен"],
+    unknown: ["neutral", "—"],
+  };
+  const [cls, label] = map[status] || map.unknown;
+  el.className = "badge " + cls;
+  el.innerHTML = '<span class="dot"></span>' + label;
+}
+
+async function load() {
+  let d;
+  try { d = await SB.api("/api/dashboard"); }
+  catch (e) { return; }
+
+  // Статы
+  document.getElementById("stats").innerHTML = `
+    <div class="stat"><div class="stat-label">Сегодня объявлений</div><div class="stat-value">${SB.fmt(d.today.total)}</div></div>
+    <div class="stat"><div class="stat-label">Спрос (WTB)</div><div class="stat-value" style="color:var(--info)">${SB.fmt(d.today.wtb)}</div><div class="stat-sub">хотят купить</div></div>
+    <div class="stat"><div class="stat-label">Предложения (WTS)</div><div class="stat-value" style="color:var(--success)">${SB.fmt(d.today.wts)}</div><div class="stat-sub">продают</div></div>
+    <div class="stat"><div class="stat-label">За 7 дней</div><div class="stat-value">${SB.fmt(d.week_total)}</div></div>`;
+
+  document.getElementById("last-seen").textContent = "поток: " + agoText(d.last_listing_at);
+
+  // Алерты об источниках
+  const failing = (d.sources && d.sources.failing) || [];
+  if (failing.length) {
+    document.getElementById("alerts").innerHTML =
+      '<div class="alert warn">⚠️ <div><b>' + failing.length + ' источников парсера недоступны</b> — бот не может читать эти чаты (возможно, аккаунт удалён из них):<br>' +
+      failing.map(f => SB.esc(f.chat_title)).join(", ") +
+      '<br><a href="parser.html">Проверить источники →</a></div></div>';
+  }
+
+  // График за неделю
+  const days = d.by_day || [];
+  const max = Math.max(1, ...days.map(x => x.count));
+  document.getElementById("week-chart").innerHTML = days.map(x => {
+    const dt = new Date(x.date);
+    return `<div class="bar-col">
+      <div class="bar" style="height:${Math.max(4, Math.round(x.count / max * 64))}px" title="${x.date}: ${x.count}"></div>
+      <div class="bar-label">${DOW[dt.getDay()]}</div>
+    </div>`;
+  }).join("") || '<div class="empty-state" style="width:100%">Нет данных</div>';
+
+  // Статусы модулей
+  statusBadge(document.getElementById("st-radar"), d.radar_status);
+  statusBadge(document.getElementById("st-autopost"), d.autopost_status);
+  const src = document.getElementById("st-sources");
+  if (failing.length) { src.className = "badge danger"; src.textContent = (d.sources.active - failing.length) + " из " + d.sources.active + " работают"; }
+  else { src.className = "badge success"; src.textContent = (d.sources ? d.sources.active : 0) + " активны"; }
+
+  loadSources();
+}
+
+const STATUS = {
+  ok:    ["success", "работает"],
+  empty: ["warn", "пусто"],
+  stale: ["warn", "устарел"],
+  error: ["danger", "нет доступа"],
+};
+const TYPE = { new: "поток", updated: "каталог" };
+
+function agoMin(min) {
+  if (min == null) return "нет данных";
+  if (min < 1) return "только что";
+  if (min < 60) return min + " мин назад";
+  const h = Math.floor(min / 60);
+  if (h < 24) return h + " ч назад";
+  return Math.floor(h / 24) + " дн назад";
+}
+
+async function loadSources() {
+  let m;
+  try { m = await SB.api("/api/parser/monitor"); }
+  catch (e) { return; }
+  document.getElementById("p-items").textContent = SB.fmt(m.totals.items) + " позиций";
+  // Все источники, проблемные — сверху
+  const order = { error: 0, empty: 1, stale: 2, ok: 3 };
+  const rows = m.sources.slice().sort((a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9));
+  document.getElementById("sources").innerHTML = rows.map(s => {
+    const [cls, label] = STATUS[s.status] || STATUS.ok;
+    return `<tr data-cid="${s.chat_id}">
+      <td><b>${SB.esc(s.title)}</b></td>
+      <td><span class="badge neutral">${TYPE[s.type] || s.type}</span></td>
+      <td class="s-items">${SB.fmt(s.items)}</td>
+      <td class="muted s-ago">${agoMin(s.ago_min)}</td>
+      <td class="s-status"><span class="badge ${cls}">${label}</span></td>
+      <td><button class="btn ghost sm s-btn" title="Обновить источник" onclick="refreshOne(${s.chat_id}, this)">↻</button></td>
+    </tr>`;
+  }).join("") || '<tr><td colspan="6" class="muted">Нет источников</td></tr>';
+}
+
+async function refreshOne(chatId, btn) {
+  const row = btn.closest("tr");
+  btn.disabled = true; btn.textContent = "⏳";
+  try {
+    const r = await SB.api("/api/parser/refresh/" + chatId, { method: "POST" });
+    if (r.ok) {
+      row.querySelector(".s-items").textContent = SB.fmt(r.items);
+      row.querySelector(".s-ago").textContent = "только что";
+      row.querySelector(".s-status").innerHTML = '<span class="badge success">работает</span>';
+      SB.toast(SB.esc(r.title) + ": " + r.items + " позиций", "success");
+    } else {
+      row.querySelector(".s-status").innerHTML = '<span class="badge danger">ошибка</span>';
+      SB.toast("Ошибка: " + SB.esc(r.error || "не удалось"), "error", 4000);
+    }
+  } catch (e) {
+    SB.toast("Не удалось обновить источник", "error");
+  } finally {
+    btn.disabled = false; btn.textContent = "↻";
+  }
+}
+
+async function refreshAll() {
+  const btn = document.getElementById("btn-refresh");
+  const st = document.getElementById("refresh-status");
+  btn.disabled = true;
+  const orig = btn.textContent;
+  btn.textContent = "⏳ Обновляю все источники…";
+  st.innerHTML = '<div class="alert info" style="margin:8px 0">Опрашиваю все чаты, это может занять до минуты…</div>';
+  try {
+    const r = await SB.api("/api/parser/refresh", { method: "POST" });
+    if (r.ok) {
+      let html = `<div class="alert info" style="margin:8px 0">✅ Обновлено источников: <b>${r.updated.length}</b>`;
+      if (r.exported) html += " · цены клиентам обновлены";
+      if (r.failed && r.failed.length) html += `<br>⛔ Недоступны: ${r.failed.map(SB.esc).join(", ")}`;
+      html += "</div>";
+      st.innerHTML = html;
+      SB.toast("Источники обновлены", "success");
+    } else {
+      st.innerHTML = '<div class="alert danger" style="margin:8px 0">❌ Ошибка: ' + SB.esc(r.error || "не удалось") + "</div>";
+    }
+  } catch (e) {
+    st.innerHTML = '<div class="alert danger" style="margin:8px 0">❌ Не удалось обновить. Попробуйте ещё раз.</div>';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = orig;
+    loadSources();
+  }
+}
+load();
+</script>
+</body>
+</html>

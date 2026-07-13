@@ -67,11 +67,11 @@ def generate_sku(brand, product, model, storage='', flags='', **kwargs):
     for k, v in kwargs.items():
         if v: raw_str += f"|{v}"
     
-    clean_str = re.sub(r'[^a-zA-Z0-9|]', '', raw_str).lower()
-    m_hash = hashlib.md5(clean_str.encode()).hexdigest()[:6].upper()
+    # Хэшируем весь raw_str включая кириллицу (не стрипаем буквы!)
+    m_hash = hashlib.md5(raw_str.lower().encode('utf-8')).hexdigest()[:8].upper()
     
     b_part = re.sub(r'[^A-Z]', '', (brand or 'UNKN').upper())[:3]
-    p_part = re.sub(r'[^A-Z]', '', (product or 'UN').upper())[:2]
+    p_part = re.sub(r'[^A-Z]', '', re.sub(r'[а-яёА-ЯЁ]', '', (product or 'UN')).upper())[:2]
     
     return f"{b_part}{p_part}-{m_hash}"
 
@@ -292,7 +292,7 @@ async def process_parser_message(text, chat_title, chat_id_int,
         # Флаг из engine (определён для конкретной строки)
         flag_code = item.get('flags', '') or ''
 
-        # Название товара = product (уже очищенное название из строки)
+        # Название товара = product (уже очищенное название из строки, SKU уже вшит внутри)
         full_name = product
 
         sku = generate_sku(brand, product, "", storage, flag_code)
@@ -301,7 +301,7 @@ async def process_parser_message(text, chat_title, chat_id_int,
 
         did_update = await upsert_parser_item(
             sku=sku,
-            sku_display='',
+            sku_display=item.get('sku_display', ''),
             brand=brand,
             product=product,
             full_name=full_name,
@@ -438,6 +438,55 @@ def _sync_write_sheets(items, sheet_id, export_type, creds):
         ).execute()
 
         logger.info(f"[PARSER] Exported {len(rows)} items to {sheet_id}")
+
+        # Для master: раскидать товары по вкладкам поставщиков (если вкладка существует)
+        if export_type == 'master':
+            try:
+                meta = service.spreadsheets().get(spreadsheetId=sheet_id).execute()
+                existing_tabs = {s['properties']['title']: s['properties']['sheetId']
+                                 for s in meta.get('sheets', [])}
+
+                # Группируем товары по поставщику
+                supplier_groups = {}
+                for item in items:
+                    sup = c(item.get('supplier', ''))
+                    if sup and sup in existing_tabs:
+                        if sup not in supplier_groups:
+                            supplier_groups[sup] = []
+                        supplier_groups[sup].append([
+                            c(item.get('sku_display', '') or ''),
+                            c(item.get('brand', '')),
+                            c(item.get('full_name', '')),
+                            _fmt_region(item.get('flags', '')),
+                            c(item.get('category', '')),
+                            item.get('supplier_price', 0),
+                            sup,
+                            _fmt_date(item.get('updated_at', now_str)),
+                        ])
+
+                # Очищаем и пишем в каждую вкладку поставщика
+                if supplier_groups:
+                    clear_ranges = [f"'{sup}'!A:Z" for sup in supplier_groups]
+                    service.spreadsheets().values().batchClear(
+                        spreadsheetId=sheet_id, body={'ranges': clear_ranges}
+                    ).execute()
+
+                    data_updates = []
+                    for sup, sup_rows in supplier_groups.items():
+                        data_updates.append({
+                            'range': f"'{sup}'!A1",
+                            'values': headers + sup_rows
+                        })
+                    service.spreadsheets().values().batchUpdate(
+                        spreadsheetId=sheet_id,
+                        body={'valueInputOption': 'RAW', 'data': data_updates}
+                    ).execute()
+
+                    tab_names = ', '.join(supplier_groups.keys())
+                    logger.info(f"[PARSER] Also exported to supplier tabs: {tab_names}")
+            except Exception as tab_err:
+                logger.warning(f"[PARSER] Supplier tabs export error: {tab_err}")
+
         return True, f"✅ Экспортировано {len(rows)} позиций"
     except Exception as e:
         logger.error(f"[PARSER] _sync_write_sheets error: {e}")
@@ -706,11 +755,35 @@ def _sync_clear_sheet(sheet_id: str, creds):
     try:
         from googleapiclient.discovery import build
         service = build('sheets', 'v4', credentials=creds)
-        service.spreadsheets().values().clear(
+
+        # Получаем список всех вкладок (листов) в таблице
+        meta = service.spreadsheets().get(spreadsheetId=sheet_id).execute()
+        sheets = meta.get('sheets', [])
+
+        if not sheets:
+            return False, 'Нет листов в таблице'
+
+        # Очищаем каждую вкладку
+        requests_body = []
+        for sheet in sheets:
+            props = sheet.get('properties', {})
+            title = props.get('title', '')
+            if title:
+                requests_body.append({
+                    'range': f"'{title}'!A:Z",
+                    'majorDimension': 'ROWS',
+                    'values': []
+                })
+
+        # batchClear — единым запросом чистим все листы
+        ranges = [f"{s.get('properties', {}).get('title', '')}!A:Z" for s in sheets if s.get('properties', {}).get('title')]
+        service.spreadsheets().values().batchClear(
             spreadsheetId=sheet_id,
-            range='A:Z',
+            body={'ranges': ranges}
         ).execute()
-        return True, '✅ Таблица очищена'
+
+        sheet_names = [s.get('properties', {}).get('title', '') for s in sheets]
+        return True, f'✅ Очищено {len(sheets)} вкладок: {", ".join(sheet_names)}'
     except Exception as e:
         logger.error(f"[PARSER] _sync_clear_sheet error: {e}")
         return False, str(e)
@@ -748,39 +821,1098 @@ async def run_export(export_type):
             items = [i for i in items if i.get('brand', '') in brand_filter]
 
     if export_type == 'markup':
-        items = await _prepare_markup_items(items)
+        # Только чистые позиции в прайс клиентам; спорные — в подозрительные
+        items, suspicious = await _prepare_markup_items(items, collect_suspicious=True)
+        try:
+            from database import replace_suspicious_items
+            await replace_suspicious_items(suspicious)
+        except Exception as e:
+            logger.error(f"[PARSER] save suspicious error: {e}")
 
     success, msg = await export_to_sheets(export_type, items, sheet_id, GSHEETS_CREDS_FILE)
     if success:
         await update_export_last_run(export_type)
+        if export_type == 'markup':
+            msg = f"{msg} (в подозрительных: {len(suspicious)})"
     return success, msg
 
 
-async def _prepare_markup_items(items):
-    """Group items by product name, take lowest supplier_price, apply markup."""
+_PRODUCT_STRIP_COLORS = (
+    r'black|white|blue|blu|red|green|pink|gold|silver|gray|grey|space\s*gray|'
+    r'purple|orange|yellow|titanium|natural|desert|teal|midnight|starlight|'
+    r'ultramarine|lavender|lavemder|sage|sag|graphite|jet|deep\s*\w+|sky\s*blue|'
+    r'cloud\s*grey|forest\s*green|glacier|anthracite|dove\s*white|canvas\s*white|'
+    r'royal\s*burgundy|tan|dark\s*forest|'
+    r'чёрн\w*|черн\w*|бел\w*|син\w*|голуб\w*|красн\w*|зелён\w*|зелен\w*|'
+    r'розов\w*|золот\w*|серебр\w*|сер\w*|фиолетов\w*|титан\w*|оранжев\w*|'
+    r'жёлт\w*|желт\w*|лаванд\w*'
+)
+
+
+# Модификаторы модели (не цвет/не память) — их в базе оставляем
+_MODEL_MODIFIERS = {
+    'pro', 'max', 'ultra', 'plus', 'mini', 'air', 'se', 'lite', 'neo', 'note',
+    'fe', 'gt', 'edge', 'fold', 'flip', 'tab', 'watch', 'book', 'pad', 'phone',
+    'active', 'classic', 'series', 'slim', 'disc', 'digital', 'wifi', 'cellular',
+    'nano', 'studio', 'imac', 'macbook', 'ipad', 'iphone', 'airpods', 'galaxy',
+    'redmi', 'poco', 'pixel', 'fenix', 'forerunner', 'instinct', 'venu', 'vivo',
+    'reno', 'nord', 'magic', 'find', 'razr', 'blade', 'spark', 'camon',
+    'mate', 'pura', 'nova',
+    # линейки часов Garmin (иначе токен-фильтр выкидывает и остаётся «Garmin 8»)
+    'tactix', 'marq', 'lily', 'enduro', 'epix', 'quatix', 'descent',
+    'vivoactive', 'vivomove', 'approach', 'swim',
+    'fit', 'classic', 'gt',   # линейки часов Huawei/Samsung (FIT 4, Watch Classic, GT 6)
+    'buds', 'soundcore', 'pulse', 'inzone', 'major', 'minor', 'emberton',  # линейки наушников/акустики
+    'studio', 'liberty', 'motion', 'monitor', 'motif', 'momentum', 'middleton',
+    'woburn', 'stanmore', 'acton', 'kilburn', 'willen', 'tufton', 'stockwell',  # Marshall
+    's', 't', 'r', 'c', 'g', 'e', 'a', 'z', 'm', 'x',   # буквы-серии (S25, A16, M4)
+}
+# Спека/материал/финиш/размер — это ВАРИАНТ, а не отдельная модель, поэтому
+# в базе НЕ держим ничего лишнего: Titanium/4G/5G/Solar/Sapphire/Amoled/mm/GPS
+# срезаются, чтобы один продукт («Fenix 8», «Watch Series 11») не плодил дубли.
+_MODEL_KEEP = set()
+
+
+def _product_base(full_name: str, brand: str = '') -> str:
+    """Линейка продукта без вариантов (цвет/память/SIM/страна отброшены):
+    «iPhone 17 Pro Max 256GB Cosmic Orange eSIM» → «iPhone 17 Pro Max».
+    Общий принцип: держим бренд + токены с цифрами + известные модификаторы,
+    всё прочее (цвета/маркетинг) выкидываем — работает для любых брендов."""
+    # Кириллические двойники латиницы (М5→M5, DYSON СY23) — только смешанные токены
+    n = f" {_fix_homoglyphs(full_name or '')} "
+    n = re.sub(r'\([^)]*\)', ' ', n)                                 # (ПОД ЗАКАЗ)/(USB-C)
+    n = re.sub(r'[\U0001F000-\U0001FAFF]', ' ', n)                   # любые эмодзи/флаги
+    n = re.sub(r'\bcustom\b|\bкастом\b', ' ', n, flags=re.I)         # «CUSTOM MacBook»
+    n = re.sub(r'\bс\s+рус\w*\s+язык\w*', ' ', n, flags=re.I)        # «с русским языком»
+    n = re.sub(r'\bбез\s+маркиров\w*', ' ', n, flags=re.I)
+    n = re.sub(r'/\s*eac\b', ' ', n, flags=re.I)
+    n = re.sub(r'\b\d{1,4}\s*/\s*\d{1,4}\s*(?:gb|tb|гб|тб)?\b', ' ', n, flags=re.I)  # 8/256
+    n = re.sub(r'\b\d{1,4}\s*(?:gb|tb|гб|тб)\b', ' ', n, flags=re.I)  # 256GB/1TB/2TB
+    n = re.sub(r'\b(?:64|128|256|512|1024)\b', ' ', n)               # голая память (без ГБ)
+    n = re.sub(r'\b\d{2,3}\s*w\b', ' ', n, flags=re.I)               # 70W (зарядка в комплекте)
+    n = re.sub(r'\b\d+\s*/\s*', ' ', n)                              # хвост «8/»
+    n = re.sub(r'\b\d{1,2}\s*c\s*/\s*\d{1,2}\s*c\b', ' ', n, flags=re.I)  # 18C/20C ядра (только пара — иначе съест Redmi 14C)
+    n = re.sub(r'\b[eе]?sim\b|\bdual\b|\bphys\w*\b|1\s*sim|2\s*sim', ' ', n, flags=re.I)
+    n = re.sub(r'\busb[\s-]*c?\b|\btype[\s-]*c\b|\blightning\b', ' ', n, flags=re.I)
+    n = re.sub(r'\b(20\d\d)\b', ' ', n)                              # год
+    n = re.sub(r'\b[45]\s*g\b|\blte\b|\btitanium\b|\bтитан\w*\b', ' ', n, flags=re.I)  # band/материал — спека
+    n = re.sub(r'\bwi-?fi\b|\bcellular\b|\bnano\b|\bgps\b|сотов\w*|\bbluetooth\b', ' ', n, flags=re.I)  # связь/стекло — вариант
+    n = re.sub(r'\bгарнитур\w*|\bнаушник\w*|\bheadset\b|\bearphones?\b', ' ', n, flags=re.I)  # тип-слово, не модель
+    n = re.sub(r'\b(?:sm-?)?x\d{3}\w*\b', ' ', n, flags=re.I)         # SKU-код Samsung (X135A/SM-X936b)
+    n = re.sub(r'\b[45]?\s*gsm\b', ' ', n, flags=re.I)               # хвост «5GSM»
+    n = re.sub(r'\bphone\s+tab\b', 'Galaxy Tab', n, flags=re.I)      # мусорное «Phone Tab» = Galaxy Tab
+    n = re.sub(r'пл[аa][hн][шs][еe]?[tт]\w*', 'MatePad', n, flags=re.I)  # homoglyph «Плahшet» = MatePad
+    n = re.sub(r'\b\d{2}\s*m{2,}\b|\bмм\b', ' ', n, flags=re.I)       # размер корпуса «40mm»/«40mmmm» — вариант
+    n = re.sub(r'\bm{2,}\b', ' ', n, flags=re.I)                     # хвосты «mm»/«mmmm»
+    n = re.sub(r'\br\d{3}\b', ' ', n, flags=re.I)                    # region-код Samsung Watch (R930/R950)
+    n = re.sub(r'\bактив\w*|распакован\w*|акция\b|новинка\b|new\b', ' ', n, flags=re.I)
+    n = re.sub(r'[^\w\s+/.-]', ' ', n)
+    # склейка «Flip7»→«Flip 7», «Magic8»→«Magic 8», «Mate80»→«Mate 80» (иначе дубль)
+    n = re.sub(r'\b(flip|fold|magic|mate|pura|reno|nord|spark|camon|note|book|pad)(\d)',
+               r'\1 \2', n, flags=re.I)
+    n = re.sub(r'\s+', ' ', n).strip()
+
+    # Токен-фильтр: держим бренд(первый), цифросодержащие токены и модификаторы,
+    # выкидываем чистые слова-цвета/маркетинг.
+    toks = n.split()
+    kept = []
+    for j, t in enumerate(toks):
+        tl = t.lower().strip('.-+/')
+        has_digit = any(ch.isdigit() for ch in t)
+        is_size = bool(re.fullmatch(r'\d{2}\s*mm', tl)) or tl == 'mm'
+        if j == 0:  # бренд/линейка — всегда
+            kept.append(t); continue
+        if has_digit or tl in _MODEL_MODIFIERS or tl in _MODEL_KEEP:
+            kept.append(t); continue
+        # иначе — вероятный цвет/маркетинг → выкидываем
+    n = ' '.join(kept).strip(' -+/.,')
+
+    # Схлопываем удвоенные имена: «Galaxy Watch 8 40mm Galaxy Watch 8 40mm»
+    parts = n.split()
+    if len(parts) >= 2 and len(parts) % 2 == 0 and parts[:len(parts)//2] == parts[len(parts)//2:]:
+        n = ' '.join(parts[:len(parts)//2])
+    else:
+        # …и вариант с одним префиксом бренда: «Garmin X Y X Y» → «Garmin X Y»
+        parts = n.split()
+        rest = parts[1:]
+        if len(rest) >= 2 and len(rest) % 2 == 0 and rest[:len(rest)//2] == rest[len(rest)//2:]:
+            n = parts[0] + ' ' + ' '.join(rest[:len(rest)//2])
+
+    # Схлопываем подряд идущие одинаковые токены: «Galaxy Galaxy» → «Galaxy»
+    out = []
+    for t in n.split():
+        if not out or out[-1].lower() != t.lower():
+            out.append(t)
+    n = ' '.join(out)
+
+    # Apple Watch: «Watch S11»/«Watch s9» = «Watch Series 11» (Apple пишет обоими)
+    if brand and brand.lower() == 'apple' and 'watch' in n.lower():
+        n = re.sub(r'\bwatch\s+s(\d{1,2})\b', r'Watch Series \1', n, flags=re.I)
+
+    # Часы: голый размер корпуса и буква ремешка S/M/L — это вариант.
+    # У Apple/Samsung/Huawei модель задаётся словом (Series/SE/Ultra/N) → размер режем
+    # всегда; у Garmin модель — это число (55/165/965) → бережём первое число.
+    _CASE_SIZES = {'38', '40', '41', '42', '43', '44', '45', '46', '47', '49', '50', '51'}
+    if re.search(r'\bwatch\b|fenix|instinct|forerunner|venu|tactix|vivoactive|amazfit', n.lower()):
+        strip_all = (brand or '').lower() in ('apple', 'samsung', 'huawei')
+        res, seen_num = [], False
+        for t in n.split():
+            if t.lower() in {'xs', 's', 'm', 'l', 'xl'}:   # размер ремешка
+                continue
+            if re.fullmatch(r'\d{2}', t) and t in _CASE_SIZES and (strip_all or seen_num):
+                continue                                    # размер корпуса
+            if any(ch.isdigit() for ch in t):
+                seen_num = True
+            res.append(t)
+        n = ' '.join(res)
+
+    # Garmin: единый регистр (GARMIN/FENIX/ForeRunner/265s → Garmin/Fenix/Forerunner/265S)
+    # и единый префикс бренда, чтобы «Fenix 8» слилось с «Garmin Fenix 8»
+    if brand and brand.lower() == 'garmin':
+        n = n.title()
+        if n and not n.lower().startswith('garmin'):
+            n = 'Garmin ' + n
+
+    # Xiaomi переименовал линейку Mi→Xiaomi (2021); поставщики пишут вперемешку.
+    # Голый «Note N» — это Redmi Note (потерян суб-бренд в источнике).
+    if brand and brand.lower() == 'xiaomi':
+        n = re.sub(r'^mi\s+(?=\d)', 'Xiaomi ', n, flags=re.I)
+        n = re.sub(r'^note\s+(?=\d)', 'Redmi Note ', n, flags=re.I)
+
+    # Единый префикс Samsung: «Samsung Galaxy A17»/«Samsung A17» → «Galaxy A17»
+    if brand and brand.lower() == 'samsung':
+        n = re.sub(r'^samsung\s+galaxy\b', 'Galaxy', n, flags=re.I)
+        n = re.sub(r'^samsung\s+(?=(?:s|a|m|z|note|fold|flip|tab|watch|buds)\s*\d)',
+                   'Galaxy ', n, flags=re.I)
+
+    # Восстанавливаем бренд, если база начинается с голого номера модели
+    base_low = n.lower()
+    if brand and brand.lower() not in base_low:
+        if brand.lower() == 'samsung' and re.match(r'(s|a|m|z|tab|note|fold|flip)\s*\d', base_low):
+            n = 'Galaxy ' + n
+        elif re.match(r'[a-z]{0,2}\d', base_low):   # начинается с модели-номера
+            n = brand + ' ' + n
+
+    if brand and brand.lower() == 'huawei' and n.lower().startswith('matepad'):
+        n = 'Huawei ' + n
+
+    # Единый регистр суффиксов-модификаторов (LITE/Lite, ULTRA/Ultra → дубли схлопываются)
+    for w, canon in (('lite', 'Lite'), ('ultra', 'Ultra'), ('plus', 'Plus'), ('pro', 'Pro'),
+                     ('max', 'Max'), ('mini', 'mini'), ('classic', 'Classic'), ('fe', 'FE')):
+        n = re.sub(r'\b' + w + r'\b', canon, n, flags=re.I)
+    return n or (full_name or '').strip()
+
+
+_catalog_cache = {"ts": 0, "data": None}
+
+
+async def get_price_catalog(force: bool = False) -> dict:
+    """Финальный прайс (что уходит клиентам) для контроля в панели:
+    категории и бренды со счётчиками + сами позиции. Кэш 60 сек."""
+    import time as _t
+    from database import get_parser_items
+    if not force and _catalog_cache["data"] and _t.time() - _catalog_cache["ts"] < 60:
+        return _catalog_cache["data"]
+
+    items = await get_parser_items()
+    clean, suspicious = await _prepare_markup_items(items, collect_suspicious=True)
+
+    from collections import Counter, defaultdict
+    cats = Counter(c["category"] or "—" for c in clean)
+    brands = Counter(c["brand"] or "—" for c in clean)
+
+    # Иерархия каталога: Категория → Бренд → Продукт → варианты (цвет/память/регион+цена)
+    prod_groups = defaultdict(list)
+    for c in clean:
+        base = _product_base(c["full_name"], c["brand"])
+        prod_groups[(c["category"] or "—", c["brand"] or "—", base)].append(c)
+
+    products = []
+    for (category, brand, base), variants in prod_groups.items():
+        prices = [v["our_price"] for v in variants if v["our_price"]]
+        variants_sorted = sorted(variants, key=lambda v: v["our_price"] or 0)
+        products.append({
+            "category": category, "brand": brand, "product": base,
+            "variant_count": len(variants),
+            "price_min": min(prices) if prices else 0,
+            "price_max": max(prices) if prices else 0,
+            "variants": [
+                {"full_name": v["full_name"], "our_price": v["our_price"],
+                 "supplier_price": v["supplier_price"]}
+                for v in variants_sorted
+            ],
+        })
+    products.sort(key=lambda p: (p["category"], p["brand"], p["product"]))
+
+    data = {
+        "total": len(clean),
+        "products": len(products),
+        "suspicious": len(suspicious),
+        "categories": [{"name": k, "count": v} for k, v in sorted(cats.items(), key=lambda x: -x[1])],
+        "brands": [{"name": k, "count": v} for k, v in sorted(brands.items(), key=lambda x: -x[1])],
+        "catalog": products,
+    }
+    _catalog_cache["ts"] = _t.time()
+    _catalog_cache["data"] = data
+    return data
+
+
+# ═══════════════════════════════════════════════════════════════
+# ФИЛЬТР КАЧЕСТВА — только «железобетонные» позиции в прайс клиентам.
+# Всё спорное → в подозрительные (ручная проверка), не в таблицу бота.
+# ═══════════════════════════════════════════════════════════════
+
+# Разумные ценовые диапазоны (₽) по категориям. Цена вне диапазона —
+# признак, что спарсилась не та цена (напр. зарядка вместо ноутбука).
+_PRICE_RANGES = {
+    "Наушники":              (1500, 120_000),
+    "Телефоны":              (7000, 400_000),
+    "Часы":                  (4000, 950_000),
+    "Планшеты":              (10_000, 450_000),
+    "Компьютеры":            (20_000, 900_000),
+    "Ноутбуки":              (20_000, 900_000),
+    "Консоли":               (12_000, 200_000),
+    "Телевизоры":            (12_000, 900_000),
+    "Видеокарты":            (12_000, 600_000),
+    "Процессоры":            (5000, 300_000),
+    "Мониторы":              (7000, 500_000),
+    "Акустика":              (1500, 600_000),
+    "Саундбары":             (5000, 400_000),
+    "Аксессуары":            (300, 40_000),
+    "Фототехника":           (8000, 900_000),
+    "Камеры":                (8000, 900_000),
+    "Дроны":                 (12_000, 700_000),
+    "Пылесосы":              (3000, 200_000),
+    "Роботы-пылесосы":       (10_000, 300_000),
+    "Климатическая техника": (3000, 400_000),
+    "Бытовая техника":       (2000, 400_000),
+    "Умный дом":             (500, 150_000),
+    "Красота":               (1500, 120_000),
+    "Фены":                  (2000, 100_000),
+    "Стайлеры":              (3000, 120_000),
+}
+_PRICE_DEFAULT = (500, 1_500_000)
+
+# Взаимоисключающие ключи — если оба в названии, парсер спутал товары.
+_CONFLICT_PAIRS = [
+    ("airpods", "iphone"), ("airpods", "ipad"), ("airpods", "macbook"),
+    ("watch", "iphone"), ("наушник", "телефон"),
+]
+
+
+# ── Канонизация: зоопарк написаний одного товара → одно эталонное имя ──
+# «Airpods Max 2 Starlight» = «Air Pods Max 2 Starlight» =
+# «AirPods Max 2026 Starlight» = «AirPods Max 2 (USB-C) 2026 Starlight»
+
+_CANON_COLORS = {
+    'midnight': 'Midnight', 'starlight': 'Starlight', 'blue': 'Blue',
+    'orange': 'Orange', 'purple': 'Purple', 'pink': 'Pink', 'white': 'White',
+    'black': 'Black', 'silver': 'Silver', 'green': 'Green', 'red': 'Red',
+    'gold': 'Gold', 'graphite': 'Graphite', 'lavender': 'Lavender',
+    'yellow': 'Yellow', 'teal': 'Teal', 'ultramarine': 'Ultramarine',
+    'desert': 'Desert', 'natural': 'Natural', 'jet': 'Jet',
+    'синий': 'Blue', 'чёрный': 'Black', 'черный': 'Black', 'белый': 'White',
+    'фиолетовый': 'Purple', 'оранжевый': 'Orange', 'розовый': 'Pink',
+    'зелёный': 'Green', 'зеленый': 'Green', 'красный': 'Red',
+}
+# Довески чехлов/брендов-паразитов: позиция НЕ чёткая → в спорные
+_NOISE_TOKENS = {'deppo', 'whoop', 'age-r', 'ager', 'booster', 'neo', 'peak',
+                 'case', 'чехол', 'кейс', 'light', 'frost', 'tan'}
+_SKIP_TOKENS = {'usb', 'usb-c', 'usbc', 'type-c', 'anc', 'lightning', 'магсейф',
+                '2024', '2025', '2026', 'gen', 'new', 'оригинал', 'original'}
+
+
+# Слова-цвета iPhone (включая двухсловные: Cosmic Orange, Sky Blue, Deep Blue…)
+_IPHONE_COLOR_WORDS = {
+    'black', 'white', 'blue', 'green', 'pink', 'yellow', 'purple', 'red',
+    'orange', 'silver', 'gold', 'gray', 'grey', 'graphite', 'midnight',
+    'starlight', 'titanium', 'natural', 'desert', 'teal', 'ultramarine',
+    'sage', 'lavender', 'mist', 'cloud', 'sky', 'light', 'deep', 'space',
+    'cosmic', 'coral', 'sierra', 'alpine',
+}
+# Частые опечатки поставщиков → правильный цвет
+_COLOR_TYPOS = {'lavemder': 'lavender', 'lavander': 'lavender', 'blak': 'black',
+                'wite': 'white', 'siver': 'silver'}
+
+
+def _canon_iphone(low: str):
+    """Канон iPhone: «iPhone 17 Pro Max 256GB Cosmic Orange eSIM».
+    Возвращает (canon, None) или (None, причина-в-спорные)."""
+    # CPO / refurbished / восстановленный — Б/У, не в прайс
+    if re.search(r'\bcpo\b|refurb|восстановл|реф\b', low):
+        return None, "CPO/восстановленный — не новый товар"
+    # «17/17E/Air 17e» — заголовок-раздел приклеился к товару: берём часть
+    # после последнего «пакета вариантов бренда» (эвристика: срез по '/')
+    low = re.sub(r'\b1[1-7](?:e)?(?:/\s*(?:1[1-7]e?|air|pro|max))+\b', ' ', low)
+    toks = [_COLOR_TYPOS.get(t, t) for t in low.split()]
+    gen = ''
+    mods = []      # pro / max / plus / mini
+    storage = ''
+    colors = []
+    sim = ''
+    for t in toks:
+        if t in ('apple', 'iphone', 'new', 'оригинал', 'original'):
+            continue
+        m = re.fullmatch(r'(1[1-7])(e)?', t)
+        if m and not gen:
+            num = m.group(1)
+            if num in ('11', '12'):
+                return None, f"устаревшая модель iPhone {num} — не продаём"
+            gen = num + (m.group(2) or '')
+            continue
+        if t in ('air', 'se') and not gen:
+            gen = t.upper() if t == 'se' else 'Air'
+            continue
+        if t in ('pro', 'max', 'plus', 'mini', 'air') and t not in mods:
+            mods.append(t)
+            continue
+        m = re.fullmatch(r'(\d{2,4})\s*(gb|гб)?', t)
+        if m and not storage and m.group(1) in ('64', '128', '256', '512'):
+            storage = m.group(1) + 'GB'
+            continue
+        if re.fullmatch(r'([12])\s*(tb|тб)', t) and not storage:
+            storage = t[0] + 'TB'
+            continue
+        if t in _IPHONE_COLOR_WORDS:
+            colors.append(t.capitalize())
+            continue
+        if t in ('esim', 'еsim'):
+            sim = 'eSIM' if sim != 'SIM+eSIM' else sim
+            continue
+        if t in ('sim', '1sim', 'nano', 'физ', 'physical'):
+            sim = 'SIM+eSIM' if sim == 'eSIM' else (sim or 'SIM')
+            continue
+        if t in ('2sim', 'dual', 'dualsim'):
+            sim = '2 SIM'
+            continue
+        if t == '+':
+            continue
+        # неизвестный токен — позиция нечёткая
+        return None, f"iPhone: неизвестное слово «{t}»"
+
+    if not gen:
+        return None, "iPhone без модели (какой именно?)"
+    if not storage and gen not in ('SE',):
+        return None, "iPhone без объёма памяти"
+
+    # Apple называет модель просто «iPhone Air»; поставщики пишут «17 Air» —
+    # сводим к единому «iPhone Air», чтобы не плодить дубль товара.
+    if 'air' in mods or gen == 'Air':
+        base = "iPhone Air"
+    else:
+        base = f"iPhone {gen}"
+        if 'pro' in mods:
+            base += ' Pro'
+        if 'max' in mods:
+            base += ' Max'
+        if 'plus' in mods:
+            base += ' Plus'
+        if 'mini' in mods:
+            base += ' mini'
+    parts = [base, storage, ' '.join(colors), sim]
+    return ' '.join(p for p in parts if p), None
+
+
+# ── Apple Watch: словарь атрибутов для чистых вариантов ──
+# Довески/чужие бренды/состояние → позиция НЕ чёткая, в спорные
+_WATCH_CONTAM = re.compile(
+    r'\bmac\b|studio|\btab\b|deerma|\bqc\b|\bgo\b|whoop|age-?r|booster|'
+    r'мят\w*|\bбез\s+зарядк|wi-?fi|\d+\s*/\s*\d+\s*(?:gb|tb)|\b5g\b', re.I)
+# Тип ремешка: сокращения поставщиков → канон (порядок важен: длинные первыми)
+_WATCH_BANDS = [
+    (r'alp\s*lp|alpine\s*loop|alpine', 'Alpine Loop'),
+    (r'trail\s*loop|trail', 'Trail Loop'),
+    (r'ocean\s*band|ocean', 'Ocean Band'),
+    (r'mila?[en]\w*\s*loop|mila?[en]ese', 'Milanese Loop'),
+    (r'braided\s*solo|braided', 'Braided Solo Loop'),
+    (r'solo\s*loop', 'Solo Loop'),
+    (r'link\s*bracelet', 'Link Bracelet'),
+    (r'sport\s*loop|\bsl\b', 'Sport Loop'),
+    (r'sport\s*band|\bsb\b', 'Sport Band'),
+    (r'\blb\b', 'Link Bracelet'),
+    (r'\bloop\b', 'Loop'),
+]
+_WATCH_CASE_COLORS = [
+    ('jet black', 'Jet Black'), ('space gray', 'Space Gray'), ('space grey', 'Space Gray'),
+    ('space black', 'Space Black'), ('rose gold', 'Rose Gold'),
+    ('midnight', 'Midnight'), ('starlight', 'Starlight'), ('slate', 'Slate'),
+    ('silver', 'Silver'), ('black', 'Black'), ('grey', 'Gray'), ('gray', 'Gray'),
+    ('gold', 'Gold'), ('plum', 'Plum'), ('natural', 'Natural'), ('blue', 'Blue'),
+]
+
+
+def _canon_apple_watch(low: str):
+    """Канон Apple Watch: «Watch Series 11 46mm Jet Black · Sport Band M/L · GPS».
+    Возвращает (canon, None) или (None, причина-в-спорные)."""
+    if _WATCH_CONTAM.search(low):
+        return None, "не Apple Watch (контаминация/довесок/состояние)"
+
+    # модель
+    if 'ultra' in low:
+        g = re.search(r'ultra\s*(?:(3|iii)|(2|ii))', low)
+        model = 'Ultra 3' if (g and g.group(1)) else ('Ultra 2' if (g and g.group(2)) else 'Ultra')
+    elif re.search(r'\bse\b|\bse\s*\d', low):
+        # поколение — одиночная цифра, НЕ размер корпуса: «SE 3», но «SE 44mm»=SE
+        g = re.search(r'se\s*(\d)(?![\dmм])', low)
+        model = f"SE {g.group(1)}" if g else 'SE'
+    else:
+        g = re.search(r'\bs(?:eries)?\s*(\d{1,2})\b', low)
+        if not g:
+            return None, "Apple Watch без модели (Series/SE/Ultra?)"
+        model = f"Series {g.group(1)}"
+
+    size = ''
+    m = re.search(r'\b(38|40|41|42|44|45|46|49)\s*mm\b', low) or re.search(r'\b(38|40|41|42|44|45|46|49)\b', low)
+    if m:
+        size = m.group(1) + 'mm'
+
+    material = ''
+    if re.search(r'\btitan\w*|\bti\b', low):
+        material = 'Titanium'
+    elif re.search(r'\balum\w*|\bal\b', low):
+        material = 'Aluminum'
+    elif re.search(r'\bsteel\b|сталь', low):
+        material = 'Steel'
+
+    band = ''
+    for pat, name in _WATCH_BANDS:
+        if re.search(pat, low):
+            band = name
+            break
+
+    bsize = ''
+    if re.search(r'\bs\s*/\s*m\b|\bsm\b', low):
+        bsize = 'S/M'
+    elif re.search(r'\bm\s*/\s*l\b|\bml\b', low):
+        bsize = 'M/L'
+    elif re.search(r'\bs\b', low):
+        bsize = 'S'
+    elif re.search(r'\bm\b', low):
+        bsize = 'M'
+    elif re.search(r'\bl\b', low):
+        bsize = 'L'
+
+    conn = ''
+    if re.search(r'cellular|\blte\b|\besim\b|сотов', low):
+        conn = 'Cellular'
+    elif re.search(r'\bgps\b', low):
+        conn = 'GPS'
+
+    color = ''
+    for pat, name in _WATCH_CASE_COLORS:
+        if pat in low:
+            color = name
+            break
+
+    head = f"Watch {model} {size}".strip()
+    caseinfo = ' '.join(p for p in [color, material] if p)
+    bandinfo = ' '.join(p for p in [band, bsize] if p)
+    parts = [head, caseinfo, bandinfo, conn]
+    return ' · '.join(p for p in parts if p), None
+
+
+_WATCH_SIZE_RE = r'(38|40|41|42|43|44|45|46|47|49|50|51)'
+# Русские названия цветов → англ. канон (для часов Samsung/Huawei)
+_RU_WATCH_COLORS = [
+    ('серебр', 'Silver'), ('графит', 'Graphite'), ('чёрн', 'Black'), ('черн', 'Black'),
+    ('бел', 'White'), ('син', 'Blue'), ('голуб', 'Blue'), ('зелён', 'Green'),
+    ('зелен', 'Green'), ('золот', 'Gold'), ('крем', 'Cream'), ('фиолет', 'Purple'),
+    ('корич', 'Brown'),
+]
+# многословные — первыми, чтобы «Starry Black» не распадался на «Black»
+_EN_WATCH_COLORS = ['starry black', 'graphite', 'silver', 'black', 'white', 'cream',
+                    'green', 'blue', 'grey', 'gray', 'gold', 'orange', 'purple', 'brown']
+
+
+def _watch_size(low):
+    m = re.search(_WATCH_SIZE_RE + r'\s*mm', low, re.I) or re.search(r'\b' + _WATCH_SIZE_RE + r'\b', low)
+    return (m.group(1) + 'mm') if m else ''
+
+
+def _watch_colors(low):
+    found = []
+
+    def add(name):
+        if any(name in f or f in name for f in found):
+            return
+        found.append(name)
+
+    for pat, name in _RU_WATCH_COLORS:
+        if re.search(pat, low):
+            add(name)
+    for c in _EN_WATCH_COLORS:
+        if re.search(r'\b' + c + r'\b', low):
+            add('Gray' if c in ('grey', 'gray') else c.title())
+    return found[:2]
+
+
+def _canon_galaxy_watch(low: str):
+    """Канон Samsung Galaxy Watch: «Galaxy Watch 8 44mm · Graphite · LTE»."""
+    if 'ultra' in low:
+        model = 'Watch Ultra'
+    else:
+        g = re.search(r'watch\s*(\d)', low)
+        if not g:
+            return None, 'Galaxy Watch без номера модели'
+        model = f'Watch {g.group(1)}' + (' Classic' if 'classic' in low else '')
+    size = _watch_size(low)
+    conn = 'LTE' if re.search(r'\blte\b|cellular|\besim\b', low) else ''
+    material = 'Titanium' if re.search(r'titan', low) else ''
+    colors = _watch_colors(low)
+    caseinfo = ' '.join([p for p in [material] if p] + colors)
+    parts = [f'Galaxy {model} {size}'.strip(), caseinfo, conn]
+    return ' · '.join(p for p in parts if p), None
+
+
+def _canon_huawei_watch(low: str):
+    """Канон Huawei Watch: «Huawei Watch GT 6 Pro · Brown Woven»."""
+    pro = ' Pro' if re.search(r'\bpro\b', low) else ''
+    if re.search(r'\bgt\s*(\d)', low):
+        g = re.search(r'\bgt\s*(\d)', low)
+        model = f'Watch GT {g.group(1)}{pro}'
+    elif 'fit' in low:
+        g = re.search(r'fit\s*(\d)', low)
+        model = 'Watch FIT ' + (f'{g.group(1)}{pro}' if g else 'SE')
+    elif re.search(r'\bd(\d)\b', low):
+        g = re.search(r'\bd(\d)\b', low)
+        model = f'Watch D{g.group(1)}'
+    else:
+        g = re.search(r'watch\s*(\d)', low)
+        model = (f'Watch {g.group(1)}{pro}' if g else ('Watch SE' if re.search(r'\bse\b', low) else 'Watch'))
+    band = ''
+    for pat, name in [(r'nylon', 'Nylon'), (r'woven', 'Woven'), (r'composite', 'Composite'),
+                      (r'elas', 'Elastic'), (r'\btitanium\b', 'Titanium'), (r'leather|кож', 'Leather')]:
+        if re.search(pat, low):
+            band = name
+            break
+    colors = _watch_colors(low)
+    tail = ' '.join(colors + ([band] if band else []))
+    return ' · '.join(p for p in [f'Huawei {model}', tail] if p), None
+
+
+# Garmin: линейки часов (алиас → канон), порядок важен (длинные/специфичные первыми)
+_GARMIN_LINES = [
+    (r'forerunner|fore\s*runner', 'Forerunner'),
+    (r'vivoactive', 'Vivoactive'), (r'vivomove', 'Vivomove'), (r'vivosmart', 'Vivosmart'),
+    (r'instinct', 'Instinct'), (r'tactix|tacti\b', 'Tactix'),
+    (r'fenix|feni\b', 'Fenix'), (r'\bvenu\b', 'Venu'), (r'enduro', 'Enduro'),
+    (r'epix', 'Epix'), (r'\bmarq\b', 'MARQ'), (r'lily', 'Lily'),
+    (r'approach', 'Approach'), (r'quatix', 'Quatix'), (r'descent', 'Descent'),
+]
+_GARMIN_ACC = re.compile(r'\bhrm\b|\bindex\b|пульсомет|нагрудн|\bвесы\b|трекер\s+сна|'
+                         r'sleep\s+monit|\brtl\d|\brct\d|\but\d|\bedge\b|varia', re.I)
+_GARMIN_COLORS = ['carbon gray', 'powder gray', 'french gray', 'amp yellow', 'tidal blue',
+                  'electric lime', 'coyote tan', 'lunar gold', 'cream gold', 'soft gold',
+                  'graphite', 'whitestone', 'black', 'white', 'silver', 'aqua', 'orchid',
+                  'moss', 'ivory', 'pink', 'yellow', 'gray', 'grey', 'blue']
+
+
+def _canon_garmin_watch(low: str):
+    """Канон Garmin-часов: «Garmin Fenix 8 · 51mm · Sapphire Solar Titanium».
+    Линейка не распознана / не часы (пульсометр/весы/велотехника) → в спорные."""
+    if _GARMIN_ACC.search(low):
+        return None, "Garmin: не часы (датчик/пульсометр/велотехника)"
+    s = ' ' + low + ' '
+    s = re.sub(r'\b0?10\s*-\s*\d+\b', ' ', s)              # артикул «010 -00»
+    s = re.sub(r'\b010-\d{4,5}-\d+\b', ' ', s)             # «010-03198-01»
+    s = re.sub(r'\bарт\w*\b|\bart\b|артикул', ' ', s, flags=re.I)
+    s = re.sub(r'—[^—]*$', ' ', s)                         # маркетинг после тире
+    s = re.sub(r'\([^)]*\)', ' ', s)                       # (маркетинг)
+    s = re.sub(r'\bлинейк\w*|\bmil[\s-]?std\b|\bedition\b|\bstandard\b|\bчасы\b|\bбезель\b',
+               ' ', s, flags=re.I)
+    s = re.sub(r'garmin\s*/', ' ', s)
+    s = re.sub(r'\s+', ' ', s).strip()
+
+    line, pos = '', -1
+    for pat, name in _GARMIN_LINES:
+        mm = re.search(pat, s)
+        if mm:
+            line, pos = name, mm.end()
+            break
+    if not line:
+        return None, "Garmin: линейка не распознана"
+
+    after = s[pos:]
+    # модель-номер: с границей слова (чтобы «51mm»/«s12»/артикулы не попали).
+    # Размер корпуса (42/43/47/51…) — это НЕ номер модели у Garmin-часов.
+    _CASE = {'38', '40', '41', '42', '43', '44', '45', '46', '47', '49', '50', '51'}
+    g = re.search(r'\b(\d{1,3})(x|s)?\b', after)
+    num = ''
+    if g and g.group(1) not in _CASE:
+        num = g.group(1) + (g.group(2).upper() if g.group(2) else '')
+    # Approach — гольф-часы с буквенно-цифровой моделью (S12/S62/S70)
+    if line == 'Approach':
+        gs = re.search(r's\s*(\d{2})', after)
+        num = 'S' + gs.group(1) if gs else num
+    pro = ' Pro' if re.search(r'\bpro\b', after) else ''
+    gen = ' Gen 2' if re.search(r'gen\s*2', s) else ''
+
+    eds = [e for e in ['Sapphire', 'Solar', 'Amoled', 'Titanium'] if re.search(e.lower(), s)]
+    size = _watch_size(s)
+    colors = []
+    for c in _GARMIN_COLORS:
+        if re.search(r'\b' + c + r'\b', s) and not any(c in x.lower() or x.lower() in c for x in colors):
+            colors.append(c.title())
+        if len(colors) >= 2:
+            break
+
+    core = re.sub(r'\s+', ' ', f"Garmin {line} {num}{pro}{gen if line in ('MARQ','Epix') else ''}").strip()
+    tail = ' '.join(p for p in [size, ' '.join(eds), ' '.join(colors)] if p)
+    return (f"{core} · {tail}" if tail else core), None
+
+
+_IPAD_COLORS = [
+    ('space black', 'Space Black'), ('space gray', 'Space Gray'), ('space grey', 'Space Gray'),
+    ('starlight', 'Starlight'), ('silver', 'Silver'), ('grey', 'Grey'), ('gray', 'Grey'),
+    ('black', 'Black'), ('blue', 'Blue'), ('pink', 'Pink'), ('purple', 'Purple'),
+    ('yellow', 'Yellow'), ('white', 'White'),
+]
+
+
+def _canon_ipad(low: str):
+    """Канон iPad: «iPad Pro 13 M5 · 1TB · Silver · Wi-Fi · Nano».
+    Аксессуары (клавиатура/чехол/перо) и невнятное → в спорные."""
+    low = low.translate(_CYR2LAT).lower()                     # М5→M5
+    if re.search(r'magic|keyboard|клавиатур|чехол|\bcase\b|folio|pencil|\bперо\b|стилус', low):
+        return None, "iPad: аксессуар (клавиатура/чехол/перо)"
+    low = re.sub(r'\(?20\d\d\)?', ' ', low)                   # год
+
+    if re.search(r'\bpro\b', low) or 'ipro' in low:
+        line = 'Pro'
+    elif 'air' in low:
+        line = 'Air'
+    elif 'mini' in low:
+        line = 'mini'
+    else:
+        line = ''
+
+    chip = ''
+    mc = re.search(r'\bm\s*([2-5])\b', low)
+    if mc:
+        chip = 'M' + mc.group(1)
+
+    size = ''
+    if line in ('Pro', 'Air'):
+        sm = re.search(r'(1[13])\s*\(?\s*m[2-5]', low) or re.search(r'(?:pro|air|ipro).*?\b(1[13])\b', low)
+        if sm:
+            size = sm.group(1)
+
+    gen = ''
+    if line in ('mini', ''):
+        gm = re.search(r'mini\s*(\d)', low) if line == 'mini' else re.search(r'ipad\s+(\d{1,2})\b', low)
+        if gm:
+            gen = gm.group(1)
+
+    # storage
+    storage = ''
+    st = re.search(r'\b(64|128|256|512)\s*gb\b', low) or re.search(r'\b([12])\s*tb\b', low)
+    if st:
+        storage = st.group(1) + ('TB' if 'tb' in st.group(0) else 'GB')
+
+    color = ''
+    for pat, name in _IPAD_COLORS:
+        if pat in low:
+            color = name
+            break
+    conn = 'Cellular' if re.search(r'\blte\b|cellular|\besim\b|\bsim\b', low) else (
+        'Wi-Fi' if re.search(r'wi-?fi|wifi', low) else '')
+    nano = 'Nano' if re.search(r'nano', low) else ''
+
+    if line == 'Pro':
+        core = f"iPad Pro {size} {chip}".strip()
+    elif line == 'Air':
+        core = f"iPad Air {size} {chip}".strip()
+    elif line == 'mini':
+        if not gen:
+            return None, "iPad mini без поколения"
+        core = f"iPad mini {gen}"
+    else:
+        if not gen:
+            return None, "iPad без модели/поколения"
+        core = f"iPad {gen}"
+    core = re.sub(r'\s+', ' ', core).strip()
+
+    tail = ' · '.join(p for p in [storage, color, conn, nano] if p)
+    return (f"{core} · {tail}" if tail else core), None
+
+
+def _canon_sony_audio(low: str):
+    """Канон Sony-аудио: «Sony WH-1000XM5» / «Sony WF-1000XM5» / «Sony Pulse 3D».
+    WH — накладные, WF — вкладыши. Без WH/WF голый XM → WH (флагман-накладные)."""
+    if 'pulse' in low:
+        return ('Sony Pulse Elite' if 'elite' in low else 'Sony Pulse 3D'), None
+    if 'inzone' in low:
+        m = re.search(r'inzone\s*([hm]\d+)', low)
+        return (f"Sony INZONE {m.group(1).upper()}" if m else "Sony INZONE"), None
+    m = re.search(r'xm\s*([4-6])', low)
+    if m:
+        typ = 'WF' if re.search(r'\bwf\b|wf-', low) else 'WH'
+        return f"Sony {typ}-1000XM{m.group(1)}", None
+    return None, None
+
+
+def _canonicalize_name(full_name: str, brand: str = ''):
+    """(canon|None, noise). Семейства: Apple/Galaxy/Huawei/Garmin Watch, iPad, Sony-аудио, AirPods, iPhone."""
+    low = re.sub(r'\bair\s*pods\b', 'airpods', (full_name or '').lower())
+    low = re.sub(r'[()\[\],]', ' ', low)
+    low = re.sub(r'(\d)-(usb|type)', r'\1 \2', low)  # «Pro 2-USB» → «pro 2 usb»
+    # все эмодзи/пиктограммы — вон из названий
+    low = re.sub(r'[\U0001F000-\U0001FAFF←-➿️⬀-⯿]', ' ', low)
+    low = re.sub(r'\s+', ' ', low).strip()
+    if 'под заказ' in low or 'предзаказ' in low:
+        return None, "под заказ — не в наличии"
+    # Garmin — по бренду (имя часто без слова «garmin»: «TACTI …», «Весы …»)
+    if (brand or '').lower() == 'garmin':
+        return _canon_garmin_watch(low)
+    if 'case' not in low and 'чехол' not in low and 'ремешок' not in low and 'ремешк' not in low:
+        if 'galaxy watch' in low or re.search(r'samsung\s+watch', low):
+            return _canon_galaxy_watch(low)
+        if 'huawei watch' in low:
+            return _canon_huawei_watch(low)
+        if 'garmin' in low:
+            return _canon_garmin_watch(low)
+        if 'ipad' in low or 'ipro' in low:
+            return _canon_ipad(low)
+        if (re.search(r'xm\s*[4-6]|inzone', low) or ('pulse' in low and 'sony' in low)) \
+                and 'iphone' not in low and 'jbl' not in low:
+            r = _canon_sony_audio(low)
+            if r[0]:
+                return r
+        if re.match(r'(apple\s+)?watch\b', low):
+            return _canon_apple_watch(low)
+    # «Mac Studio … Watch Ultra», «Tab S11 Watch Ultra», «Deerma … Watch ultra» —
+    # слово watch приклеилось к чужому товару → контаминация, в спорные
+    if re.search(r'\bwatch\s+(ultra|s\d|series)', low) and _WATCH_CONTAM.search(low):
+        return None, "контаминация: не Apple Watch"
+    if 'iphone' in low and 'case' not in low and 'чехол' not in low:
+        return _canon_iphone(low)
+    if 'airpods' not in low and 'earpods' not in low:
+        return None, None
+
+    toks = low.split()
+    color = ''
+    rest = []
+    for t in toks:
+        if t in _CANON_COLORS and not color:
+            color = _CANON_COLORS[t]
+        else:
+            rest.append(t)
+    tokset = set(rest)
+
+    noise = tokset & _NOISE_TOKENS
+    if noise:
+        return None, f"нечёткое название (довесок: {', '.join(sorted(noise))})"
+
+    def _left():
+        known = {'airpods', 'earpods', 'apple', 'max', 'pro', '2', '3', '4'} | _SKIP_TOKENS
+        extra = tokset - known
+        return extra
+
+    if 'earpods' in tokset:
+        if 'lightning' in tokset:
+            canon = 'EarPods Lightning'
+        elif tokset & {'usb', 'usb-c', 'usbc', 'type-c'}:
+            canon = 'EarPods USB-C'
+        elif '3.5' in low or 'jack' in low:
+            canon = 'EarPods 3.5mm'
+        else:
+            return None, 'EarPods без разъёма (Lightning/USB-C?)'
+    elif 'max' in tokset:
+        if '2' in tokset or '2026' in tokset:
+            canon = 'AirPods Max 2'
+        elif '2024' in tokset or tokset & {'usb', 'usb-c', 'usbc', 'type-c'}:
+            canon = 'AirPods Max 2024 USB-C'
+        else:
+            canon = 'AirPods Max Lightning'
+    elif 'pro' in tokset:
+        if '3' in tokset:
+            canon = 'AirPods Pro 3'
+        elif '2' in tokset:
+            canon = ('AirPods Pro 2 USB-C' if tokset & {'usb', 'usb-c', 'usbc', 'type-c', '2024'}
+                     else 'AirPods Pro 2')
+        else:
+            return None, 'AirPods Pro без поколения (2/3?)'
+    elif '4' in tokset:
+        canon = 'AirPods 4 ANC' if 'anc' in tokset else 'AirPods 4'
+    elif '3' in tokset:
+        canon = 'AirPods 3'
+    elif '2' in tokset:
+        canon = 'AirPods 2'
+    else:
+        return None, 'AirPods без поколения'
+
+    extra = _left()
+    if extra:
+        return None, f"неизвестные слова в названии: {', '.join(sorted(extra))}"
+
+    return (f"{canon} {color}".strip() if color else canon), None
+
+
+def _ru_accessory(name: str) -> str:
+    """Русифицирует англ. названия аксессуаров: зарядки/батареи/кабели →
+    единообразно по-русски (устраняет дубли англ/рус и требование клиента)."""
+    if not name:
+        return name
+    s = name
+    s = re.sub(r'\bpower\s*bank\b|\bpowerbank\b|external\s+battery', 'Внешний аккумулятор', s, flags=re.I)
+    s = re.sub(r'\bbattery\b|аккумулятор\w*', 'Аккумулятор', s, flags=re.I)
+    s = re.sub(r'charging\s+cable|\bdata\s+cable\b|\bcable\b', 'Кабель', s, flags=re.I)
+    s = re.sub(r'power\s+adapter|wall\s+charger|\bcharger\b|\bcharging\b|'
+               r'\badapter\b|\bадаптер\b|\bблок\b|заряд\w*\s+устройств\w*', 'Зарядка', s, flags=re.I)
+    s = re.sub(r'\s+', ' ', s).strip()
+    return s or name
+
+
+def _normalize_group_key(full_name: str) -> str:
+    """Ключ для схлопывания дублей: 'Air Pods 4' = 'AirPods 4' = 'airpods 4'."""
+    s = (full_name or "").lower()
+    s = re.sub(r'\bair\s*pods\b', 'airpods', s)
+    s = re.sub(r'\bair\s*tag\b', 'airtag', s)
+    s = re.sub(r'[()\[\]]', ' ', s)          # скобки → пробел: "4 (2024)" ~ "4 2024"
+    s = re.sub(r'[^\w\s]', '', s)             # прочая пунктуация
+    s = re.sub(r'\s+', ' ', s).strip()
+    return s
+
+
+# Универсальная реклассификация по ключевым словам названия — работает для
+# ВСЕХ брендов/категорий разом (одно правило вместо ручной правки позиций).
+_CATEGORY_KEYWORDS = [
+    # 1) Аксессуары — приоритет: чехол для iPhone = аксессуар, не телефон
+    ("Аксессуары", r'\b(case|чехол|чехл\w*|cover|бампер|накладк\w*|'
+                   r'стекло|glass|защитн\w*|protector|плёнк\w*|пленк\w*|'
+                   r'кабель|cable|переходник|adapter|адаптер|зарядк\w*|charger|'
+                   r'holder|подставк\w*|креплени\w*|док[\s-]?станц\w*|'
+                   r'ремешок|ремешк\w*|\bstrap\b|брелок|keychain|'
+                   r'стилус|stylus|pencil\s+case|airtag|аirtag|powerbank|'
+                   r'power\s?bank|внешн\w*\s+аккум|карта\s+памяти|micro\s?sd)\b'),
+    # 2) Бытовая/крупная техника (чтобы не улетала в ТВ/Прочее)
+    ("Бытовая техника", r'\b(стиральн\w*|ctиpaль\w*|сушильн\w*|cушиль\w*|'
+                        r'холодильник\w*|морозильн\w*|посудомоеч\w*|'
+                        r'микроволнов\w*|духов\w*\s+шкаф|варочн\w*|плита\b|'
+                        r'чайник\w*|утюг\w*|мультиварк\w*|блендер\w*|'
+                        r'миксер\w*|мясорубк\w*|весы\b|becы\b|тостер\w*)\b'),
+    ("Красота",    r'\b(airwrap|supersonic|corrale|фен\b|фены\b|стайлер\w*|'
+                   r'выпрямител\w*|плойк\w*|триммер\w*|эпилятор\w*|'
+                   r'машинк\w*\s+для\s+стрижк|бритв\w*|hair\s?dryer)\b'),
+    ("Пылесосы",   r'\b(пылесос\w*|vacuum|roborock|roidmi|dreame|deerma|'
+                   r'dyson\s+v\d|dyson\s+wash|dyson\s+cy\d|автопылесос\w*)\b'),
+    ("Климатическая техника", r'\b(dyson\s+(ph|hp|tp|am|bp|hj)|увлажнител\w*|'
+                             r'очистител\w*\s+воздух|обогреват\w*|конвектор\w*|'
+                             r'\bсплит[\s-]?систем|кондиционер\w*|вентилятор\w*|'
+                             r'\bar\d{2}[a-z]{3,})\b'),
+    ("Красота",    r'\b(dyson\s+(airwrap|supersonic|corrale|hs|hd|ht))\b'),
+    ("Дроны",      r'\b(dji\s+(mavic|air\s*\d|mini|neo|avata|fpv|flip|matrice|'
+                   r'\d|o\d|tb\d|wb\d|duo)|mavic|autel|'
+                   r'\bквадрокоптер\w*|\bдрон\w*)\b'),
+    ("Фототехника", r'\b(canon|nikon|fujifilm|sony\s+alpha|lumix|panasonic\s+dc|'
+                   r'gopro|insta360|dji\s+osmo|osmo\s+(pocket|action)|объектив\w*|'
+                   r'\blens\b|фотоаппарат\w*|зеркальн\w*\s+камер|беззеркальн\w*)\b'),
+    # Гармин-велотехника (не часы): велокомпьютеры Edge, радары/фары Varia
+    ("Остальное",  r'\b(garmin\s+edge|edge\s+\d{3,4}|\bvaria\b|rtl\d{3}|rct\d{3}|ut\d{3})\b'),
+    ("Часы",       r'\b(apple\s+watch|galaxy\s+watch|watch\s+series|watch\s+ultra|watch\s+se|'
+                   r'watch\s+gt|huawei\s+watch|honor\s+watch|xiaomi\s+watch|'
+                   r'\bwatch\s+\d|garmin|fenix|feni\b|forerunner|instinct|venu|'
+                   r'vivoactive|vivomove|quatix|amazfit|mi\s+band|смарт[\s-]?час\w*|'
+                   r'smartwatch|умные\s+час\w*|наручн\w*\s+час\w*)\b'),
+    # JBL-колонки (не наушники) — раньше «jbl» в Наушниках; микрофоны — в Периферию
+    ("Акустика",   r'\bjbl\s+(flip|charge|xtreme|go|clip|pulse|wind|boombox|'
+                   r'partybox|tuner|horizon)|\bsoundbar\b|партибокс|'
+                   r'onyx\s+studio|aura\s+studio|\bharman\b|go\s*\+?\s*play|soundsticks|'
+                   r'marshall\s+(woburn|stanmore|acton|kilburn|middleton|willen|tufton|'
+                   r'emberton|stockwell)'),
+    ("Периферия",  r'\bмикрофон\w*|\bmicrophone\b|\bfifine\b'),
+    ("Наушники",   r'\b(airpods|earpods|наушник\w*|headphone|earbud\w*|'
+                   r'freebuds|galaxy\s+buds|marshall|\bjbl\b|\bbose\b|'
+                   r'sony\s+w[hf]|bowers|\bpx[578]\b|\bpi[5678]\b|beats)\b'),
+    ("Акустика",   r'\b(колонк\w*|speaker|партибокс|partybox|soundbar|саундбар|'
+                   r'boombox|порт\w*\s+акустик)\b'),
+    ("Видеокарты", r'\b(zotac|geforce|palit|gigabyte|msi\s+(rtx|gtx)|'
+                   r'\brtx\s*\d{3,4}|\bgtx\s*\d{3,4}|radeon\s+rx|\brx\s*[5-9]\d{3}|'
+                   r'\bgt\s*1030\b|видеокарт\w*)\b'),
+    # Диктофоны PLAUD — отдельный бренд, не Xiaomi и не телефон
+    ("Аксессуары", r'\b(plaud|диктофон\w*|voice\s+recorder)\b'),
+    # Мониторы Xiaomi/прочие: модель A27i/G34WQi, время отклика 1ms/6ms
+    ("Мониторы",   r'\b(монитор\w*|\d+\s*ms\b|[ag]\d{2}[a-z]{0,3}i\b|\bwqhd\b)\b'),
+    # Бытовая: appliance-SKU Xiaomi (BHR…), объём в литрах (очистители/фритюр)
+    ("Бытовая техника", r'\bbhr\d{2,}\w*|\b\d+(?:[.,]\d+)?\s*l\b'),
+    ("Ноутбуки",   r'\b(macbook|ноутбук|laptop|thinkpad|zenbook|vivobook|'
+                   r'ideapad|matebook|galaxy\s+book\d*|megabook|мегабук|'
+                   r'win\s*1[01]\b|fullhd|wuxga|ноут\b)\b'),
+    ("Планшеты",   r'\b(ipad|планшет|galaxy\s+tab|phone\s+tab|matepad|mi\s*pad\d*|'
+                   r'redmi\s*pad\d*|xiaomi\s*pad\d*|poco\s*pad\d*|honor\s*pad\d*|'
+                   r'oneplus\s*pad\d*|tab\s+s\d)\b'),
+    ("Консоли",    r'\b(playstation|\bps\s*[45]\b|\bps5\b|xbox|nintendo|switch\s+\d?|'
+                   r'dualsense|dualshock|steam\s?deck|игров\w*\s+пристав)\b'),
+    ("Телевизоры", r'\b(телевизор\w*|\btv\b|hisense|\btcl\b|smart\s?tv|'
+                   r'\bqled\b|\boled\b\s+tv)\b'),
+    ("Телефоны",   r'\b(iphone|galaxy\s+[szaf]\d|galaxy\s+(fold|flip|note)|'
+                   r'\bz\s+(fold|flip)|pixel\s+\d|redmi(?!\s*pad)|\bpoco\b|'
+                   r'смартфон\w*|honor\s+\d|honor\s+magic|huawei\s+(p|pura|mate|nova)|'
+                   r'\bmi\s+\d|oneplus\s+\d|\bnord\b|reno\d|realme|vivo\s+[xy]\d|infinix|tecno)\b'),
+]
+# Первое совпадение выигрывает: аксессуар и бытовая техника проверяются раньше устройств
+
+
+_CYR2LAT = str.maketrans('МСАЕОРТНКВХмсаеортнквх', 'MCAEOPTHKBXmcaeopthkbx')
+
+
+def _fix_homoglyphs(s: str) -> str:
+    """Чинит латинско-кириллические двойники ТОЛЬКО в смешанных токенах
+    (DYSON СY23→CY23), не калеча чисто русские слова («микрофон», «Зарядка»)."""
+    out = []
+    for tok in (s or '').split():
+        low = tok.lower()
+        has_lat = any('a' <= c <= 'z' for c in low)
+        has_cyr = any('а' <= c <= 'я' or c == 'ё' for c in low)
+        out.append(tok.translate(_CYR2LAT) if (has_lat and has_cyr) else tok)
+    return ' '.join(out)
+
+
+# Консолидация таксономии: мелкие/дублирующие разделы → единый набор
+_CATEGORY_CANON = {
+    "Камеры": "Фототехника",
+    "Саундбары": "Акустика",
+    "Кофемашины": "Бытовая техника",
+    "Роботы-пылесосы": "Пылесосы",
+    "Фены": "Красота",
+    "Стайлеры": "Красота",
+    "Сушилки для рук": "Бытовая техника",
+    "Очистители воздуха": "Климатическая техника",
+    "Компьютеры": "Компьютеры",  # десктопы остаются; ноутбуки уводит _reclassify
+}
+
+
+def _canon_category(cat: str) -> str:
+    return _CATEGORY_CANON.get(cat, cat)
+
+
+def _reclassify(category: str, full_name: str) -> str:
+    """Возвращает правильную категорию по ключевым словам названия.
+    Аксессуары имеют приоритет (первыми в списке)."""
+    # кириллические двойники латиницы ломают совпадения (DYSON СY23) — чиним
+    low = f" {_fix_homoglyphs(full_name or '').lower()} "
+    for cat, pattern in _CATEGORY_KEYWORDS:
+        if re.search(pattern, low):
+            return _canon_category(cat)
+    return _canon_category(category)
+
+
+def _quality_verdict(brand, category, full_name, price):
+    """('clean'|'suspicious', reason). Только clean уходит в прайс клиентам."""
+    name = (full_name or "").strip()
+    low = name.lower()
+
+    if not brand:
+        return "suspicious", "нет бренда"
+    if len(name) < 4:
+        return "suspicious", "слишком короткое название"
+    if not price or price <= 0:
+        return "suspicious", "нет цены"
+
+    # Путаница категорий товара (спарсились разные вещи в одно имя)
+    for a, b in _CONFLICT_PAIRS:
+        if a in low and b in low:
+            return "suspicious", f"путаница: «{a}» и «{b}» вместе"
+
+    # Аномальная цена для категории (напр. цена зарядки вместо товара)
+    lo, hi = _PRICE_RANGES.get(category, _PRICE_DEFAULT)
+    if price < lo:
+        return "suspicious", f"цена подозрительно низкая ({price:,}₽ < {lo:,}₽ для «{category}»)".replace(",", " ")
+    if price > hi:
+        return "suspicious", f"цена подозрительно высокая ({price:,}₽ > {hi:,}₽ для «{category}»)".replace(",", " ")
+
+    return "clean", ""
+
+
+async def _prepare_markup_items(items, collect_suspicious=False):
+    """Группирует товары (с дедупом регистра/пробелов), берёт минимальную
+    цену поставщика, применяет наценку и делит на чистые/подозрительные.
+
+    Возвращает список чистых. Если collect_suspicious=True — (clean, suspicious).
+    """
     from database import get_parser_markup_rules
     from collections import defaultdict
 
     rules = await get_parser_markup_rules()
     groups = defaultdict(list)
+    clean, suspicious = [], []
+
+    # ИИ-нормализация из кэша (заполняется фоновым воркером). Если для названия
+    # есть ИИ-разбор — берём его (категория/продукт/вариант/валидность),
+    # иначе fallback на правила. Так работает сразу и улучшается со временем.
+    try:
+        from database import get_norm_cache
+        norm_cache = await get_norm_cache([i.get('full_name', '') for i in items])
+    except Exception:
+        norm_cache = {}
 
     for item in items:
-        full_name = item.get('full_name', '')
-        key = (item.get('brand', ''), item.get('category', ''), full_name)
+        full_name = _ru_accessory(item.get('full_name', ''))
+        item['full_name'] = full_name
+        ai = norm_cache.get(full_name)
+
+        if ai:
+            # ── путь ИИ ──
+            if not ai.get('valid') or not ai.get('in_stock', True):
+                sp = item.get('supplier_price') or 0
+                suspicious.append({
+                    'category': item.get('category', ''), 'brand': item.get('brand', ''),
+                    'full_name': full_name, 'supplier_price': sp,
+                    'our_price': apply_markup(sp, full_name, item.get('category', ''), rules),
+                    'reason': ai.get('reason') or 'отфильтровано ИИ',
+                })
+                continue
+            prod = ai.get('product') or full_name
+            var = ai.get('variant') or ''
+            item['_eff'] = f"{prod} {var}".strip()
+            item['_cat'] = "Аксессуары" if ai.get('is_accessory') else (ai.get('category') or item.get('category', ''))
+            item['_ai_brand'] = ai.get('brand') or item.get('brand', '')
+            key = (item['_ai_brand'], item['_cat'], _normalize_group_key(item['_eff']))
+            groups[key].append(item)
+            continue
+
+        # ── путь правил (fallback, пока ИИ не разобрал) ──
+        canon, noise = _canonicalize_name(full_name, item.get('brand', ''))
+        if noise:
+            sp = item.get('supplier_price') or 0
+            suspicious.append({
+                'category': item.get('category', ''), 'brand': item.get('brand', ''),
+                'full_name': full_name, 'supplier_price': sp,
+                'our_price': apply_markup(sp, full_name, item.get('category', ''), rules),
+                'reason': noise,
+            })
+            continue
+        item['_eff'] = canon or full_name
+        item['_cat'] = _reclassify(item.get('category', ''), item['_eff'])
+        item['_ai_brand'] = item.get('brand', '')
+        norm = _normalize_group_key(item['_eff'])
+        key = (item.get('brand', ''), item['_cat'], norm)
         groups[key].append(item)
 
-    result = []
-    for (brand, category, full_name), group_items in groups.items():
+    for (brand, category, _norm), group_items in groups.items():
         lowest = min(group_items, key=lambda x: x.get('supplier_price') or 999999999)
         supplier_price = lowest.get('supplier_price') or 0
+        # Имя: каноническое, иначе самое длинное написание (без флагов/страны)
+        canon_names = [g['_eff'] for g in group_items if g.get('_eff') != g.get('full_name')]
+        full_name = canon_names[0] if canon_names else max(
+            (g.get('full_name', '') for g in group_items), key=len)
+        # убираем флаги-эмодзи и коды стран из имени для клиента
+        full_name = re.sub(r'[\U0001F1E6-\U0001F1FF]{2}', '', full_name)
+        full_name = re.sub(r'\s{2,}', ' ', full_name).strip()
         our_price = apply_markup(supplier_price, full_name, category, rules)
-        result.append({
-            'category': category,
-            'brand': brand,
-            'full_name': full_name,
-            'supplier_price': supplier_price,
-            'our_price': our_price,
-        })
 
-    result.sort(key=lambda x: (x['category'], x['brand'], x['full_name']))
-    return result
+        verdict, reason = _quality_verdict(brand, category, full_name, our_price)
+        row = {
+            'category': category, 'brand': brand, 'full_name': full_name,
+            'supplier_price': supplier_price, 'our_price': our_price,
+        }
+        if verdict == "clean":
+            clean.append(row)
+        else:
+            suspicious.append({**row, 'reason': reason})
+
+    clean.sort(key=lambda x: (x['category'], x['brand'], x['full_name']))
+    if collect_suspicious:
+        suspicious.sort(key=lambda x: (x['reason'], x['full_name']))
+        return clean, suspicious
+    return clean

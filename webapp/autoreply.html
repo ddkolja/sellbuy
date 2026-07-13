@@ -36,8 +36,11 @@
   .select-all-btn { background: none; border: none; color: var(--link); font-size: 13px; cursor: pointer; }
   .count-badge { font-size: 13px; color: var(--hint); }
 </style>
+<link rel="stylesheet" href="/static/ui.css">
+<script src="/static/app.js"></script>
 </head>
-<body>
+<body data-page="autoreply" data-title="Автоответчик">
+<main class="app-main">
 <div class="container">
   <div id="loading">Загружаю прайс...</div>
   <div id="content" style="display:none">
@@ -65,12 +68,13 @@
   </div>
 </div>
 
+</main>
 <script>
 const tg = window.Telegram.WebApp;
 tg.ready();
 tg.expand();
 
-const uid = new URLSearchParams(location.search).get('uid') || '';
+const uid = String(SB.uid() || '');
 const BASE = location.origin;
 let allItems = [];
 let selectedItems = new Set();

@@ -58,8 +58,11 @@
   .view { display: none; }
   .view.active { display: block; }
 </style>
+<link rel="stylesheet" href="/static/ui.css">
+<script src="/static/app.js"></script>
 </head>
-<body>
+<body data-page="templates" data-title="Шаблоны">
+<main class="app-main">
 <div class="container">
   <div id="loading">Загружаю шаблоны...</div>
   <div id="error">Ошибка загрузки. Попробуй снова.</div>
@@ -91,12 +94,13 @@
   </div>
 </div>
 
+</main>
 <script>
 const tg = window.Telegram.WebApp;
 tg.ready();
 tg.expand();
 
-const uid = parseInt(new URLSearchParams(location.search).get('uid') || '0');
+const uid = SB.uid();
 const BASE = location.origin;
 
 let templates = [];

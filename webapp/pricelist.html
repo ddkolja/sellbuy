@@ -59,8 +59,11 @@
   .sync-status.ok { background: rgba(67,160,71,0.1); color: var(--success); }
   .sync-status.err { background: rgba(229,57,53,0.1); color: var(--danger); }
 </style>
+<link rel="stylesheet" href="/static/ui.css">
+<script src="/static/app.js"></script>
 </head>
-<body>
+<body data-page="pricelist" data-title="Мои прайсы">
+<main class="app-main">
 <div class="container">
   <div id="loading">Загружаю прайс...</div>
   <div id="content" style="display:none">
@@ -129,15 +132,17 @@
   </div>
 </div>
 
+</main>
 <script>
 const tg = window.Telegram.WebApp;
 tg.ready();
 tg.expand();
 
-const uid = new URLSearchParams(location.search).get('uid') || '';
+const uid = String(SB.uid() || '');
 const BASE = location.origin;
 let allItems = [];
 let categories = [];
+let editingItemId = null; // если режим редактирования
 
 async function loadData() {
   try {
@@ -150,6 +155,7 @@ async function loadData() {
 
     // Заполняем селект категорий
     const catSel = document.getElementById('m-cat');
+    catSel.innerHTML = '<option value="0">— Без категории —</option>';
     categories.forEach(c => {
       const opt = document.createElement('option');
       opt.value = c.id;
@@ -184,7 +190,10 @@ function renderList() {
           <div class="item-name">${name} ${price}</div>
           ${item.description ? `<div class="item-meta">${item.description}</div>` : ''}
         </div>
-        <button class="del-btn" onclick="deleteItem(${item.id})" title="Удалить">🗑</button>
+        <div style="display:flex; flex-direction:column; gap:4px">
+          <button class="del-btn" onclick="editItem(${item.id})" title="Редактировать" style="color:var(--btn);font-size:16px;">✏️</button>
+          <button class="del-btn" onclick="deleteItem(${item.id})" title="Удалить">🗑</button>
+        </div>
       </div>`;
   }).join('');
 }
@@ -193,6 +202,11 @@ function switchTab(name) {
   document.querySelectorAll('.tab').forEach((t,i) => t.classList.toggle('active', ['sheets','manual','list'][i] === name));
   document.querySelectorAll('.tab-content').forEach(tc => tc.classList.remove('active'));
   document.getElementById('tab-' + name).classList.add('active');
+  
+  // Если ушли со вкладки Ручной ввод, сбросим режим редактирования
+  if (name !== 'manual' && editingItemId) {
+    clearForm();
+  }
 }
 
 function syncSheets() {
@@ -206,11 +220,49 @@ function syncSheets() {
   tg.sendData(JSON.stringify({ type: 'pricelist_sync', sheets_url: url }));
 }
 
-function addItem() {
+function clearForm() {
+    editingItemId = null;
+    document.getElementById('m-cat').value = '0';
+    document.getElementById('m-brand').value = '';
+    document.getElementById('m-product').value = '';
+    document.getElementById('m-model').value = '';
+    document.getElementById('m-price').value = '';
+    document.getElementById('m-currency').value = 'RUB';
+    document.getElementById('m-desc').value = '';
+    document.querySelector('#tab-manual .section-title').textContent = 'Добавить позицию';
+    document.querySelector('#tab-manual .btn').textContent = '➕ Добавить позицию';
+    document.querySelector('#tab-manual .btn').className = 'btn';
+}
+
+function editItem(itemId) {
+    const item = allItems.find(i => i.id === itemId);
+    if(!item) return;
+
+    editingItemId = itemId;
+    document.getElementById('m-cat').value = item.category_id || 0;
+    document.getElementById('m-brand').value = item.brand || '';
+    document.getElementById('m-product').value = item.product || '';
+    document.getElementById('m-model').value = item.model || '';
+    document.getElementById('m-price').value = item.price || '';
+    document.getElementById('m-currency').value = item.currency || 'RUB';
+    document.getElementById('m-desc').value = item.description || '';
+
+    // Меняем кнопку и заголовок
+    document.querySelector('#tab-manual .section-title').textContent = `✏️ Редактирование #${itemId}`;
+    const btn = document.querySelector('#tab-manual .btn');
+    btn.textContent = '💾 Сохранить изменения';
+    btn.className = 'btn'; // можно задать другой цвет если хочется
+    
+    switchTab('manual');
+}
+
+async function addItem() {
   const product = document.getElementById('m-product').value.trim();
   if (!product) { alert('Укажи название продукта или услуги'); return; }
+  
   const data = {
-    type: 'pricelist_add',
+    type: editingItemId ? 'pricelist_update' : 'pricelist_add',
+    item_id: editingItemId,
     category_id: document.getElementById('m-cat').value,
     brand: document.getElementById('m-brand').value.trim(),
     product,
@@ -219,12 +271,29 @@ function addItem() {
     currency: document.getElementById('m-currency').value,
     description: document.getElementById('m-desc').value.trim(),
   };
+
   tg.sendData(JSON.stringify(data));
+  const newRow = { id: editingItemId || Date.now(), ...data }; // fake optimistic id if adding
+  
+  if(editingItemId) {
+      // Optimistic visual update
+      const idx = allItems.findIndex(i => i.id === editingItemId);
+      if(idx >= 0) allItems[idx] = newRow;
+      clearForm();
+      switchTab('list');
+      renderList();
+      tg.showAlert("Изменения сохранены!");
+  } else {
+      // Закрываем, так как добавили
+      tg.close();
+  }
 }
 
 function deleteItem(itemId) {
   if (!confirm('Удалить позицию из прайса?')) return;
   tg.sendData(JSON.stringify({ type: 'pricelist_delete', item_id: itemId }));
+  allItems = allItems.filter(i => i.id !== itemId);
+  renderList();
 }
 
 // Скрываем MainButton — здесь свои кнопки

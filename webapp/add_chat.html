@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Добавить чат</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: var(--tg-theme-bg-color, #ffffff);
+    --text: var(--tg-theme-text-color, #000000);
+    --hint: var(--tg-theme-hint-color, #707579);
+    --link: var(--tg-theme-link-color, #2481cc);
+    --btn: var(--tg-theme-button-color, #2481cc);
+    --btn-text: var(--tg-theme-button-text-color, #ffffff);
+    --secondary: var(--tg-theme-secondary-bg-color, #f1f1f1);
+    --border: rgba(0,0,0,0.1);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 15px; }
+  .container { padding: 16px; max-width: 480px; margin: 0 auto; }
+  .info-box { background: rgba(36,129,204,0.1); border: 1px solid rgba(36,129,204,0.3); border-radius: 10px; padding: 12px; font-size: 13px; color: var(--link); margin-bottom: 16px; line-height: 1.5; }
+  .section { background: var(--secondary); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+  .section-title { font-size: 13px; font-weight: 600; color: var(--hint); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px; }
+  
+  .field-label { font-size: 13px; color: var(--hint); margin-bottom: 4px; }
+  input[type=text], input[type=number] {
+    width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px 12px; font-size: 15px; outline: none; margin-bottom: 12px;
+  }
+  input:focus { border-color: var(--btn); }
+  .hint-text { font-size: 12px; color: var(--hint); margin-top: -8px; margin-bottom: 12px; line-height: 1.3;}
+</style>
+<link rel="stylesheet" href="/static/ui.css">
+<script src="/static/app.js"></script>
+</head>
+<body data-page="add_chat" data-title="Добавить чат">
+<main class="app-main">
+<div class="container">
+  <div class="info-box">
+    📢 <b>Добавление новых источников</b><br><br>
+    Здесь вы можете добавить чаты и каналы для отслеживания. Добавленные чаты будут автоматически проверяться радаром.
+  </div>
+
+  <div class="section">
+    <div class="section-title">Данные чата</div>
+    
+    <div class="field-label">Название чата *</div>
+    <input type="text" id="chat-title" placeholder="Барахолка Apple...">
+    
+    <div class="field-label">Ссылка на сайт / чат *</div>
+    <input type="text" id="chat-link" placeholder="например, @apple_chat или ссылка">
+    
+    <div class="field-label">ID чата (если известен)</div>
+    <input type="text" id="chat-id" placeholder="-1001234567890">
+    <div class="hint-text">Если ID неизвестен, оставьте поле пустым. Бот попробует определить его по ссылке.</div>
+  </div>
+
+  <div class="section" id="my-chats-wrap" style="display:none">
+    <div class="section-title">Добавленные вами источники</div>
+    <div id="my-chats-list">Загрузка...</div>
+  </div>
+</div>
+
+</main>
+<script>
+const tg = window.Telegram.WebApp;
+tg.ready();
+tg.expand();
+const uid = String(SB.uid() || '');
+const BASE = location.origin;
+
+async function loadMyChats() {
+  if (!uid) return;
+  try {
+    const res = await fetch(`${BASE}/api/my_chats/${uid}`);
+    const chats = await res.json();
+    if (chats && chats.length > 0) {
+      document.getElementById('my-chats-wrap').style.display = 'block';
+      const el = document.getElementById('my-chats-list');
+      el.innerHTML = chats.map(c => `
+        <div style="display:flex; justify-content:space-between; align-items:center; padding: 10px 0; border-bottom: 1px solid var(--border);">
+            <div>
+              <div style="font-weight:600; font-size:14px;">${c.chat_title.replace(` (от польз. ${uid})`, '')}</div>
+              <div style="color:var(--hint); font-size:12px;">${c.chat_username ? '@'+c.chat_username : (c.chat_id || 'Обрабатывается...')}</div>
+            </div>
+            <button onclick="deleteChat(${c.id})" style="background:var(--red,#e74c3c); color:#fff; border:none; padding:4px 10px; border-radius:6px; font-size:12px; cursor:pointer;">Удалить</button>
+        </div>
+      `).join('');
+    }
+  } catch(e) {}
+}
+
+function deleteChat(id) {
+  if(confirm("Удалить источник? (Он перестанет собираться ботом)")) {
+    const data = { type: 'delete_custom_chat', id: id };
+    tg.sendData(JSON.stringify(data));
+    tg.close();
+  }
+}
+
+tg.MainButton.setText('➕ Добавить чат');
+tg.MainButton.show();
+tg.MainButton.onClick(() => {
+  const title = document.getElementById('chat-title').value.trim();
+  const link = document.getElementById('chat-link').value.trim();
+  let chatId = document.getElementById('chat-id').value.trim();
+
+  if (!title) {
+    tg.showAlert('Пожалуйста, укажите название чата.');
+    return;
+  }
+  if (!link && !chatId) {
+    tg.showAlert('Пожалуйста, укажите ссылку или ID.');
+    return;
+  }
+
+  const data = {
+    type: 'add_custom_chat',
+    title: title,
+    link: link,
+    chat_id: chatId
+  };
+  
+  tg.sendData(JSON.stringify(data));
+  tg.close();
+});
+
+loadMyChats();
+</script>
+</body>
+</html>

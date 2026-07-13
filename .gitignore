@@ -3,3 +3,11 @@ __pycache__/
 *.pyc
 .env
 *.db
+*.bak
+debug*.py
+test_*.py
+*.sql
+.venv-mac/
+
+# Claude Code agent tooling
+.claude/
