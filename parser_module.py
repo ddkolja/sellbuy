@@ -899,7 +899,8 @@ def _product_base(full_name: str, brand: str = '') -> str:
     n = re.sub(r'\b(20\d\d)\b', ' ', n)                              # год
     n = re.sub(r'\b[45]\s*g\b|\blte\b|\btitanium\b|\bтитан\w*\b', ' ', n, flags=re.I)  # band/материал — спека
     n = re.sub(r'\bwi-?fi\b|\bcellular\b|\bnano\b|\bgps\b|сотов\w*|\bbluetooth\b', ' ', n, flags=re.I)  # связь/стекло — вариант
-    n = re.sub(r'\bгарнитур\w*|\bнаушник\w*|\bheadset\b|\bearphones?\b', ' ', n, flags=re.I)  # тип-слово, не модель
+    n = re.sub(r'\bгарнитур\w*|\bнаушник\w*|\bheadset\b|\bearphones?\b|'
+               r'\bпроектор\w*|\bтелевизор\w*', ' ', n, flags=re.I)  # тип-слово, не модель
     n = re.sub(r'\b(?:sm-?)?x\d{3}\w*\b', ' ', n, flags=re.I)         # SKU-код Samsung (X135A/SM-X936b)
     n = re.sub(r'\b[45]?\s*gsm\b', ' ', n, flags=re.I)               # хвост «5GSM»
     n = re.sub(r'\bphone\s+tab\b', 'Galaxy Tab', n, flags=re.I)      # мусорное «Phone Tab» = Galaxy Tab
@@ -1733,8 +1734,11 @@ _CATEGORY_KEYWORDS = [
                    r'\bgt\s*1030\b|видеокарт\w*)\b'),
     # Диктофоны PLAUD — отдельный бренд, не Xiaomi и не телефон
     ("Аксессуары", r'\b(plaud|диктофон\w*|voice\s+recorder)\b'),
-    # Мониторы Xiaomi/прочие: модель A27i/G34WQi, время отклика 1ms/6ms
-    ("Мониторы",   r'\b(монитор\w*|\d+\s*ms\b|[ag]\d{2}[a-z]{0,3}i\b|\bwqhd\b)\b'),
+    # Мониторы: Xiaomi A27i/G34WQi, время отклика 1ms, Hisense игровые 24-34" G-серии
+    ("Мониторы",   r'\bмонитор\w*|\b\d+\s*ms\b|\b[ag]\d{2}[a-z]{0,3}i\b|\bwqhd\b|'
+                   r'\b(?:2[4-9]|3[0-4])\s*g[0-9]\w*'),
+    # DJI Osmo (камера/стаб) — не телевизор
+    ("Фототехника", r'\b(dji\s+osmo|\bosmo\b)\b'),
     # Бытовая: appliance-SKU Xiaomi (BHR…), объём в литрах (очистители/фритюр)
     ("Бытовая техника", r'\bbhr\d{2,}\w*|\b\d+(?:[.,]\d+)?\s*l\b'),
     ("Ноутбуки",   r'\b(macbook|ноутбук|laptop|thinkpad|zenbook|vivobook|'
