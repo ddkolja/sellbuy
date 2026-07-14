@@ -865,6 +865,7 @@ _MODEL_MODIFIERS = {
     'buds', 'soundcore', 'pulse', 'inzone', 'major', 'minor', 'emberton',  # линейки наушников/акустики
     'studio', 'liberty', 'motion', 'monitor', 'motif', 'momentum', 'middleton',
     'woburn', 'stanmore', 'acton', 'kilburn', 'willen', 'tufton', 'stockwell',  # Marshall
+    'airwrap', 'supersonic', 'airstrait',  # линейки Dyson-красоты
     's', 't', 'r', 'c', 'g', 'e', 'a', 'z', 'm', 'x',   # буквы-серии (S25, A16, M4)
 }
 # Спека/материал/финиш/размер — это ВАРИАНТ, а не отдельная модель, поэтому
@@ -1539,6 +1540,45 @@ def _canon_ipad(low: str):
     return (f"{core} · {tail}" if tail else core), None
 
 
+_DYSON_COLORS = {
+    'prussian', 'blue', 'ceramic', 'pink', 'patina', 'amber', 'silk', 'nickel',
+    'copper', 'vinca', 'topaz', 'orange', 'apricot', 'jasper', 'plum', 'rose',
+    'gold', 'dark', 'black', 'red', 'fuchsia', 'bright', 'iron', 'sky', 'blush',
+    'strawberry', 'teal', 'purple', 'lavender', 'sea', 'mist', 'cinnamon',
+    'white', 'silver', 'navy', 'peach', 'coral', 'aluminium', 'fibre', 'kanzan',
+}
+
+
+def _canon_dyson_beauty(low: str):
+    """Канон Dyson-красоты: «Dyson Airwrap HS08» (стайлеры HS0x),
+    «Dyson Supersonic HD16» (фены HD0x/HD1x, +Pro/R Pro). Иначе (None,None) —
+    пусть аксессуары (расчёска/кейс/сумка) уедут в Аксессуары реклассификацией."""
+    # явный аксессуар (кейс/pouch/сумка/подставка/набор насадок) — НЕ прибор.
+    # ВНИМАНИЕ: «case» без уточнения не берём — «(Case)» у Dyson часто значит
+    # «в комплекте с кейсом» у самого прибора (Airstrait ~38k), а не отдельный кейс.
+    if re.search(r'\bкейс\b|travel\s+pouch|\bpouch\b|дорожн\w*\s+сумк|сумк\w*|'
+                 r'\bbag\b|\bstand\b|подставк\w*|набор\s+насадок|\bbrush\b|'
+                 r'расчес\w*|насадк\w*|фильтр\w*|\bfilter\b', low):
+        return None, None
+
+    def _color(rest):
+        toks = re.sub(r'[^a-z\s]', ' ', rest.lower()).split()
+        return ' '.join(t.capitalize() for t in toks if t in _DYSON_COLORS)[:40].strip()
+
+    m = re.search(r'\bhs\s*0*(\d{2})', low)
+    if m:
+        gen = ' 2x' if re.search(r'\b2\s*x\b', low) else ''
+        return f"Dyson Airwrap HS{m.group(1)}{gen} {_color(low)}".strip(), None
+    m = re.search(r'\bhd\s*(\d{2})', low)
+    if m:
+        tier = ' R Pro' if re.search(r'\br\s*pro\b', low) else (' Pro' if re.search(r'\bpro\b', low) else '')
+        return f"Dyson Supersonic HD{m.group(1)}{tier} {_color(low)}".strip(), None
+    m = re.search(r'\bht\s*0*(\d{2})', low)
+    if m:
+        return f"Dyson Airstrait HT{m.group(1)} {_color(low)}".strip(), None
+    return None, None
+
+
 def _canon_sony_audio(low: str):
     """Канон Sony-аудио: «Sony WH-1000XM5» / «Sony WF-1000XM5» / «Sony Pulse 3D».
     WH — накладные, WF — вкладыши. Без WH/WF голый XM → WH (флагман-накладные)."""
@@ -1567,6 +1607,12 @@ def _canonicalize_name(full_name: str, brand: str = ''):
     # Garmin — по бренду (имя часто без слова «garmin»: «TACTI …», «Весы …»)
     if (brand or '').lower() == 'garmin':
         return _canon_garmin_watch(low)
+    # Dyson-красота — до case-гарда: у Dyson «(Case)» = комплектный кейс прибора,
+    # а не отдельный аксессуар (сам _canon_dyson_beauty решает device/accessory).
+    if (brand or '').lower() == 'dyson' and re.search(r'\bh[sdt]\s*\d{2}', low):
+        r = _canon_dyson_beauty(low)
+        if r[0]:
+            return r
     if 'case' not in low and 'чехол' not in low and 'ремешок' not in low and 'ремешк' not in low:
         if 'galaxy watch' in low or re.search(r'samsung\s+watch', low):
             return _canon_galaxy_watch(low)
@@ -1687,7 +1733,10 @@ _CATEGORY_KEYWORDS = [
                    r'holder|подставк\w*|креплени\w*|док[\s-]?станц\w*|'
                    r'ремешок|ремешк\w*|\bstrap\b|брелок|keychain|'
                    r'стилус|stylus|pencil\s+case|airtag|аirtag|powerbank|'
-                   r'power\s?bank|внешн\w*\s+аккум|карта\s+памяти|micro\s?sd)\b'),
+                   r'power\s?bank|внешн\w*\s+аккум|карта\s+памяти|micro\s?sd|'
+                   r'\bкейс\b|расчес\w*|round\s+brush|paddle\s+brush|travel\s+pouch|'
+                   r'\bpouch\b|travel\s+bag|дорожн\w*\s+сумк|набор\s+насадок|'
+                   r'насадк\w*|\bbrush\b)\b'),
     # 2) Бытовая/крупная техника (чтобы не улетала в ТВ/Прочее)
     ("Бытовая техника", r'\b(стиральн\w*|ctиpaль\w*|сушильн\w*|cушиль\w*|'
                         r'холодильник\w*|морозильн\w*|посудомоеч\w*|'
@@ -1893,6 +1942,11 @@ async def _prepare_markup_items(items, collect_suspicious=False):
             continue
         item['_eff'] = canon or full_name
         item['_cat'] = _reclassify(item.get('category', ''), item['_eff'])
+        # Dyson-красота: прибор (Airwrap/Supersonic/Airstrait) всегда >15000₽,
+        # дешевле — это кейс/насадка/подставка → в Аксессуары (надёжный порог по цене)
+        if (item.get('brand', '') == 'Dyson' and item['_cat'] == 'Красота'
+                and 0 < (item.get('supplier_price') or 0) < 15000):
+            item['_cat'] = 'Аксессуары'
         item['_ai_brand'] = item.get('brand', '')
         norm = _normalize_group_key(item['_eff'])
         key = (item.get('brand', ''), item['_cat'], norm)
