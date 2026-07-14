@@ -1712,6 +1712,42 @@ def _canon_jbl(low: str):
     return None, None
 
 
+def _canon_mac(low: str):
+    """Канон Apple-десктопов: «iMac M4 512GB Silver», «Mac mini M4 Pro», «Mac Studio M4 Max».
+    Контаминация (Whoop/AGE-R/Watch) и iPhone под ярлыком «Mac mini» → в спорные."""
+    low = low.replace('[ ]', ' ').replace('[]', ' ')
+    if re.search(r'whoop|age-?r|booster|watch\s+ultra', low):
+        return None, "Mac: контаминация (Whoop/AGE-R/Watch)"
+    if 'mac mini' in low and re.search(r'\besim\b|pro\s+max|\b1[1-7]\s+pro\b', low):
+        return None, "похоже на iPhone под ярлыком «Mac mini»"
+
+    if 'imac' in low:
+        line = 'iMac'
+    elif re.search(r'mac\s+studio', low):
+        line = 'Mac Studio'
+    elif re.search(r'mac\s+pro', low):
+        line = 'Mac Pro'
+    elif re.search(r'mac\s+mini', low):
+        line = 'Mac mini'
+    else:
+        return None, None
+
+    m = re.search(r'\bm\s*([2-5])\b', low)
+    chip = f" M{m.group(1)}" if m else ''
+    tier = (' Ultra' if 'ultra' in low else (' Max' if 'max' in low else
+            (' Pro' if re.search(r'\bpro\b', low) else '')))
+    st = re.search(r'\b(\d{3,4})\s*gb\b', low) or re.search(r'\b([12])\s*tb\b', low)
+    storage = (st.group(1) + ('TB' if 'tb' in st.group(0) else 'GB')) if st else ''
+    color = ''
+    for c in ('space gray', 'silver', 'blue', 'pink', 'green', 'yellow',
+              'purple', 'orange', 'black', 'starlight', 'midnight'):
+        if c in low:
+            color = c.title()
+            break
+    parts = [f"{line}{chip}{tier}", storage, color]
+    return ' '.join(p for p in parts if p), None
+
+
 def _canon_harman(low: str):
     """Harman Kardon: «Harman Kardon Onyx Studio 9», «Harman Kardon Aura Studio 5»."""
     m = re.search(r'onyx\s+studio\s*(\d)?', low)
@@ -1803,6 +1839,10 @@ def _canonicalize_name(full_name: str, brand: str = ''):
             return _canon_garmin_watch(low)
         if 'ipad' in low or 'ipro' in low:
             return _canon_ipad(low)
+        if re.search(r'imac|mac\s+mini|mac\s+studio|mac\s+pro', low):
+            r = _canon_mac(low)
+            if r[0] or r[1]:
+                return r
         if (re.search(r'xm\s*[4-6]|inzone', low) or ('pulse' in low and 'sony' in low)) \
                 and 'iphone' not in low and 'jbl' not in low:
             r = _canon_sony_audio(low)
@@ -2089,7 +2129,12 @@ async def _prepare_markup_items(items, collect_suspicious=False):
     except Exception:
         norm_cache = {}
 
+    # Категории «только мониторинг» — парсер их видит, но в прайс магазина НЕ уходят
+    _MONITOR_ONLY = {'Крипта', 'Подписки'}
+
     for item in items:
+        if (item.get('category') or '') in _MONITOR_ONLY or (item.get('brand') or '') == 'Крипта':
+            continue                              # крипта/подписки — не в клиентский прайс
         full_name = _ru_accessory(item.get('full_name', ''))
         item['full_name'] = full_name
         ai = norm_cache.get(full_name)
