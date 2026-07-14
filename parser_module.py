@@ -866,6 +866,9 @@ _MODEL_MODIFIERS = {
     'studio', 'liberty', 'motion', 'monitor', 'motif', 'momentum', 'middleton',
     'woburn', 'stanmore', 'acton', 'kilburn', 'willen', 'tufton', 'stockwell',  # Marshall
     'airwrap', 'supersonic', 'airstrait',  # линейки Dyson-красоты
+    'станция', 'лайт', 'мини', 'макс', 'миди', 'дуо', 'стрит', 'про', 'хаб',  # Яндекс.Станции
+    'boombo', 'encore', 'partybo', 'датчик', 'движения', 'открытия', 'протечки',
+    'климата', 'выключатель', 'лампа', 'эмби', 'камера',  # Яндекс умный дом
     's', 't', 'r', 'c', 'g', 'e', 'a', 'z', 'm', 'x',   # буквы-серии (S25, A16, M4)
 }
 # Спека/материал/финиш/размер — это ВАРИАНТ, а не отдельная модель, поэтому
@@ -1540,6 +1543,71 @@ def _canon_ipad(low: str):
     return (f"{core} · {tail}" if tail else core), None
 
 
+# Яндекс: линейки Станции (алиас→канон) и цвета вариантов
+_YANDEX_LINES = [
+    (r'\bдуо\b', 'Дуо'), (r'\bлайт\b', 'Лайт'), (r'\bмини\b', 'Мини'),
+    (r'\bмакс\b', 'Макс'), (r'\bмиди\b', 'Миди'), (r'\bстрит\b', 'Стрит'),
+    (r'boombo', 'Boombo'), (r'encore', 'Encore'), (r'partybo', 'Partybo'),
+]
+_YANDEX_COLORS = {
+    'чёрный', 'черный', 'черная', 'чёрная', 'синий', 'синяя', 'зелёный', 'зеленый',
+    'зеленая', 'зелёная', 'серый', 'серая', 'красный', 'розовый', 'фиолетовый',
+    'фиолет', 'бежевый', 'бирюзовый', 'лиловый', 'оранжевый', 'белый', 'мятный',
+    'coral', 'silver', 'raspberry', 'cooper', 'copper', 'rubin', 'black', 'squad',
+    'essential',
+}
+
+
+def _canon_yandex(low: str):
+    """Канон Яндекс: «Яндекс Станция Мини 3 Про Чёрный», «Яндекс Хаб».
+    Чужаки под брендом (Laurastar/копия) → в спорные / реклассификацию."""
+    if 'гладильн' in low or 'laurastar' in low:
+        return None, None                       # не Яндекс → reclassify (Бытовая)
+    if 'копия' in low:
+        return None, "копия/реплика — не оригинал"
+    if 'зарядн' in low:
+        return None, None                       # зарядная станция → reclassify (Аксессуары)
+
+    def _color(rest):
+        toks = re.sub(r'[^a-zа-яё\s]', ' ', rest.lower()).split()
+        return ' '.join(t.capitalize() for t in toks if t in _YANDEX_COLORS)[:30].strip()
+
+    # устройства умного дома — ДО «станции» (в именах бывает лишнее слово «станция»)
+    if 'хаб' in low:
+        return 'Яндекс Хаб', None
+    if 'эмби' in low or 'лампа' in low:
+        return 'Яндекс Лампа Эмби', None
+    if 'выключател' in low:
+        return 'Яндекс Выключатель', None
+    if re.search(r'ip\s*камер|камера', low):
+        return 'Яндекс IP камера', None
+    if re.search(r'датчик|движени|открыт|протечк|климат|температур', low):
+        if 'движени' in low:
+            return 'Яндекс Датчик движения', None
+        if 'открыт' in low:
+            return 'Яндекс Датчик открытия', None
+        if 'протечк' in low:
+            return 'Яндекс Датчик протечки', None
+        if 'климат' in low or 'температур' in low:
+            return 'Яндекс Датчик климата', None
+        return 'Яндекс Датчик', None
+
+    if 'станц' in low:
+        line = ''
+        for pat, name in _YANDEX_LINES:
+            if re.search(pat, low):
+                line = name
+                break
+        g = re.search(r'\b(\d)\b', low)
+        gen = g.group(1) if g else ''
+        pro = ' Про' if re.search(r'\bпро\b', low) else ''
+        clock = ' без часов' if re.search(r'без\s+час', low) else ''
+        head = ' '.join(p for p in ['Яндекс Станция', line, gen] if p) + pro + clock
+        return f"{head} {_color(low)}".strip(), None
+
+    return None, None
+
+
 _DYSON_COLORS = {
     'prussian', 'blue', 'ceramic', 'pink', 'patina', 'amber', 'silk', 'nickel',
     'copper', 'vinca', 'topaz', 'orange', 'apricot', 'jasper', 'plum', 'rose',
@@ -1612,6 +1680,10 @@ def _canonicalize_name(full_name: str, brand: str = ''):
     if (brand or '').lower() == 'dyson' and re.search(r'\bh[sdt]\s*\d{2}', low):
         r = _canon_dyson_beauty(low)
         if r[0]:
+            return r
+    if (brand or '').lower() == 'яндекс':
+        r = _canon_yandex(low)
+        if r[0] or r[1]:
             return r
     if 'case' not in low and 'чехол' not in low and 'ремешок' not in low and 'ремешк' not in low:
         if 'galaxy watch' in low or re.search(r'samsung\s+watch', low):
@@ -1736,13 +1808,14 @@ _CATEGORY_KEYWORDS = [
                    r'power\s?bank|внешн\w*\s+аккум|карта\s+памяти|micro\s?sd|'
                    r'\bкейс\b|расчес\w*|round\s+brush|paddle\s+brush|travel\s+pouch|'
                    r'\bpouch\b|travel\s+bag|дорожн\w*\s+сумк|набор\s+насадок|'
-                   r'насадк\w*|\bbrush\b)\b'),
+                   r'насадк\w*|\bbrush\b|зарядн\w*\s+станц\w*)\b'),
     # 2) Бытовая/крупная техника (чтобы не улетала в ТВ/Прочее)
     ("Бытовая техника", r'\b(стиральн\w*|ctиpaль\w*|сушильн\w*|cушиль\w*|'
                         r'холодильник\w*|морозильн\w*|посудомоеч\w*|'
                         r'микроволнов\w*|духов\w*\s+шкаф|варочн\w*|плита\b|'
                         r'чайник\w*|утюг\w*|мультиварк\w*|блендер\w*|'
-                        r'миксер\w*|мясорубк\w*|весы\b|becы\b|тостер\w*)\b'),
+                        r'миксер\w*|мясорубк\w*|весы\b|becы\b|тостер\w*|'
+                        r'гладильн\w*|laurastar|парогенератор\w*)\b'),
     ("Красота",    r'\b(airwrap|supersonic|corrale|фен\b|фены\b|стайлер\w*|'
                    r'выпрямител\w*|плойк\w*|триммер\w*|эпилятор\w*|'
                    r'машинк\w*\s+для\s+стрижк|бритв\w*|hair\s?dryer)\b'),
