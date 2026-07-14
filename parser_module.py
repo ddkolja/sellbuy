@@ -868,7 +868,7 @@ _MODEL_MODIFIERS = {
     'airwrap', 'supersonic', 'airstrait',  # линейки Dyson-красоты
     'станция', 'лайт', 'мини', 'макс', 'миди', 'дуо', 'стрит', 'про', 'хаб',  # Яндекс.Станции
     'boombo', 'encore', 'partybo', 'датчик', 'движения', 'открытия', 'протечки',
-    'климата', 'выключатель', 'лампа', 'эмби', 'камера',  # Яндекс умный дом
+    'климата', 'выключатель', 'лампа', 'эмби', 'камера', 'ip',  # Яндекс умный дом
     's', 't', 'r', 'c', 'g', 'e', 'a', 'z', 'm', 'x',   # буквы-серии (S25, A16, M4)
 }
 # Спека/материал/финиш/размер — это ВАРИАНТ, а не отдельная модель, поэтому
@@ -1547,14 +1547,12 @@ def _canon_ipad(low: str):
 _YANDEX_LINES = [
     (r'\bдуо\b', 'Дуо'), (r'\bлайт\b', 'Лайт'), (r'\bмини\b', 'Мини'),
     (r'\bмакс\b', 'Макс'), (r'\bмиди\b', 'Миди'), (r'\bстрит\b', 'Стрит'),
-    (r'boombo', 'Boombo'), (r'encore', 'Encore'), (r'partybo', 'Partybo'),
 ]
 _YANDEX_COLORS = {
     'чёрный', 'черный', 'черная', 'чёрная', 'синий', 'синяя', 'зелёный', 'зеленый',
     'зеленая', 'зелёная', 'серый', 'серая', 'красный', 'розовый', 'фиолетовый',
     'фиолет', 'бежевый', 'бирюзовый', 'лиловый', 'оранжевый', 'белый', 'мятный',
-    'coral', 'silver', 'raspberry', 'cooper', 'copper', 'rubin', 'black', 'squad',
-    'essential',
+    'coral', 'silver', 'raspberry', 'cooper', 'copper', 'rubin', 'black',
 }
 
 
@@ -1567,6 +1565,12 @@ def _canon_yandex(low: str):
         return None, "копия/реплика — не оригинал"
     if 'зарядн' in low:
         return None, None                       # зарядная станция → reclassify (Аксессуары)
+    # у Яндекса НЕТ Boombox/Partybox/Encore — это JBL-колонки под чужим заголовком
+    if re.search(r'boombo|partybo|encore', low):
+        return None, "не Яндекс — JBL-колонка (чужой заголовок поставщика)"
+    # Яндекс ТВ (телевизор с Алисой), не умная колонка
+    if re.search(r'\bтв\b|qled|oled|\bсмарт[\s-]?тв', low):
+        return None, None                       # → reclassify (Телевизоры)
 
     def _color(rest):
         toks = re.sub(r'[^a-zа-яё\s]', ' ', rest.lower()).split()
@@ -1598,7 +1602,8 @@ def _canon_yandex(low: str):
             if re.search(pat, low):
                 line = name
                 break
-        g = re.search(r'\b(\d)\b', low)
+        # поколение — целое число, НЕ версия «3.75» (иначе фейковый «Макс 3»)
+        g = re.search(r'\b(\d)\b(?!\s*[.,]\d)', low)
         gen = g.group(1) if g else ''
         pro = ' Про' if re.search(r'\bпро\b', low) else ''
         clock = ' без часов' if re.search(r'без\s+час', low) else ''
