@@ -869,6 +869,8 @@ _MODEL_MODIFIERS = {
     'станция', 'лайт', 'мини', 'макс', 'миди', 'дуо', 'стрит', 'про', 'хаб',  # Яндекс.Станции
     'boombo', 'encore', 'partybo', 'датчик', 'движения', 'открытия', 'протечки',
     'климата', 'выключатель', 'лампа', 'эмби', 'камера', 'ip',  # Яндекс умный дом
+    'partybox', 'boombox', 'charge', 'xtreme', 'clip', 'pulse', 'wind', 'go',
+    'bar', 'encore',  # линейки колонок JBL
     's', 't', 'r', 'c', 'g', 'e', 'a', 'z', 'm', 'x',   # буквы-серии (S25, A16, M4)
 }
 # Спека/материал/финиш/размер — это ВАРИАНТ, а не отдельная модель, поэтому
@@ -893,6 +895,7 @@ def _product_base(full_name: str, brand: str = '') -> str:
     n = re.sub(r'\b\d{1,4}\s*/\s*\d{1,4}\s*(?:gb|tb|гб|тб)?\b', ' ', n, flags=re.I)  # 8/256
     n = re.sub(r'\b\d{1,4}\s*(?:gb|tb|гб|тб)\b', ' ', n, flags=re.I)  # 256GB/1TB/2TB
     n = re.sub(r'\b(?:64|128|256|512|1024)\b', ' ', n)               # голая память (без ГБ)
+    n = re.sub(r'\b\d{5,}\b', ' ', n)                                # цены/штрихкоды (5+ цифр)
     n = re.sub(r'\b\d{2,3}\s*w\b', ' ', n, flags=re.I)               # 70W (зарядка в комплекте)
     n = re.sub(r'\b\d+\s*/\s*', ' ', n)                              # хвост «8/»
     n = re.sub(r'\b\d{1,2}\s*c\s*/\s*\d{1,2}\s*c\b', ' ', n, flags=re.I)  # 18C/20C ядра (только пара — иначе съест Redmi 14C)
@@ -1607,6 +1610,9 @@ def _canon_yandex(low: str):
         gen = g.group(1) if g else ''
         pro = ' Про' if re.search(r'\bпро\b', low) else ''
         clock = ' без часов' if re.search(r'без\s+час', low) else ''
+        # нет ни линейки, ни поколения — модель неясна (Лайт/Мини/2?) → в карантин
+        if not line and not gen:
+            return None, "Яндекс Станция без модели — уточнить (Лайт/Мини/Макс/2/3?)"
         head = ' '.join(p for p in ['Яндекс Станция', line, gen] if p) + pro + clock
         return f"{head} {_color(low)}".strip(), None
 
@@ -1652,6 +1658,59 @@ def _canon_dyson_beauty(low: str):
     return None, None
 
 
+_JBL_LINES = [
+    (r'partybox|partybo\b', 'Partybox'), (r'boombox|boombo\b', 'Boombox'),
+    (r'\bxtreme\b', 'Xtreme'), (r'\bcharge\b', 'Charge'), (r'\bflip\b', 'Flip'),
+    (r'\bpulse\b', 'Pulse'), (r'\bclip\b', 'Clip'), (r'\bwind\b', 'Wind'),
+    (r'\bgo\b', 'Go'),
+]
+_JBL_COLORS = {'black', 'blue', 'red', 'green', 'white', 'grey', 'gray', 'pink',
+               'khaki', 'camo', 'squad', 'purple', 'teal', 'orange', 'sand',
+               'forest', 'beige', 'lavender', 'gold', 'silver'}
+
+
+def _jbl_color(low):
+    toks = re.sub(r'[^a-z\s]', ' ', low).split()
+    return ' '.join(t.capitalize() for t in toks if t in _JBL_COLORS)[:20].strip()
+
+
+def _canon_jbl(low: str):
+    """Канон JBL-колонок: «JBL Charge 6 Black», «JBL Partybox 710», «JBL Boombox 4».
+    Наушники/микрофоны/чужой мусор → в спорные или на реклассификацию."""
+    if re.search(r'\bdimm\b|ddr\d|\bssd\b|charger|\bean\b|hot\s+wheels|magnetic|'
+                 r'ep-p\d|штрих|доп\s+батаре|hypercharge|\bmdy-|\bcombo\b', low):
+        return None, "не колонка JBL (RAM/зарядка/игра/аккумулятор)"
+    if 'микрофон' in low:
+        return None, None                          # → Периферия
+    if re.search(r'\btune\b|\blive\b|\bwave\b|\bvibe\b|freeclip|endurance|'
+                 r'детск|\d{3}\s*(nc|bt)\b', low):
+        return None, None                          # JBL-наушники → Наушники
+    if 'soundbar' in low or re.search(r'jbl\s+bar\b', low):
+        m = re.search(r'bar\s*(mk\d|(?!20\d\d)\d{3,4})', low)
+        return (f"JBL Bar {m.group(1).upper() if m.group(1).startswith('mk') else m.group(1)}"
+                if m else "JBL Bar"), None
+
+    line = ''
+    for pat, name in _JBL_LINES:
+        if re.search(pat, low):
+            line = name
+            break
+    color = _jbl_color(low)
+    if line == 'Partybox':
+        if re.search(r'on[\s-]*the[\s-]*go|\bon\b.*\bgo\b', low):
+            g = re.search(r'go\s*(\d)', low)
+            return (f"JBL Partybox On-The-Go {g.group(1)}" if g else "JBL Partybox On-The-Go"), None
+        if 'encore' in low:
+            return "JBL Partybox Encore", None
+        m = re.search(r'\b(?!20\d\d)(\d{3,4})\b', low)
+        return (f"JBL Partybox {m.group(1)}" if m else "JBL Partybox"), None
+    if line:
+        m = re.search(r'\b(\d)\b', low)
+        return f"JBL {line} {m.group(1) if m else ''} {color}".strip(), None
+    # линейка не распознана — «JBL N» оставляем как есть
+    return None, None
+
+
 def _canon_sony_audio(low: str):
     """Канон Sony-аудио: «Sony WH-1000XM5» / «Sony WF-1000XM5» / «Sony Pulse 3D».
     WH — накладные, WF — вкладыши. Без WH/WF голый XM → WH (флагман-накладные)."""
@@ -1688,6 +1747,10 @@ def _canonicalize_name(full_name: str, brand: str = ''):
             return r
     if (brand or '').lower() == 'яндекс':
         r = _canon_yandex(low)
+        if r[0] or r[1]:
+            return r
+    if (brand or '').lower() == 'jbl':
+        r = _canon_jbl(low)
         if r[0] or r[1]:
             return r
     if 'case' not in low and 'чехол' not in low and 'ремешок' not in low and 'ремешк' not in low:
@@ -1844,14 +1907,17 @@ _CATEGORY_KEYWORDS = [
                    r'\bwatch\s+\d|garmin|fenix|feni\b|forerunner|instinct|venu|'
                    r'vivoactive|vivomove|quatix|amazfit|mi\s+band|смарт[\s-]?час\w*|'
                    r'smartwatch|умные\s+час\w*|наручн\w*\s+час\w*)\b'),
-    # JBL-колонки (не наушники) — раньше «jbl» в Наушниках; микрофоны — в Периферию
+    # Микрофоны — раньше колонок (иначе «Микрофоны JBL Partybox» → Акустика)
+    ("Периферия",  r'\bмикрофон\w*|\bmicrophone\b|\bfifine\b'),
+    # SSD/флешки и игровые хэндхелды — не колонки
+    ("Остальное",  r'\bssd\b|extreme\s+portable|\bmsi\s+claw|-\dt00-'),
+    # JBL-колонки (не наушники) — раньше «jbl» в Наушниках
     ("Акустика",   r'\bjbl\s+(flip|charge|xtreme|go|clip|pulse|wind|boombox|'
                    r'partybox|tuner|horizon)|\bsoundbar\b|партибокс|'
                    r'onyx\s+studio|aura\s+studio|\bharman\b|go\s*\+?\s*play|soundsticks|'
                    r'marshall\s+(woburn|stanmore|acton|kilburn|middleton|willen|tufton|'
                    r'emberton|stockwell)'),
-    ("Периферия",  r'\bмикрофон\w*|\bmicrophone\b|\bfifine\b'),
-    ("Наушники",   r'\b(airpods|earpods|наушник\w*|headphone|earbud\w*|'
+    ("Наушники",   r'\b(airpods|earpods|наушник\w*|headphone|earbud\w*|freeclip|'
                    r'freebuds|galaxy\s+buds|marshall|\bjbl\b|\bbose\b|'
                    r'sony\s+w[hf]|bowers|\bpx[578]\b|\bpi[5678]\b|beats)\b'),
     ("Акустика",   r'\b(колонк\w*|speaker|партибокс|partybox|soundbar|саундбар|'

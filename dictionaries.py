@@ -1783,6 +1783,23 @@ BRANDS = {
             }
         }
     },
+    "Harman Kardon": {
+        "aliases": ["harman kardon", "harman", "onyx studio", "aura studio",
+                    "go+play", "soundsticks", "citation", "харман кардон"],
+        "products": {
+            "Speaker": {
+                "aliases": ["onyx studio", "aura studio", "go+play", "soundsticks",
+                            "citation", "harman"],
+                "category": "Акустика",
+                "models": {
+                    "Onyx Studio 9": ["onyx studio 9", "onyx 9"],
+                    "Onyx Studio 8": ["onyx studio 8", "onyx 8"],
+                    "Aura Studio 5": ["aura studio 5", "aura 5"],
+                    "Aura Studio 4": ["aura studio 4", "aura 4"],
+                }
+            }
+        }
+    },
     "Devialet": {
         "aliases": ["devialet", "девиалет"],
         "products": {
