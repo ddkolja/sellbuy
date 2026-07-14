@@ -870,7 +870,8 @@ _MODEL_MODIFIERS = {
     'boombo', 'encore', 'partybo', 'датчик', 'движения', 'открытия', 'протечки',
     'климата', 'выключатель', 'лампа', 'эмби', 'камера', 'ip',  # Яндекс умный дом
     'partybox', 'boombox', 'charge', 'xtreme', 'clip', 'pulse', 'wind', 'go',
-    'bar', 'encore',  # линейки колонок JBL
+    'bar', 'encore', 'otg',  # линейки колонок JBL
+    'phantom', 'astra', 'onyx', 'aura',  # Devialet / Harman Kardon
     's', 't', 'r', 'c', 'g', 'e', 'a', 'z', 'm', 'x',   # буквы-серии (S25, A16, M4)
 }
 # Спека/материал/финиш/размер — это ВАРИАНТ, а не отдельная модель, поэтому
@@ -1699,7 +1700,7 @@ def _canon_jbl(low: str):
     if line == 'Partybox':
         if re.search(r'on[\s-]*the[\s-]*go|\bon\b.*\bgo\b', low):
             g = re.search(r'go\s*(\d)', low)
-            return (f"JBL Partybox On-The-Go {g.group(1)}" if g else "JBL Partybox On-The-Go"), None
+            return (f"JBL Partybox OTG {g.group(1)}" if g else "JBL Partybox OTG"), None
         if 'encore' in low:
             return "JBL Partybox Encore", None
         m = re.search(r'\b(?!20\d\d)(\d{3,4})\b', low)
@@ -1708,6 +1709,38 @@ def _canon_jbl(low: str):
         m = re.search(r'\b(\d)\b', low)
         return f"JBL {line} {m.group(1) if m else ''} {color}".strip(), None
     # линейка не распознана — «JBL N» оставляем как есть
+    return None, None
+
+
+def _canon_harman(low: str):
+    """Harman Kardon: «Harman Kardon Onyx Studio 9», «Harman Kardon Aura Studio 5»."""
+    m = re.search(r'onyx\s+studio\s*(\d)?', low)
+    if m:
+        return f"Harman Kardon Onyx Studio {m.group(1) or ''}".strip(), None
+    m = re.search(r'aura\s+studio\s*(\d)?', low)
+    if m:
+        return f"Harman Kardon Aura Studio {m.group(1) or ''}".strip(), None
+    if 'go+play' in low or re.search(r'go\s*\+?\s*play', low):
+        return "Harman Kardon Go+Play", None
+    return None, None
+
+
+def _canon_devialet(low: str):
+    """Devialet: «Devialet Phantom I», «Phantom II», «Phantom Ultimate», «Astra».
+    dB (108/98/95) — это громкость (спека), не модель."""
+    col = ''
+    for c in ('light pearl', 'light bronze', 'matte black', 'opera de paris',
+              'deep black', 'gold', 'silver', 'black', 'white'):
+        if c in low:
+            col = c.title()
+            break
+    if 'astra' in low:
+        return f"Devialet Astra {col}".strip(), None
+    if 'phantom' in low:
+        tier = ('Ultimate' if 'ultimate' in low else
+                ('II' if re.search(r'phantom\s*(ii|2)\b', low) else
+                 ('I' if re.search(r'phantom\s*(i|1)\b', low) else '')))
+        return f"Devialet Phantom {tier} {col}".strip(), None
     return None, None
 
 
@@ -1752,6 +1785,14 @@ def _canonicalize_name(full_name: str, brand: str = ''):
     if (brand or '').lower() == 'jbl':
         r = _canon_jbl(low)
         if r[0] or r[1]:
+            return r
+    if (brand or '').lower() == 'harman kardon':
+        r = _canon_harman(low)
+        if r[0]:
+            return r
+    if (brand or '').lower() == 'devialet':
+        r = _canon_devialet(low)
+        if r[0]:
             return r
     if 'case' not in low and 'чехол' not in low and 'ремешок' not in low and 'ремешк' not in low:
         if 'galaxy watch' in low or re.search(r'samsung\s+watch', low):
