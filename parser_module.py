@@ -823,6 +823,12 @@ async def run_export(export_type):
     if export_type == 'markup':
         # Только чистые позиции в прайс клиентам; спорные — в подозрительные
         items, suspicious = await _prepare_markup_items(items, collect_suspicious=True)
+        # Витрина магазина: в бота уходят ТОЛЬКО эти категории. Остальное
+        # (крипта, часы, ТВ, красота и т.д.) остаётся админу — в панели и мастер-таблице.
+        before = len(items)
+        items = [i for i in items if (i.get('category') or '') in CLIENT_CATEGORIES]
+        logger.info(f"[PARSER] markup: витрина клиента {len(items)} из {before} "
+                    f"(остальное — только админу)")
         try:
             from database import replace_suspicious_items
             await replace_suspicious_items(suspicious)
@@ -1712,6 +1718,42 @@ def _canon_jbl(low: str):
     return None, None
 
 
+_MAC_COLORS = ('space black', 'space gray', 'space grey', 'starlight', 'midnight',
+               'silver', 'blush', 'citrus', 'indigo', 'sky blue', 'gray', 'grey', 'black')
+
+
+def _canon_macbook(low: str):
+    """Канон MacBook: «MacBook Air 13 M5 512GB Starlight», «MacBook Pro 14 M5 Pro».
+    Чип часто в скобках «(M5, 16GB, 512GB)» — ловим до среза скобок.
+    Neo/A18 — не настоящий MacBook (клон) → в спорные; чехлы → в Аксессуары."""
+    if re.search(r'\bneo\b|\ba18\b', low):
+        return None, "MacBook Neo/A18 — не настоящий MacBook (клон), проверить"
+    if re.search(r'sleeve|чехол|\bcase\b|сумк|наклейк', low):
+        return None, None                          # → Аксессуары
+    low = re.sub(r'custom|кастом', ' ', low)
+    low = re.sub(r'\bai9(1[35])\b', r'air \1', low)   # «Ai915» → «Air 15»
+
+    # тир чипа — ТОЛЬКО рядом с чипом («M5 Pro»/«M5Pro»); линейка Pro — любое «pro»
+    chip_pro = bool(re.search(r'm\s*[1-5]\s*pro', low))
+    chip_max = bool(re.search(r'm\s*[1-5]\s*max', low))
+    line = 'Air' if re.search(r'\bair\b', low) else (
+        'Pro' if (re.search(r'\bpro\b', low) or chip_pro or chip_max) else '')
+    sm = re.search(r'\b(13|14|15|16)\b', low)
+    size = sm.group(1) if sm else ''
+    m = re.search(r'\bm\s*([1-5])', low)
+    chip = f" M{m.group(1)}" if m else ''
+    tier = ' Max' if chip_max else (' Pro' if chip_pro else '')
+    st = re.search(r'\b([1-8])\s*tb\b', low) or re.search(r'\b(\d{3,4})\s*gb\b', low)
+    storage = (st.group(1) + ('TB' if 'tb' in st.group(0) else 'GB')) if st else ''
+    color = ''
+    for c in _MAC_COLORS:
+        if c in low:
+            color = c.title()
+            break
+    head = f"MacBook {line} {size}{chip}{tier}".replace('  ', ' ').strip()
+    return ' '.join(p for p in [head, storage, color] if p), None
+
+
 def _canon_mac(low: str):
     """Канон Apple-десктопов: «iMac M4 512GB Silver», «Mac mini M4 Pro», «Mac Studio M4 Max».
     Контаминация (Whoop/AGE-R/Watch) и iPhone под ярлыком «Mac mini» → в спорные."""
@@ -1736,7 +1778,7 @@ def _canon_mac(low: str):
     chip = f" M{m.group(1)}" if m else ''
     tier = (' Ultra' if 'ultra' in low else (' Max' if 'max' in low else
             (' Pro' if re.search(r'\bpro\b', low) else '')))
-    st = re.search(r'\b(\d{3,4})\s*gb\b', low) or re.search(r'\b([12])\s*tb\b', low)
+    st = re.search(r'\b([1-8])\s*tb\b', low) or re.search(r'\b(\d{3,4})\s*gb\b', low)
     storage = (st.group(1) + ('TB' if 'tb' in st.group(0) else 'GB')) if st else ''
     color = ''
     for c in ('space gray', 'silver', 'blue', 'pink', 'green', 'yellow',
@@ -1839,6 +1881,14 @@ def _canonicalize_name(full_name: str, brand: str = ''):
             return _canon_garmin_watch(low)
         if 'ipad' in low or 'ipro' in low:
             return _canon_ipad(low)
+        if 'macbook' in low:
+            r = _canon_macbook(low)
+            if r[0] or r[1]:
+                return r
+        if 'macbook' in low:
+            r = _canon_macbook(low)
+            if r[0] or r[1]:
+                return r
         if re.search(r'imac|mac\s+mini|mac\s+studio|mac\s+pro', low):
             r = _canon_mac(low)
             if r[0] or r[1]:
@@ -2051,6 +2101,14 @@ def _fix_homoglyphs(s: str) -> str:
     return ' '.join(out)
 
 
+# ВИТРИНА МАГАЗИНА: только эти категории уходят в бота с ценами (@verandaby_bot).
+# Всё остальное (Крипта, Часы, ТВ, Красота, Климат, Консоли, Акустика, Мониторы,
+# Фото, Игры и т.д.) парсится и видно АДМИНУ (панель + мастер-таблица), но клиенту нет.
+CLIENT_CATEGORIES = {
+    'Телефоны', 'Наушники', 'Умный дом', 'Планшеты',
+    'Ноутбуки', 'Аксессуары', 'Пылесосы', 'Компьютеры',
+}
+
 # Консолидация таксономии: мелкие/дублирующие разделы → единый набор
 _CATEGORY_CANON = {
     "Камеры": "Фототехника",
@@ -2129,12 +2187,7 @@ async def _prepare_markup_items(items, collect_suspicious=False):
     except Exception:
         norm_cache = {}
 
-    # Категории «только мониторинг» — парсер их видит, но в прайс магазина НЕ уходят
-    _MONITOR_ONLY = {'Крипта', 'Подписки'}
-
     for item in items:
-        if (item.get('category') or '') in _MONITOR_ONLY or (item.get('brand') or '') == 'Крипта':
-            continue                              # крипта/подписки — не в клиентский прайс
         full_name = _ru_accessory(item.get('full_name', ''))
         item['full_name'] = full_name
         ai = norm_cache.get(full_name)
