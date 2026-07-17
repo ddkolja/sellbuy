@@ -1968,6 +1968,44 @@ def _canonicalize_name(full_name: str, brand: str = ''):
     return (f"{canon} {color}".strip() if color else canon), None
 
 
+def _clean_display(name: str) -> str:
+    """Финальная чистка имени для клиента: эмодзи, скобки-заметки, хвосты-мусор,
+    склейка латиница/кириллица (Goldбез→Gold без), дубли «Кабель Кабель», запятые."""
+    s = name or ''
+    # все эмодзи/пиктограммы
+    s = re.sub(r'[\U0001F000-\U0001FAFF\U00002190-\U000027BF\U00002B00-\U00002BFF'
+               r'\U0000FE00-\U0000FE0F\U00002600-\U000026FF✅☑️➡]', ' ', s)
+    # склейка латиница↔кириллица без пробела (Goldбез, Blackбeз)
+    s = re.sub(r'([A-Za-z])([А-Яа-яЁё])', r'\1 \2', s)
+    s = re.sub(r'([А-Яа-яЁё])([A-Za-z])', r'\1 \2', s)
+    # скобки с заметкой (год/состояние/оригинал/копия/комплект) — вырезаем целиком
+    s = re.sub(r'\([^)]*(?:20\d\d|ориг\w*|копи[яйи]|раскрыт\w*|акб|сзу|'
+               r'мят\w*|уценк\w*|плет[её]н\w*|нов\w*|рус\w*|\beu\b|\bru\b|'
+               r'глобал\w*|подмят\w*)[^)]*\)', ' ', s, flags=re.I)
+    # скобки с рус-цветом-дублем «(Белый)» / «(Чёрный)» — избыточно
+    s = re.sub(r'\(\s*(?:бел\w*|чёрн\w*|черн\w*|син\w*|голуб\w*|зел[её]н\w*|красн\w*|'
+               r'розов\w*|сер\w*|серебр\w*|золот\w*|фиолет\w*|оранж\w*|жёлт\w*)\s*\)',
+               ' ', s, flags=re.I)
+    s = re.sub(r'\b(без\s+блока|eac|\brus\b|/eac)\b', ' ', s, flags=re.I)  # спец-хвосты
+    # утёкшая цена с пробелами-разрядами в конце («… 28 400», «… 153 500»)
+    s = re.sub(r'\s\d{1,3}(?:\s\d{3})+\s*$', ' ', s)
+    # схлопываем задвоенное имя «X Y … X Y» (первая половина == второй)
+    w = s.split()
+    if len(w) >= 4 and len(w) % 2 == 0 and w[:len(w) // 2] == w[len(w) // 2:]:
+        s = ' '.join(w[:len(w) // 2])
+    # хвосты-мусор словами
+    s = re.sub(r'\b(без\s+зарядки|распакован\w*|уценк\w*|мят\w*|гравиров\w*|'
+               r'копи[яйю]|реплика|фейк|ориг\w*|новинка|распродажа|акция)\b', ' ', s, flags=re.I)
+    s = re.sub(r'\s+от\s*$', ' ', s, flags=re.I)                     # хвост «… от»
+    # дубли подряд одинаковых слов (Кабель … Кабель / Зарядка Зарядка)
+    s = re.sub(r'\b(\w{3,})\b(?:\s+\1\b)+', r'\1', s, flags=re.I)
+    s = re.sub(r'[«»„“”]', '', s)
+    s = re.sub(r'\(\s*[\)/,]*\s*\)', ' ', s)                         # пустые скобки «( )»
+    s = re.sub(r'\s*,\s*', ' ', s)                                   # запятые → пробел
+    s = re.sub(r'\s+', ' ', s).strip(' -,/.‍')
+    return s or (name or '').strip()
+
+
 def _ru_accessory(name: str) -> str:
     """Русифицирует англ. названия аксессуаров: зарядки/батареи/кабели →
     единообразно по-русски (устраняет дубли англ/рус и требование клиента)."""
@@ -2244,7 +2282,7 @@ async def _prepare_markup_items(items, collect_suspicious=False):
             (g.get('full_name', '') for g in group_items), key=len)
         # убираем флаги-эмодзи и коды стран из имени для клиента
         full_name = re.sub(r'[\U0001F1E6-\U0001F1FF]{2}', '', full_name)
-        full_name = re.sub(r'\s{2,}', ' ', full_name).strip()
+        full_name = _clean_display(full_name)
         our_price = apply_markup(supplier_price, full_name, category, rules)
 
         verdict, reason = _quality_verdict(brand, category, full_name, our_price)
