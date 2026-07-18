@@ -1997,6 +1997,8 @@ def _clean_display(name: str) -> str:
     s = re.sub(r'\s\d{1,3}(?:\s\d{3})+\s*$', ' ', s)
     # склеенная цена к слову («Obsidian36500», «NICKEL56000») — но не ёмкость mAh
     s = re.sub(r'\d{5,}(?!\s*(?:mah|мач|мах))', ' ', s, flags=re.I)
+    s = re.sub(r'\b0{2,}\b', ' ', s)                                 # хвост «00» из «R20.00»
+    s = re.sub(r'\b[A-Z]{3,}\d[A-Z0-9]{2,}\b', ' ', s)              # SKU-код (BGC05AAA2/BWD421PET)
     # схлопываем задвоенное имя «X Y … X Y» (первая половина == второй)
     w = s.split()
     if len(w) >= 4 and len(w) % 2 == 0 and w[:len(w) // 2] == w[len(w) // 2:]:
@@ -2060,13 +2062,15 @@ _CATEGORY_KEYWORDS = [
                         r'микроволнов\w*|духов\w*\s+шкаф|варочн\w*|плита\b|'
                         r'чайник\w*|утюг\w*|мультиварк\w*|блендер\w*|'
                         r'миксер\w*|мясорубк\w*|весы\b|becы\b|тостер\w*|'
-                        r'гладильн\w*|laurastar|парогенератор\w*)\b'),
+                        r'гладильн\w*|laurastar|парогенератор\w*|'
+                        r'hand\s*dryer|airblade|сушилк\w*\s+для\s+рук|\bhu0\d)\b'),
     ("Красота",    r'\b(airwrap|supersonic|corrale|фен\b|фены\b|стайлер\w*|'
                    r'выпрямител\w*|плойк\w*|триммер\w*|эпилятор\w*|'
                    r'машинк\w*\s+для\s+стрижк|бритв\w*|hair\s?dryer)\b'),
     ("Пылесосы",   r'\b(пылесос\w*|vacuum|roborock|roidmi|dreame|deerma|'
                    r'dyson\s+v\d|dyson\s+wash|dyson\s+cy\d|автопылесос\w*)\b'),
-    ("Климатическая техника", r'\b(dyson\s+(ph|hp|tp|am|bp|hj)|увлажнител\w*|'
+    ("Климатическая техника", r'\bdyson\s+(?:ph|hp|tp|am|bp|hj|hu|sp)\d\w*|'
+                             r'\b(увлажнител\w*|'
                              r'очистител\w*\s+воздух|обогреват\w*|конвектор\w*|'
                              r'\bсплит[\s-]?систем|кондиционер\w*|вентилятор\w*|'
                              r'\bar\d{2}[a-z]{3,})\b'),
@@ -2246,6 +2250,12 @@ async def _prepare_markup_items(items, collect_suspicious=False):
 
     for item in items:
         full_name = _ru_accessory(item.get('full_name', ''))
+        # Контаминация «Watch Ultra» в пылесосах (нет таких моделей) + утёкший тип-префикс
+        if (item.get('brand', '') or '') in ('Dreame', 'Roborock', 'Tineco'):
+            full_name = re.sub(r'\bwatch\s+ultra(\s+\d)?\b', ' ', full_name, flags=re.I)
+        full_name = re.sub(r'\b(роботы?|моющие|вертикальн\w*|очиститель\w*|воздуха|'
+                           r'пылесос\w*)\b', ' ', full_name, flags=re.I)
+        full_name = re.sub(r'\s+', ' ', full_name).strip()
         item['full_name'] = full_name
         ai = norm_cache.get(full_name)
 
