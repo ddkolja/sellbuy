@@ -1750,6 +1750,9 @@ def _canon_macbook(low: str):
         if c in low:
             color = c.title()
             break
+    # неполная позиция: нет ни линейки (Air/Pro), ни чипа, ни размера → в карантин
+    if not line and not chip and not size:
+        return None, "MacBook без модели (Air/Pro? чип? размер?) — уточнить"
     head = f"MacBook {line} {size}{chip}{tier}".replace('  ', ' ').strip()
     return ' '.join(p for p in [head, storage, color] if p), None
 
@@ -1834,6 +1837,9 @@ def _canon_sony_audio(low: str):
     if m:
         typ = 'WF' if re.search(r'\bwf\b|wf-', low) else 'WH'
         return f"Sony {typ}-1000XM{m.group(1)}", None
+    # «Sony WH-» / «WF-» без номера модели — позиция неполная, в карантин
+    if re.search(r'\bw[hf]-', low) and not re.search(r'w[hf]-?\s*\d', low):
+        return None, "Sony WH/WF без номера модели — уточнить"
     return None, None
 
 
@@ -1893,10 +1899,10 @@ def _canonicalize_name(full_name: str, brand: str = ''):
             r = _canon_mac(low)
             if r[0] or r[1]:
                 return r
-        if (re.search(r'xm\s*[4-6]|inzone', low) or ('pulse' in low and 'sony' in low)) \
+        if (re.search(r'xm\s*[4-6]|inzone|\bw[hf]-', low) or ('pulse' in low and 'sony' in low)) \
                 and 'iphone' not in low and 'jbl' not in low:
             r = _canon_sony_audio(low)
-            if r[0]:
+            if r[0] or r[1]:
                 return r
         if re.match(r'(apple\s+)?watch\b', low):
             return _canon_apple_watch(low)
@@ -1989,6 +1995,8 @@ def _clean_display(name: str) -> str:
     s = re.sub(r'\b(без\s+блока|eac|\brus\b|/eac)\b', ' ', s, flags=re.I)  # спец-хвосты
     # утёкшая цена с пробелами-разрядами в конце («… 28 400», «… 153 500»)
     s = re.sub(r'\s\d{1,3}(?:\s\d{3})+\s*$', ' ', s)
+    # склеенная цена к слову («Obsidian36500», «NICKEL56000») — но не ёмкость mAh
+    s = re.sub(r'\d{5,}(?!\s*(?:mah|мач|мах))', ' ', s, flags=re.I)
     # схлопываем задвоенное имя «X Y … X Y» (первая половина == второй)
     w = s.split()
     if len(w) >= 4 and len(w) % 2 == 0 and w[:len(w) // 2] == w[len(w) // 2:]:
@@ -2187,6 +2195,17 @@ def _quality_verdict(brand, category, full_name, price):
         return "suspicious", "слишком короткое название"
     if not price or price <= 0:
         return "suspicious", "нет цены"
+
+    # Неполное имя: после удаления бренда и родового типа ничего значимого не осталось
+    mean = re.sub(r'[^\w\s]', ' ', low)
+    for bw in (brand or '').lower().split():
+        if len(bw) >= 2:
+            mean = re.sub(r'\b' + re.escape(bw) + r'\b', ' ', mean)
+    mean = re.sub(r'\b(наушник\w*|колонк\w*|гарнитур\w*|акустик\w*|беспроводн\w*|'
+                  r'робот\w*|пылесос\w*|планшет\w*|телефон\w*|смартфон\w*|адаптер\w*|'
+                  r'зарядк\w*|кабель|аккумулятор\w*|провод\w*)\b', ' ', mean)
+    if not mean.strip():
+        return "suspicious", "неполное имя (только бренд/тип, без модели)"
 
     # Путаница категорий товара (спарсились разные вещи в одно имя)
     for a, b in _CONFLICT_PAIRS:
