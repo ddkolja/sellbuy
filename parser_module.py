@@ -911,7 +911,7 @@ def _product_base(full_name: str, brand: str = '') -> str:
     n = re.sub(r'\b[eе]?sim\b|\bdual\b|\bphys\w*\b|1\s*sim|2\s*sim', ' ', n, flags=re.I)
     n = re.sub(r'\busb[\s-]*c?\b|\btype[\s-]*c\b|\blightning\b', ' ', n, flags=re.I)
     n = re.sub(r'\b(20\d\d)\b', ' ', n)                              # год
-    n = re.sub(r'\b[45]\s*g\b|\blte\b|\btitanium\b|\bтитан\w*\b', ' ', n, flags=re.I)  # band/материал — спека
+    n = re.sub(r'\b[45]\s*g\b|\blte\b|\btitanium\b|\bтитан\w*\b|\bonyx\b', ' ', n, flags=re.I)  # band/материал/цвет — спека
     n = re.sub(r'\bwi-?fi\b|\bcellular\b|\bnano\b|\bgps\b|сотов\w*|\bbluetooth\b', ' ', n, flags=re.I)  # связь/стекло — вариант
     n = re.sub(r'\bгарнитур\w*|\bнаушник\w*|\bheadset\b|\bearphones?\b|'
                r'\bпроектор\w*|\bтелевизор\w*', ' ', n, flags=re.I)  # тип-слово, не модель
@@ -923,6 +923,7 @@ def _product_base(full_name: str, brand: str = '') -> str:
     n = re.sub(r'\bm{2,}\b', ' ', n, flags=re.I)                     # хвосты «mm»/«mmmm»
     n = re.sub(r'\br\d{3}\b', ' ', n, flags=re.I)                    # region-код Samsung Watch (R930/R950)
     n = re.sub(r'\bактив\w*|распакован\w*|акция\b|новинка\b|new\b', ' ', n, flags=re.I)
+    n = re.sub(r'\bslim\b', ' ', n, flags=re.I)                     # маркетинг «Slim» — не модель
     n = re.sub(r'[^\w\s+/.-]', ' ', n)
     # склейка «Flip7»→«Flip 7», «Magic8»→«Magic 8», «Mate80»→«Mate 80» (иначе дубль)
     n = re.sub(r'\b(flip|fold|magic|mate|pura|reno|nord|spark|camon|note|book|pad)(\d)',
@@ -1001,6 +1002,31 @@ def _product_base(full_name: str, brand: str = '') -> str:
         n = re.sub(r'^samsung\s+galaxy\b', 'Galaxy', n, flags=re.I)
         n = re.sub(r'^samsung\s+(?=(?:s|a|m|z|note|fold|flip|tab|watch|buds)\s*\d)',
                    'Galaxy ', n, flags=re.I)
+        n = re.sub(r'\blite\b', ' ', n, flags=re.I)   # у Samsung нет «Lite» — это цвет «lite blue»
+        n = re.sub(r'\s+(?:19|2[0-7])\b\s*$', '', n)   # хвост-год «A56 25»
+        n = re.sub(r'\s+', ' ', n).strip()
+
+    if brand and brand.lower() == 'samsung':
+        n = re.sub(r'\bA\s+(?=A\d)', '', n)            # «Galaxy A A07» → «Galaxy A07»
+
+    # Nothing: голый «Phone 3a Pro» = «Nothing Phone …» (потерян бренд в источнике)
+    if brand and brand.lower() == 'nothing':
+        n = re.sub(r'^phone\b', 'Nothing Phone', n, flags=re.I)
+
+    # Honor: единый регистр бренда (HONOR Magic 7 == Honor Magic 7)
+    if brand and brand.lower() == 'honor':
+        n = re.sub(r'^honor\b', 'Honor', n, flags=re.I)
+
+    # Google Pixel: единый регистр суффикса (10A==10a) + восстановление префикса
+    if brand and brand.lower() == 'google':
+        n = re.sub(r'\b(\d+)A\b', r'\1a', n)           # Pixel 10A → 10a (офиц. строчная)
+        n = re.sub(r'^pixel\b', 'Google Pixel', n, flags=re.I)
+
+    # Xiaomi/Poco: единый регистр модели (Poco m8 → M8), фейк «Ultra Pro» → «Ultra»
+    if brand and brand.lower() == 'xiaomi':
+        n = re.sub(r'\b(poco)\s+([a-z])(\d)', lambda m: f"{m.group(1)} {m.group(2).upper()}{m.group(3)}",
+                   n, flags=re.I)
+        n = re.sub(r'\bUltra\s+Pro\b', 'Ultra', n, flags=re.I)  # нет модели «Ultra Pro»
 
     # Восстанавливаем бренд, если база начинается с голого номера модели
     base_low = n.lower()
@@ -2073,6 +2099,7 @@ _CATEGORY_KEYWORDS = [
                              r'\b(увлажнител\w*|'
                              r'очистител\w*\s+воздух|обогреват\w*|конвектор\w*|'
                              r'\bсплит[\s-]?систем|кондиционер\w*|вентилятор\w*|'
+                             r'standing\s+fan|tower\s+fan|air\s+purifier|'
                              r'\bar\d{2}[a-z]{3,})\b'),
     ("Красота",    r'\b(dyson\s+(airwrap|supersonic|corrale|hs|hd|ht))\b'),
     ("Дроны",      r'\b(dji\s+(mavic|air\s*\d|mini|neo|avata|fpv|flip|matrice|'
@@ -2099,7 +2126,7 @@ _CATEGORY_KEYWORDS = [
                    r'marshall\s+(woburn|stanmore|acton|kilburn|middleton|willen|tufton|'
                    r'emberton|stockwell)'),
     ("Наушники",   r'\b(airpods|earpods|наушник\w*|headphone|earbud\w*|freeclip|'
-                   r'freebuds|galaxy\s+buds|marshall|\bjbl\b|\bbose\b|'
+                   r'freebuds|\bbuds\b|nothing\s+ear|\bcmf\s+buds|marshall|\bjbl\b|\bbose\b|'
                    r'sony\s+w[hf]|bowers|\bpx[578]\b|\bpi[5678]\b|beats)\b'),
     ("Акустика",   r'\b(колонк\w*|speaker|партибокс|partybox|soundbar|саундбар|'
                    r'boombox|порт\w*\s+акустик)\b'),
@@ -2109,7 +2136,7 @@ _CATEGORY_KEYWORDS = [
     # Диктофоны PLAUD — отдельный бренд, не Xiaomi и не телефон
     ("Аксессуары", r'\b(plaud|диктофон\w*|voice\s+recorder)\b'),
     # Мониторы: Xiaomi A27i/G34WQi, время отклика 1ms, Hisense игровые 24-34" G-серии
-    ("Мониторы",   r'\bмонитор\w*|\b\d+\s*ms\b|\b[ag]\d{2}[a-z]{0,3}i\b|\bwqhd\b|'
+    ("Мониторы",   r'\bмонитор\w*|\bmonitor\b|\b\d+\s*ms\b|\b[ag]\d{2}[a-z]{0,3}i\b|\bwqhd\b|'
                    r'\b(?:2[4-9]|3[0-4])\s*g[0-9]\w*'),
     # DJI Osmo (камера/стаб) — не телевизор
     ("Фототехника", r'\b(dji\s+osmo|\bosmo\b)\b'),
@@ -2118,7 +2145,7 @@ _CATEGORY_KEYWORDS = [
     ("Ноутбуки",   r'\b(macbook|ноутбук|laptop|thinkpad|zenbook|vivobook|'
                    r'ideapad|matebook|galaxy\s+book\d*|megabook|мегабук|'
                    r'win\s*1[01]\b|fullhd|wuxga|ноут\b)\b'),
-    ("Планшеты",   r'\b(ipad|планшет|galaxy\s+tab|phone\s+tab|matepad|mi\s*pad\d*|'
+    ("Планшеты",   r'\b(ipad|планшет|galaxy\s+tab|phone\s+tab|tab\s+active|matepad|mi\s*pad\d*|'
                    r'redmi\s*pad\d*|xiaomi\s*pad\d*|poco\s*pad\d*|honor\s*pad\d*|'
                    r'oneplus\s*pad\d*|tab\s+s\d)\b'),
     ("Консоли",    r'\b(playstation|\bps\s*[45]\b|\bps5\b|xbox|nintendo|switch\s+\d?|'
@@ -2180,8 +2207,10 @@ def _canon_category(cat: str) -> str:
 def _reclassify(category: str, full_name: str) -> str:
     """Возвращает правильную категорию по ключевым словам названия.
     Аксессуары имеют приоритет (первыми в списке)."""
-    # кириллические двойники латиницы ломают совпадения (DYSON СY23) — чиним
+    # кириллические двойники латиницы ломают совпадения (DYSON СY23) — чиним;
+    # эмодзи внутри имени тоже рвут \s-границы (Phone🔙Tab) — вычищаем
     low = f" {_fix_homoglyphs(full_name or '').lower()} "
+    low = re.sub(r'[\U0001F000-\U0001FAFF\U00002600-\U000027BF\U00002190-\U000021FF️]', ' ', low)
     for cat, pattern in _CATEGORY_KEYWORDS:
         if re.search(pattern, low):
             return _canon_category(cat)
@@ -2210,6 +2239,37 @@ def _quality_verdict(brand, category, full_name, price):
                   r'зарядк\w*|кабель|аккумулятор\w*|провод\w*)\b', ' ', mean)
     if not mean.strip():
         return "suspicious", "неполное имя (только бренд/тип, без модели)"
+
+    # Явные мисспарсы / мешанина брендов → карантин (не в прайс клиента)
+    if re.search(r'\b9fe\b', low):
+        return "suspicious", "мисспарс: «9FE» — нет такой модели"
+    if 'vivo' in low and brand.lower() not in ('vivo', 'iqoo'):
+        return "suspicious", f"мешанина брендов: «vivo» под «{brand}»"
+    if 'starlink' in low:
+        return "suspicious", "Starlink — не профиль магазина"
+    # Служебный код Sony Xperia (XQ-…) — не витринное имя
+    if re.search(r'\bxq-?[a-z]{2}\d', low):
+        return "suspicious", "служебный код Sony (XQ-…), не витринное имя"
+    # Телефон без номера модели (голый «Apple/Pixel/Mate/Xiaomi/Poco») → неполное имя.
+    # У Apple в телефонах только iPhone (Air — единственная модель без цифры).
+    if category == 'Телефоны':
+        b = brand.lower()
+        if b == 'apple' and 'iphone' not in low:
+            return "suspicious", "бренд Apple в телефонах без iPhone-модели"
+        if b in ('xiaomi', 'huawei', 'google', 'honor', 'oneplus', 'realme'):
+            base_wo = re.sub(r'\b(xiaomi|redmi|poco|mi|note|huawei|google|pixel|honor|'
+                             r'oneplus|nord|realme|mate|nova|pura|magic)\b', ' ',
+                             _product_base(name, brand).lower())
+            if not re.search(r'\d', base_wo):
+                return "suspicious", "неполное имя (нет номера модели)"
+    if re.search(r'\bnb-?\d{2,}\b', low) or re.search(r'\bpa2\b', low):
+        return "suspicious", "мусорный SKU (NB-…/Pa2)"
+    # Xiaomi-«телефон» без номера модели (Poco/Poco Pro/голый Xiaomi) → неполное имя
+    if brand.lower() == 'xiaomi' and category == 'Телефоны':
+        base_wo = re.sub(r'\b(xiaomi|redmi|poco|mi|note)\b', ' ',
+                         _product_base(name, brand).lower())
+        if not re.search(r'\d', base_wo):
+            return "suspicious", "неполное имя (Xiaomi без номера модели)"
 
     # Путаница категорий товара (спарсились разные вещи в одно имя)
     for a, b in _CONFLICT_PAIRS:
@@ -2255,6 +2315,10 @@ async def _prepare_markup_items(items, collect_suspicious=False):
             full_name = re.sub(r'\bwatch\s+ultra(\s+\d)?\b', ' ', full_name, flags=re.I)
         full_name = re.sub(r'\b(роботы?|моющие|вертикальн\w*|очиститель\w*|воздуха|'
                            r'пылесос\w*)\b', ' ', full_name, flags=re.I)
+        # Эмодзи (🔙 и т.п.) внутри имени рвут регэкспы реклассификатора
+        # («Phone 🔙 Tab» не матчил `phone\s+tab` → планшет оставался в Телефонах)
+        full_name = re.sub(r'[\U0001F000-\U0001FAFF\U00002600-\U000027BF\U00002190-\U000021FF️]', ' ', full_name)
+        full_name = re.sub(r'\bphone\s+tab\b', 'Galaxy Tab', full_name, flags=re.I)  # мусорное «Phone Tab»
         full_name = re.sub(r'\s+', ' ', full_name).strip()
         item['full_name'] = full_name
         ai = norm_cache.get(full_name)
@@ -2273,7 +2337,10 @@ async def _prepare_markup_items(items, collect_suspicious=False):
             prod = ai.get('product') or full_name
             var = ai.get('variant') or ''
             item['_eff'] = f"{prod} {var}".strip()
-            item['_cat'] = "Аксессуары" if ai.get('is_accessory') else (ai.get('category') or item.get('category', ''))
+            # Правила-реклассификатор перепроверяют категорию ИИ (Gemini ошибается:
+            # планшеты/наушники/бытовую сваливал в Телефоны) — ключевое слово важнее ИИ
+            item['_cat'] = "Аксессуары" if ai.get('is_accessory') else _reclassify(
+                ai.get('category') or item.get('category', ''), item['_eff'])
             item['_ai_brand'] = ai.get('brand') or item.get('brand', '')
             key = (item['_ai_brand'], item['_cat'], _normalize_group_key(item['_eff']))
             groups[key].append(item)
