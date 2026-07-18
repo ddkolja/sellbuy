@@ -863,7 +863,7 @@ _MODEL_MODIFIERS = {
     'nano', 'studio', 'imac', 'macbook', 'ipad', 'iphone', 'airpods', 'galaxy',
     'redmi', 'poco', 'pixel', 'fenix', 'forerunner', 'instinct', 'venu', 'vivo',
     'reno', 'nord', 'magic', 'find', 'razr', 'blade', 'spark', 'camon',
-    'mate', 'pura', 'nova',
+    'mate', 'pura', 'nova', 'matepad',
     # линейки часов Garmin (иначе токен-фильтр выкидывает и остаётся «Garmin 8»)
     'tactix', 'marq', 'lily', 'enduro', 'epix', 'quatix', 'descent',
     'vivoactive', 'vivomove', 'approach', 'swim',
@@ -924,6 +924,9 @@ def _product_base(full_name: str, brand: str = '') -> str:
     n = re.sub(r'\br\d{3}\b', ' ', n, flags=re.I)                    # region-код Samsung Watch (R930/R950)
     n = re.sub(r'\bактив\w*|распакован\w*|акция\b|новинка\b|new\b', ' ', n, flags=re.I)
     n = re.sub(r'\bslim\b', ' ', n, flags=re.I)                     # маркетинг «Slim» — не модель
+    n = re.sub(r'\b\d{3,}\s*mah\b', ' ', n, flags=re.I)             # ёмкость батареи — спека, не модель
+    n = re.sub(r'\s\+\s*[a-z]\b', ' ', n, flags=re.I)               # мусорный хвост «A11+ C»
+    n = re.sub(r'\+', ' ', n)                                       # одиночный «+»
     n = re.sub(r'[^\w\s+/.-]', ' ', n)
     # склейка «Flip7»→«Flip 7», «Magic8»→«Magic 8», «Mate80»→«Mate 80» (иначе дубль)
     n = re.sub(r'\b(flip|fold|magic|mate|pura|reno|nord|spark|camon|note|book|pad)(\d)',
@@ -1008,6 +1011,7 @@ def _product_base(full_name: str, brand: str = '') -> str:
 
     if brand and brand.lower() == 'samsung':
         n = re.sub(r'\bA\s+(?=A\d)', '', n)            # «Galaxy A A07» → «Galaxy A07»
+        n = re.sub(r'\b\d{1,2}\.\d\b', ' ', n)         # диагональ планшета «10.9» — спека
 
     # Nothing: голый «Phone 3a Pro» = «Nothing Phone …» (потерян бренд в источнике)
     if brand and brand.lower() == 'nothing':
@@ -1027,6 +1031,7 @@ def _product_base(full_name: str, brand: str = '') -> str:
         n = re.sub(r'\b(poco)\s+([a-z])(\d)', lambda m: f"{m.group(1)} {m.group(2).upper()}{m.group(3)}",
                    n, flags=re.I)
         n = re.sub(r'\bUltra\s+Pro\b', 'Ultra', n, flags=re.I)  # нет модели «Ultra Pro»
+        n = re.sub(r'\b\d{1,2}\.\d\b', ' ', n)         # диагональ планшета «9.7» — спека
 
     # Восстанавливаем бренд, если база начинается с голого номера модели
     base_low = n.lower()
@@ -1043,6 +1048,7 @@ def _product_base(full_name: str, brand: str = '') -> str:
     for w, canon in (('lite', 'Lite'), ('ultra', 'Ultra'), ('plus', 'Plus'), ('pro', 'Pro'),
                      ('max', 'Max'), ('mini', 'mini'), ('classic', 'Classic'), ('fe', 'FE')):
         n = re.sub(r'\b' + w + r'\b', canon, n, flags=re.I)
+    n = re.sub(r'\s+', ' ', n).strip()   # финальная нормализация пробелов (иначе «Redmi Pad 2  » ≠ «Redmi Pad 2»)
     return n or (full_name or '').strip()
 
 
@@ -1776,9 +1782,9 @@ def _canon_macbook(low: str):
         if c in low:
             color = c.title()
             break
-    # неполная позиция: нет ни линейки (Air/Pro), ни чипа, ни размера → в карантин
-    if not line and not chip and not size:
-        return None, "MacBook без модели (Air/Pro? чип? размер?) — уточнить"
+    # неполная позиция: у любого настоящего MacBook есть и размер, и чип → иначе в карантин
+    if not size or not chip:
+        return None, "MacBook неполный (нужны размер экрана и чип M-серии)"
     head = f"MacBook {line} {size}{chip}{tier}".replace('  ', ' ').strip()
     return ' '.join(p for p in [head, storage, color] if p), None
 
@@ -2081,7 +2087,7 @@ _CATEGORY_KEYWORDS = [
                    r'power\s?bank|внешн\w*\s+аккум|карта\s+памяти|micro\s?sd|'
                    r'\bкейс\b|расчес\w*|round\s+brush|paddle\s+brush|travel\s+pouch|'
                    r'\bpouch\b|travel\s+bag|дорожн\w*\s+сумк|набор\s+насадок|'
-                   r'насадк\w*|\bbrush\b|зарядн\w*\s+станц\w*)\b'),
+                   r'насадк\w*|\bbrush\b|зарядн\w*\s+станц\w*|sleeve|чехол-?конверт)\b'),
     # 2) Бытовая/крупная техника (чтобы не улетала в ТВ/Прочее)
     ("Бытовая техника", r'\b(стиральн\w*|ctиpaль\w*|сушильн\w*|cушиль\w*|'
                         r'холодильник\w*|морозильн\w*|посудомоеч\w*|'
@@ -2245,11 +2251,20 @@ def _quality_verdict(brand, category, full_name, price):
         return "suspicious", "мисспарс: «9FE» — нет такой модели"
     if 'vivo' in low and brand.lower() not in ('vivo', 'iqoo'):
         return "suspicious", f"мешанина брендов: «vivo» под «{brand}»"
+    for other in ('blackview', 'oukitel', 'doogee', 'ulefone', 'cubot'):
+        if other in low and brand.lower() != other:
+            return "suspicious", f"мешанина брендов: «{other}» под «{brand}»"
     if 'starlink' in low:
         return "suspicious", "Starlink — не профиль магазина"
     # Служебный код Sony Xperia (XQ-…) — не витринное имя
     if re.search(r'\bxq-?[a-z]{2}\d', low):
         return "suspicious", "служебный код Sony (XQ-…), не витринное имя"
+    # Голый «Galaxy Tab» без обозначения линейки (S11/A11/Active) — неполный планшет.
+    # Проверяем по БАЗЕ (без памяти/цвета), иначе «Tab Plus 256GB» ложно проходит.
+    if brand.lower() == 'samsung':
+        tb = _product_base(name, brand).lower()
+        if re.search(r'galaxy\s+tab', tb) and not re.search(r'tab\s+(?:[sa]\s*\d|active)', tb):
+            return "suspicious", "неполный планшет (Galaxy Tab без линейки S/A/Active)"
     # Телефон без номера модели (голый «Apple/Pixel/Mate/Xiaomi/Poco») → неполное имя.
     # У Apple в телефонах только iPhone (Air — единственная модель без цифры).
     if category == 'Телефоны':
