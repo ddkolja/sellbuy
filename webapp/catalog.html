@@ -101,7 +101,7 @@ async function load(force) {
   // чипы категорий
   document.getElementById('cat-chips').innerHTML =
     `<button class="btn sm ${curCat===''?'':'secondary'}" onclick="pickCat('')">Все</button>` +
-    DATA.categories.slice(0, 10).map(c =>
+    DATA.categories.map(c =>
       `<button class="btn sm ${curCat===c.name?'':'secondary'}" onclick="pickCat('${SB.esc(c.name)}')">${SB.esc(c.name)}</button>`
     ).join('');
 
