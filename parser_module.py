@@ -1130,6 +1130,58 @@ def _product_base(full_name: str, brand: str = '') -> str:
     return n or (full_name or '').strip()
 
 
+# ── Эталонная база устройств Apple/Beats (AppleDB, appledb.dev) ──────────────
+# Генерируется tools/import_appledb.py → appledb_ref.json (343 модели с
+# официальными цветами и A-кодами). Позиция Apple/Beats, не совпавшая ни с
+# одной реальной моделью, уходит в карантин.
+_appledb_cache = None
+
+
+def _appledb():
+    global _appledb_cache
+    if _appledb_cache is None:
+        import os
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'appledb_ref.json')
+        try:
+            import json as _json
+            with open(path) as f:
+                data = _json.load(f)
+            _appledb_cache = [
+                (frozenset(d['norm'].split()),
+                 frozenset(w for c in d.get('colors', []) for w in c.lower().split()))
+                for d in data['devices']
+            ]
+        except Exception:
+            _appledb_cache = []   # базы нет — валидация выключена
+    return _appledb_cache
+
+
+# Продукты Apple, которых нет в device-базе AppleDB (аксессуарные типы)
+_APPLEDB_SKIP = {'earpods'}
+
+
+def _appledb_known(base: str) -> bool:
+    """True, если база позиции соответствует реальной модели Apple/Beats.
+    Сопоставление: токены базы (минус память/служебные) ⊆ токенов модели;
+    лишние токены допустимы, если это официальный ЦВЕТ этой модели (Spark…)."""
+    ref = _appledb()
+    if not ref:
+        return True   # без базы не караем
+    low = re.sub(r'\b\d\s*pack\b', ' ', base.lower())   # «4 pack» — количество
+    toks = set()
+    for t in low.split():
+        if re.fullmatch(r'\d+(?:gb|tb|гб|тб)', t):
+            continue                       # память — вариант
+        if t in ('apple', 'beats', 'с', 'and', 'with', 'wireless', 'anc'):
+            continue                       # бренд/связки
+        toks.add(t)
+    if not toks:
+        return False
+    if toks & _APPLEDB_SKIP:
+        return True
+    return any(toks - colors <= dev for dev, colors in ref)
+
+
 _catalog_cache = {"ts": 0, "data": None}
 
 
@@ -2448,6 +2500,16 @@ def _quality_verdict(brand, category, full_name, price):
         tb = _product_base(name, brand).lower()
         if re.search(r'galaxy\s+tab', tb) and not re.search(r'tab\s+(?:[sa]\s*\d|active)', tb):
             return "suspicious", "неполный планшет (Galaxy Tab без линейки S/A/Active)"
+    # Валидация по эталонной базе AppleDB: позиция Apple/Beats, не совпавшая
+    # ни с одной реальной моделью (343 шт., appledb.dev) → карантин.
+    # Аксессуары (чехлы/кабели) не проверяем — это не имена устройств.
+    if brand.lower() in ('apple', 'beats') and category in (
+            'Телефоны', 'Планшеты', 'Ноутбуки', 'Компьютеры',
+            'Наушники', 'Умный дом', 'Часы'):
+        # у часов после «·» идут цвет/ремешок — сверяем только модельную часть
+        if not _appledb_known(_product_base(name.split('·')[0], brand)):
+            return "suspicious", "нет такой модели в базе AppleDB — проверить"
+
     # Телефон без номера модели (голый «Apple/Pixel/Mate/Xiaomi/Poco») → неполное имя.
     # У Apple в телефонах только iPhone (Air — единственная модель без цифры).
     if category == 'Телефоны':
