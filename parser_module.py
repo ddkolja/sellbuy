@@ -878,6 +878,20 @@ _MODEL_MODIFIERS = {
     'partybox', 'boombox', 'charge', 'xtreme', 'clip', 'pulse', 'wind', 'go',
     'bar', 'encore', 'otg',  # линейки колонок JBL
     'phantom', 'astra', 'onyx', 'aura',  # Devialet / Harman Kardon
+    'tour',  # JBL Tour One
+    'choice', 'earbuds',  # Honor Choice Earbuds
+    'solo', 'flex', 'pill', 'powerbeats',  # линейки Beats (иначе «Beats Solo 4»→«Beats 4»)
+    'freebuds', 'freeclip', 'freelace',    # линейки Huawei (иначе «FreeBuds Pro 5»→«Pro 5»)
+    'ear',      # Nothing Ear (иначе «Nothing Ear 3»→«Nothing 3»)
+    'beoplay',  # Bang & Olufsen
+    # тип-слова аксессуаров: без них база теряла суть («Чехол iPhone»→«iPhone»)
+    'case', 'cover', 'чехол', 'кейс', 'стекло', 'glass', 'зарядка', 'кабель',
+    'стилус', 'подставка', 'sleeve', 'charger', 'cable', 'pencil', 'airtag',
+    'magsafe', 'plaud', 'адаптер', 'adapter', 'джойстик', 'джойстики', 'геймпад',
+    'dualsense', 'powerbank', 'strap', 'loop', 'wallet', 'keyring', 'crossbody',
+    'pack', 'kickstand', 'rugged', 'camera', 'control', 'switch', 'nintendo',
+    'tv',  # Apple TV
+    'thunderbolt',  # кабели Thunderbolt (иначе «Thunderbolt 4 Pro»→«4 Pro»)
     's', 't', 'r', 'c', 'g', 'e', 'a', 'z', 'm', 'x',   # буквы-серии (S25, A16, M4)
 }
 # Спека/материал/финиш/размер — это ВАРИАНТ, а не отдельная модель, поэтому
@@ -910,11 +924,16 @@ def _product_base(full_name: str, brand: str = '') -> str:
     n = re.sub(r'\b\d{1,2}\s*c\s+\d{1,2}\s*c\b', ' ', n, flags=re.I)     # «12C 16C» (пара CPU/GPU)
     n = re.sub(r'\b[eе]?sim\b|\bdual\b|\bphys\w*\b|1\s*sim|2\s*sim', ' ', n, flags=re.I)
     n = re.sub(r'\busb[\s-]*c?\b|\btype[\s-]*c\b|\blightning\b', ' ', n, flags=re.I)
+    n = re.sub(r'(airpods?\s+max)\s+2026\b', r'\1 2', n, flags=re.I)  # «Max 2026» = Max 2 (до среза года!)
     n = re.sub(r'\b(20\d\d)\b', ' ', n)                              # год
     n = re.sub(r'\b[45]\s*g\b|\blte\b|\btitanium\b|\bтитан\w*\b|\bonyx\b', ' ', n, flags=re.I)  # band/материал/цвет — спека
     n = re.sub(r'\bwi-?fi\b|\bcellular\b|\bnano\b|\bgps\b|сотов\w*|\bbluetooth\b', ' ', n, flags=re.I)  # связь/стекло — вариант
     n = re.sub(r'\bгарнитур\w*|\bнаушник\w*|\bheadset\b|\bearphones?\b|'
-               r'\bпроектор\w*|\bтелевизор\w*', ' ', n, flags=re.I)  # тип-слово, не модель
+               r'\bпроектор\w*|\bтелевизор\w*|\bдиктофон\w*|\bцифров\w*|'
+               r'\bбеспроводн\w*|\bbluetooth\b', ' ', n, flags=re.I)  # тип-слово, не модель
+    n = re.sub(r'\bto\b', ' ', n, flags=re.I)                        # огрызок «USB-C to MagSafe»
+    n = re.sub(r'клип-?кейс', 'Кейс', n, flags=re.I)                 # «Клип-кейс» → «Кейс» (дефис ломал токен)
+    n = re.sub(r'\bhomepod\b', 'HomePod', n, flags=re.I)
     n = re.sub(r'\b(?:sm-?)?x\d{3}\w*\b', ' ', n, flags=re.I)         # SKU-код Samsung (X135A/SM-X936b)
     n = re.sub(r'\b[45]?\s*gsm\b', ' ', n, flags=re.I)               # хвост «5GSM»
     n = re.sub(r'\bphone\s+tab\b', 'Galaxy Tab', n, flags=re.I)      # мусорное «Phone Tab» = Galaxy Tab
@@ -925,9 +944,13 @@ def _product_base(full_name: str, brand: str = '') -> str:
     n = re.sub(r'\bактив\w*|распакован\w*|акция\b|новинка\b|new\b', ' ', n, flags=re.I)
     n = re.sub(r'\bslim\b', ' ', n, flags=re.I)                     # маркетинг «Slim» — не модель
     n = re.sub(r'\b\d{3,}\s*mah\b', ' ', n, flags=re.I)             # ёмкость батареи — спека, не модель
-    n = re.sub(r'\s\+\s*[a-z]\b', ' ', n, flags=re.I)               # мусорный хвост «A11+ C»
+    n = re.sub(r'(\d)\+', r'\1 Plus', n)                            # «S24+»→«S24 Plus» (иначе сливался с S24!)
     n = re.sub(r'\+', ' ', n)                                       # одиночный «+»
-    n = re.sub(r'[^\w\s+/.-]', ' ', n)
+    n = re.sub(r'(?<!\d)/\s*\d[\d.,/]*', ' ', n)                    # хвост «/2.700/3.000» (цены), «/2»
+    n = re.sub(r'\bef-[a-z0-9]{4,}\b', ' ', n, flags=re.I)          # SKU чехлов Samsung (EF-XS928CT)
+    n = re.sub(r'\be5\d{2}a\b', ' ', n, flags=re.I)                 # SKU наушников OnePlus (E513A)
+    n = re.sub(r'\bmn\d{3}\b', ' ', n, flags=re.I)                  # SKU Apple TV (MN893)
+    n = re.sub(r'[^\w\s+.-]', ' ', n)   # слэш тоже мусор («/Кабель» ломал дедуп)
     # склейка «Flip7»→«Flip 7», «Magic8»→«Magic 8», «Mate80»→«Mate 80» (иначе дубль)
     n = re.sub(r'\b(flip|fold|magic|mate|pura|reno|nord|spark|camon|note|book|pad)(\d)',
                r'\1 \2', n, flags=re.I)
@@ -999,6 +1022,56 @@ def _product_base(full_name: str, brand: str = '') -> str:
     if brand and brand.lower() == 'xiaomi':
         n = re.sub(r'^mi\s+(?=\d)', 'Xiaomi ', n, flags=re.I)
         n = re.sub(r'^note\s+(?=\d)', 'Redmi Note ', n, flags=re.I)
+        n = re.sub(r'^xiaomi\s+(?=(?:redmi|poco)\b)', '', n, flags=re.I)  # «Xiaomi Redmi Buds» = «Redmi Buds»
+
+    # Apple-чехлы: «MagSafe Case 17 Pro» без слова iPhone — восстанавливаем (дедуп)
+    if brand and brand.lower() == 'apple' and re.search(r'\bcase\b', n, re.I) \
+            and 'iphone' not in n.lower() and re.search(r'\b1[3-7]\b', n):
+        n = re.sub(r'\b(1[3-7]\b)', r'iPhone \1', n, count=1)
+
+    # Bowers & Wilkins: поставщики пишут «B/BEATS/Bowers Px7» — единый префикс (дедуп x4)
+    if brand and brand.lower().startswith('bowers'):
+        n = re.sub(r'^(?:b|beats|bowers)\b', 'Bowers & Wilkins', n, flags=re.I)
+        n = re.sub(r'\bearbuds\b', ' ', n, flags=re.I)   # тип-слово плодило дубль Pi6
+        n = re.sub(r'\s+', ' ', n).strip()
+        n = re.sub(r'\bp([xi])(\d)', lambda m: f'P{m.group(1).lower()}{m.group(2)}', n, flags=re.I)
+        n = re.sub(r'\bs(\d)e?\b', lambda m: f'S{m.group(1)}' + ('e' if m.group(0).lower().endswith('e') else ''), n, flags=re.I)
+
+    # Sony Pulse (PS5-гарнитуры): единый префикс
+    if brand and brand.lower() == 'sony' and n.lower().startswith('pulse'):
+        n = 'Sony ' + n
+
+    # Bang & Olufsen: «Bang H95» = «Beoplay H95» (огрызок бренда как префикс)
+    if brand and brand.lower().startswith('bang'):
+        n = re.sub(r'^bang\b', 'Beoplay', n, flags=re.I)
+        n = re.sub(r'\bbeo\s*play\b', 'Beoplay', n, flags=re.I)
+        n = re.sub(r'^(Beoplay)(\s+Beoplay)+\b', r'\1', n)   # схлопнуть «Beoplay Beoplay»
+
+    # Beats: единый префикс/регистр Powerbeats (дубли «Beats Powerbeats Pro»)
+    if brand and brand.lower() == 'beats':
+        n = re.sub(r'^beats\s+(?=powerbeats\b)', '', n, flags=re.I)
+        n = re.sub(r'\bpowerbeats\b', 'Powerbeats', n, flags=re.I)
+
+    # JBL: единый префикс линеек Tune/Live; голые «NNN BT» — это Tune
+    if brand and brand.lower() == 'jbl':
+        n = re.sub(r'^(tune|live)\b', r'JBL \1', n, flags=re.I)
+        n = re.sub(r'^jbl\s+(\d{3}\s*bt)\b', r'JBL Tune \1', n, flags=re.I)
+        n = re.sub(r'\btune\b', 'Tune', n, flags=re.I)
+        n = re.sub(r'\blive\b', 'Live', n, flags=re.I)
+
+    # Anker: единый префикс («Soundcore Liberty 5» = «Anker Soundcore Liberty 5»)
+    if brand and brand.lower() == 'anker' and not n.lower().startswith('anker'):
+        n = 'Anker ' + n
+
+    # Nothing: внутренние SKU (B171) — не модель
+    if brand and brand.lower() == 'nothing':
+        n = re.sub(r'\bb\d{3}\b', ' ', n, flags=re.I)
+        n = re.sub(r'\s+', ' ', n).strip()
+
+    # Dyson: внутренние коды SV/DS — не модель («V8 SV25» = «V8»)
+    if brand and brand.lower() == 'dyson':
+        n = re.sub(r'\b(?:sv|ds)\d{2,3}\b', ' ', n, flags=re.I)
+        n = re.sub(r'\s+', ' ', n).strip()
 
     # Единый префикс Samsung: «Samsung Galaxy A17»/«Samsung A17» → «Galaxy A17»
     if brand and brand.lower() == 'samsung':
@@ -1012,6 +1085,8 @@ def _product_base(full_name: str, brand: str = '') -> str:
     if brand and brand.lower() == 'samsung':
         n = re.sub(r'\bA\s+(?=A\d)', '', n)            # «Galaxy A A07» → «Galaxy A07»
         n = re.sub(r'\b\d{1,2}\.\d\b', ' ', n)         # диагональ планшета «10.9» — спека
+        n = re.sub(r'\b(A\d{2}(?:\s+Plus)?)\s+[CcСс]\b', r'\1', n)  # хвост «A11 Plus C»
+        n = re.sub(r'\s+[CcСс]$', '', n)                            # хвост «EP-T6530 C»
 
     # Nothing: голый «Phone 3a Pro» = «Nothing Phone …» (потерян бренд в источнике)
     if brand and brand.lower() == 'nothing':
@@ -1046,8 +1121,11 @@ def _product_base(full_name: str, brand: str = '') -> str:
 
     # Единый регистр суффиксов-модификаторов (LITE/Lite, ULTRA/Ultra → дубли схлопываются)
     for w, canon in (('lite', 'Lite'), ('ultra', 'Ultra'), ('plus', 'Plus'), ('pro', 'Pro'),
-                     ('max', 'Max'), ('mini', 'mini'), ('classic', 'Classic'), ('fe', 'FE')):
+                     ('max', 'Max'), ('mini', 'mini'), ('classic', 'Classic'), ('fe', 'FE'),
+                     ('кабель', 'Кабель'), ('зарядка', 'Зарядка'), ('чехол', 'Чехол'),
+                     ('кейс', 'Кейс'), ('подставка', 'Подставка'), ('case', 'Case')):
         n = re.sub(r'\b' + w + r'\b', canon, n, flags=re.I)
+    n = re.sub(r'\s+[eеm]$', '', n)      # мусорный хвост-буква «Nord 5 e», «Кабель m»
     n = re.sub(r'\s+', ' ', n).strip()   # финальная нормализация пробелов (иначе «Redmi Pad 2  » ≠ «Redmi Pad 2»)
     return n or (full_name or '').strip()
 
@@ -2087,7 +2165,9 @@ _CATEGORY_KEYWORDS = [
                    r'power\s?bank|внешн\w*\s+аккум|карта\s+памяти|micro\s?sd|'
                    r'\bкейс\b|расчес\w*|round\s+brush|paddle\s+brush|travel\s+pouch|'
                    r'\bpouch\b|travel\s+bag|дорожн\w*\s+сумк|набор\s+насадок|'
-                   r'насадк\w*|\bbrush\b|зарядн\w*\s+станц\w*|sleeve|чехол-?конверт)\b'),
+                   r'насадк\w*|\bbrush\b|зарядн\w*\s+станц\w*|sleeve|чехол-?конверт|'
+                   r'kickstand|camera\s+control|finewoven|crossbody|keyring|'
+                   r'rugged\s+\w*\s*case|пульт\w*|\bremote\b)\b'),
     # 2) Бытовая/крупная техника (чтобы не улетала в ТВ/Прочее)
     ("Бытовая техника", r'\b(стиральн\w*|ctиpaль\w*|сушильн\w*|cушиль\w*|'
                         r'холодильник\w*|морозильн\w*|посудомоеч\w*|'
@@ -2100,7 +2180,8 @@ _CATEGORY_KEYWORDS = [
                    r'выпрямител\w*|плойк\w*|триммер\w*|эпилятор\w*|'
                    r'машинк\w*\s+для\s+стрижк|бритв\w*|hair\s?dryer)\b'),
     ("Пылесосы",   r'\b(пылесос\w*|vacuum|roborock|roidmi|dreame|deerma|'
-                   r'dyson\s+v\d|dyson\s+wash|dyson\s+cy\d|автопылесос\w*)\b'),
+                   r'dyson\s+v\d|dyson\s+wash|dyson\s+cy\d|pencil\s*vac|'
+                   r'dyson\s+pencil|автопылесос\w*)\b'),
     ("Климатическая техника", r'\bdyson\s+(?:ph|hp|tp|am|bp|hj|hu|sp)\d\w*|'
                              r'\b(увлажнител\w*|'
                              r'очистител\w*\s+воздух|обогреват\w*|конвектор\w*|'
@@ -2127,7 +2208,7 @@ _CATEGORY_KEYWORDS = [
     ("Остальное",  r'\bssd\b|extreme\s+portable|\bmsi\s+claw|-\dt00-'),
     # JBL-колонки (не наушники) — раньше «jbl» в Наушниках
     ("Акустика",   r'\bjbl\s+(flip|charge|xtreme|go|clip|pulse|wind|boombox|'
-                   r'partybox|tuner|horizon)|\bsoundbar\b|партибокс|'
+                   r'partybox|tuner|horizon|bar\b)|\bsoundbar\b|партибокс|'
                    r'onyx\s+studio|aura\s+studio|\bharman\b|go\s*\+?\s*play|soundsticks|'
                    r'marshall\s+(woburn|stanmore|acton|kilburn|middleton|willen|tufton|'
                    r'emberton|stockwell)'),
@@ -2155,7 +2236,9 @@ _CATEGORY_KEYWORDS = [
                    r'redmi\s*pad\d*|xiaomi\s*pad\d*|poco\s*pad\d*|honor\s*pad\d*|'
                    r'oneplus\s*pad\d*|tab\s+s\d)\b'),
     ("Консоли",    r'\b(playstation|\bps\s*[45]\b|\bps5\b|xbox|nintendo|switch\s+\d?|'
-                   r'dualsense|dualshock|steam\s?deck|игров\w*\s+пристав)\b'),
+                   r'dualsense|dualshock|steam\s*deck|игров\w*\s+пристав)\b'),
+    # Apple TV/HomePod — умный дом, а не телевизор (иначе \btv\b уводит в Телевизоры)
+    ("Умный дом",  r'\bapple\s+tv\b|\bhome\s*pod\b'),
     ("Телевизоры", r'\b(телевизор\w*|\btv\b|hisense|\btcl\b|smart\s?tv|'
                    r'\bqled\b|\boled\b\s+tv)\b'),
     ("Телефоны",   r'\b(iphone|galaxy\s+[szaf]\d|galaxy\s+(fold|flip|note)|'
@@ -2235,27 +2318,127 @@ def _quality_verdict(brand, category, full_name, price):
     if not price or price <= 0:
         return "suspicious", "нет цены"
 
-    # Неполное имя: после удаления бренда и родового типа ничего значимого не осталось
-    mean = re.sub(r'[^\w\s]', ' ', low)
-    for bw in (brand or '').lower().split():
-        if len(bw) >= 2:
-            mean = re.sub(r'\b' + re.escape(bw) + r'\b', ' ', mean)
-    mean = re.sub(r'\b(наушник\w*|колонк\w*|гарнитур\w*|акустик\w*|беспроводн\w*|'
-                  r'робот\w*|пылесос\w*|планшет\w*|телефон\w*|смартфон\w*|адаптер\w*|'
-                  r'зарядк\w*|кабель|аккумулятор\w*|провод\w*)\b', ' ', mean)
-    if not mean.strip():
+    base_low = _product_base(name, brand).lower()
+
+    # Неполное имя: после удаления бренда и родового типа ничего значимого не осталось.
+    # Проверяем и полное имя, и БАЗУ (иначе «Dreame Grey» проходил по цвету).
+    _type_re = (r'\b(наушник\w*|колонк\w*|гарнитур\w*|акустик\w*|беспроводн\w*|'
+                r'робот\w*|пылесос\w*|планшет\w*|телефон\w*|смартфон\w*|адаптер\w*|'
+                r'зарядк\w*|зарядн\w*|кабель|аккумулятор\w*|провод\w*|soundcore|'
+                r'magsafe|magic|pencil|стилус|мультипорт|повербанк|powerbank|'
+                r'внешний|port|dynamic|pd|чехол\w*|чехл\w*|кейс|case|cover|'
+                r'стекло|glass|держател\w*|подставк\w*|earbuds|earphones|'
+                r'plaud|диктофон\w*|цифров\w*)\b')
+    def _meaning(s):
+        s = re.sub(r'[^\w\s]', ' ', s)
+        for bw in (brand or '').lower().split():
+            if len(bw) >= 2:
+                s = re.sub(r'\b' + re.escape(bw) + r'\b', ' ', s)
+        return re.sub(_type_re, ' ', s).strip()
+    if not _meaning(low) or not _meaning(base_low):
         return "suspicious", "неполное имя (только бренд/тип, без модели)"
 
     # Явные мисспарсы / мешанина брендов → карантин (не в прайс клиента)
     if re.search(r'\b9fe\b', low):
         return "suspicious", "мисспарс: «9FE» — нет такой модели"
-    if 'vivo' in low and brand.lower() not in ('vivo', 'iqoo'):
-        return "suspicious", f"мешанина брендов: «vivo» под «{brand}»"
-    for other in ('blackview', 'oukitel', 'doogee', 'ulefone', 'cubot'):
-        if other in low and brand.lower() != other:
-            return "suspicious", f"мешанина брендов: «{other}» под «{brand}»"
+    # токен чужого бренда/линейки в имени → допустимые бренды (пусто = никакие)
+    _FOREIGN = {
+        'vivo': ('vivo', 'iqoo'), 'blackview': (), 'oukitel': (), 'doogee': (),
+        'ulefone': (), 'cubot': (), 'dreame': ('dreame',),
+        'freeclip': ('huawei', 'honor'), 'freebuds': ('huawei', 'honor'),
+        'momentum': ('sennheiser',), 'inzone': ('sony',),
+        'deppa': ('deppa',), 'alientech': ('alientech', 'dji'),
+        'tanglecut': ('dreame',),           # Dreame Z40 TangleCut под чужим брендом
+        'energea': ('energea',), 'nacon': ('nacon',),
+        'razer': ('razer',), 'victrix': ('victrix',),
+        'pencilvac': ('dyson',),            # Dyson PencilVac под чужим брендом
+    }
+    for tok, allowed in _FOREIGN.items():
+        if tok in low and brand.lower() not in allowed:
+            return "suspicious", f"мешанина брендов: «{tok}» под «{brand}»"
     if 'starlink' in low:
         return "suspicious", "Starlink — не профиль магазина"
+
+    # Пылесос Dreame H-серии, misdetect как Realme (H12 GT и т.п.)
+    if brand.lower() == 'realme' and re.search(r'\bh\d{2}\b', low):
+        return "suspicious", "H-серия — пылесос Dreame, не Realme"
+    # Яндекс/Steam не делают пылесосы — misdetect бренда (Dreame Z10/H16)
+    if category == 'Пылесосы' and brand.lower() in ('яндекс', 'steam', 'valve'):
+        return "suspicious", f"«{brand}» не делает пылесосы — бренд спутан"
+    # JBL без линейки («JBL 5» — Flip? Clip? Go?) — не определить продукт
+    if brand.lower() == 'jbl' and re.fullmatch(r'jbl\s+\d', base_low):
+        return "suspicious", "JBL без линейки (Flip/Clip/Go?) — не определить модель"
+    # Beats-наушники без слова линейки — чужие buds/огрызки под брендом Beats
+    # (проверяем и базу: если линейка потерялась при группировке — тоже мусор)
+    if brand.lower() == 'beats' and category == 'Наушники' and not re.search(
+            r'solo|studio|fit|powerbeats|flex|pill', base_low):
+        return "suspicious", "Beats без линейки (Solo/Studio/Fit/…) — возможно чужой товар"
+    # Px/Pi-модели — это Bowers & Wilkins, не Bang & Olufsen
+    if brand.lower().startswith('bang') and re.search(r'\bp[xi]\d', low):
+        return "suspicious", "Px/Pi — модели Bowers & Wilkins, бренд спутан"
+    # B&O без модели (голый «Beoplay»)
+    if brand.lower().startswith('bang') and category == 'Наушники' and not re.search(
+            r'h\d{2}|\bhx\b|\bex\b|portal|beosound', base_low):
+        return "suspicious", "Bang & Olufsen без модели (H95/HX/EX?)"
+    # Meta делает только Quest/Ray-Ban
+    if brand.lower() == 'meta' and not re.search(r'quest|ray-?ban|oculus', low):
+        return "suspicious", "Meta без Quest/Ray-Ban — мусорное имя"
+    # Fifine — микрофоны; всё прочее под этим брендом — мисдетект
+    if brand.lower() == 'fifine' and not re.search(r'микрофон|microphone|fifine', low):
+        return "suspicious", "не-микрофон под брендом Fifine — бренд спутан"
+    # DJI (дроны/стабы) в клиентских Аксессуарах не место — на разбор
+    if brand.lower() == 'dji' and category == 'Аксессуары':
+        return "suspicious", "DJI в Аксессуарах — дрон/стаб, разобрать вручную"
+    # Сторонний стилус с SKU WR-04A (не Apple Pencil)
+    if re.search(r'\bwr-?\d{2}\w?\b', low):
+        return "suspicious", "сторонний стилус (WR-код), не Apple Pencil"
+    # Огрызок «TV» без продукта
+    if category == 'Аксессуары' and re.fullmatch(r'(apple\s+)?tv', base_low):
+        return "suspicious", "огрызок «TV» без продукта"
+    # Marshall без номера модели (Major без 4/5 — какое поколение?)
+    if brand.lower() == 'marshall' and re.fullmatch(
+            r'marshall\s+(major|minor|monitor|motif|emberton|willen|acton|stanmore|woburn)',
+            base_low):
+        return "suspicious", "Marshall без номера поколения"
+    # Mad Catz — не профиль магазина, единичные огрызки
+    if brand.lower() == 'mad catz':
+        return "suspicious", "Mad Catz — разобрать вручную"
+    # Огрызки имён насадок Dyson («Круглая», «Дорожная», «Paddle»)
+    if brand.lower() == 'dyson' and re.fullmatch(r'(paddle|дорожная|круглая)', base_low):
+        return "suspicious", "огрызок имени насадки Dyson"
+    # «Dreame mini» — неясно, что за устройство (фен? робот?)
+    if re.fullmatch(r'dreame\s+mini', base_low):
+        return "suspicious", "Dreame Mini — уточнить тип устройства"
+    # Карта памяти SanDisk с именем «GoPro NN» — огрызок
+    if brand.lower() == 'sandisk' and 'gopro' in low:
+        return "suspicious", "«GoPro» под SanDisk — огрызок имени"
+    # Мусорный токен «З300» (склейка буквы и цифр)
+    if re.search(r'\bз\d{3}\b', low):
+        return "suspicious", "мусорный токен (З300)"
+    # Рекламный хвост: телефон/телеграм-ник продавца в имени
+    if re.search(r'\+\s*7\s*9\d{2}|@\w{3,}', low):
+        return "suspicious", "рекламный хвост (+7…/@ник) в имени"
+    # Nothing-наушники всегда «Ear …» (или CMF) — прочее огрызки
+    if brand.lower() == 'nothing' and category == 'Наушники' and \
+            'ear' not in low and 'cmf' not in low:
+        return "suspicious", "Nothing-наушники без «Ear/CMF» — огрызок имени"
+    # Huawei-наушники всегда FreeBuds/FreeClip/FreeLace
+    if brand.lower() == 'huawei' and category == 'Наушники' and not re.search(
+            r'freebuds|freeclip|freelace', low):
+        return "suspicious", "Huawei-наушники без линейки FreeBuds/FreeClip"
+    # Ремешок часов (42/46mm Link/Buckle) под ярлыком AirTag — спам-префикс
+    if 'airtag' in low and re.search(r'\b4[26]\s*mm\b', low):
+        return "suspicious", "ремешок часов под ярлыком AirTag"
+    # Аксессуар без тип-слова, но с именем девайса — похоже на сам девайс не на месте
+    if category == 'Аксессуары' and not re.search(
+            r'case|cover|чехол|чехл|кейс|стекло|glass|кабель|cable|зарядк|зарядн|'
+            r'charger|адаптер|adapter|magsafe|pencil|стилус|airtag|plaud|подставк|'
+            r'держател|pack|strap|loop|wallet|keyring|док|dock|dynamic|powerbank|'
+            r'повербанк|аккумул|внешний|переходник|hub|kickstand|camera\s+control|'
+            r'sleeve|finewoven|thunderbolt|стайлус|ремеш|band|диктофон|рекордер', low) \
+            and re.search(r'iphone|galaxy|redmi|poco|nord|ipad|\bwatch\b|matepad|'
+                          r'honor\s+\d|oneplus', low):
+        return "suspicious", "в Аксессуарах имя девайса без типа аксессуара"
     # Служебный код Sony Xperia (XQ-…) — не витринное имя
     if re.search(r'\bxq-?[a-z]{2}\d', low):
         return "suspicious", "служебный код Sony (XQ-…), не витринное имя"
@@ -2333,6 +2516,9 @@ async def _prepare_markup_items(items, collect_suspicious=False):
         # Эмодзи (🔙 и т.п.) внутри имени рвут регэкспы реклассификатора
         # («Phone 🔙 Tab» не матчил `phone\s+tab` → планшет оставался в Телефонах)
         full_name = re.sub(r'[\U0001F000-\U0001FAFF\U00002600-\U000027BF\U00002190-\U000021FF️]', ' ', full_name)
+        # «без зарядки» (часто склеено с цветом, бывает с латинской e: «бeз») —
+        # это вариант комплектации, а слово «зарядки» утаскивало телефон в Аксессуары
+        full_name = re.sub(r'б[еe]з\s+зарядк\w*', ' ', full_name, flags=re.I)
         full_name = re.sub(r'\bphone\s+tab\b', 'Galaxy Tab', full_name, flags=re.I)  # мусорное «Phone Tab»
         full_name = re.sub(r'\s+', ' ', full_name).strip()
         item['full_name'] = full_name

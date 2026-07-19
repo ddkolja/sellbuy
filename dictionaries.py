@@ -1773,6 +1773,16 @@ BRANDS = {
             }
         }
     },
+    "PLAUD": {
+        "aliases": ["plaud", "плауд"],
+        "products": {
+            "Plaud": {
+                "aliases": ["plaud", "note pro", "notepin"],
+                "category": "Аксессуары",
+                "models": {}
+            }
+        }
+    },
     "TECNO": {
         "aliases": ["tecno", "техно"],
         "products": {
