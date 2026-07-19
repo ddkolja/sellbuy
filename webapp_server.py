@@ -124,6 +124,9 @@ async def auth_middleware(request: web.Request, handler):
     """Закрывает /api/* от неавторизованных запросов."""
     if request.method == "OPTIONS" or not request.path.startswith("/api/"):
         return await handler(request)
+    # Публичный список категорий витрины — его читает клиентский pricebot
+    if request.path == "/api/client-categories" and request.method == "GET":
+        return await handler(request)
     uid = _request_auth_uid(request)
     if uid is None:
         return web.json_response(
@@ -222,6 +225,42 @@ async def api_catalog(request: web.Request) -> web.Response:
         "categories": data["categories"], "brands": data["brands"],
         "catalog": prods[:400], "matched": len(prods),
     }, headers=cors_headers())
+
+
+CLIENT_CATS_FILE = Path(__file__).resolve().parent / "client_categories.json"
+
+
+def _load_client_categories() -> list:
+    try:
+        import json as _json
+        return _json.loads(CLIENT_CATS_FILE.read_text())["categories"]
+    except Exception:
+        from parser_module import CLIENT_CATEGORIES
+        return sorted(CLIENT_CATEGORIES)
+
+
+async def api_client_categories_get(request: web.Request) -> web.Response:
+    """GET /api/client-categories — витрина клиента (публично, читает pricebot)."""
+    return web.json_response({"categories": _load_client_categories()},
+                             headers=cors_headers())
+
+
+async def api_client_categories_post(request: web.Request) -> web.Response:
+    """POST /api/client-categories — сохранить витрину (только из панели)."""
+    try:
+        body = await request.json()
+        cats = [str(c).strip() for c in body.get("categories", []) if str(c).strip()]
+        if not cats:
+            return web.json_response({"ok": False, "error": "пустой список"},
+                                     status=400, headers=cors_headers())
+        import json as _json
+        CLIENT_CATS_FILE.write_text(_json.dumps({"categories": sorted(set(cats))},
+                                                ensure_ascii=False, indent=1))
+        return web.json_response({"ok": True, "categories": sorted(set(cats))},
+                                 headers=cors_headers())
+    except Exception as e:
+        return web.json_response({"ok": False, "error": str(e)}, status=500,
+                                 headers=cors_headers())
 
 
 async def api_dict(request: web.Request) -> web.Response:
@@ -2064,6 +2103,8 @@ async def run_webapp_server(bot_instance=None, userbot_instance=None):
     app.router.add_post("/api/parser/refresh", api_parser_refresh)
     app.router.add_post("/api/parser/refresh/{chat_id}", api_parser_refresh_one)
     app.router.add_get("/api/categories", api_categories)
+    app.router.add_get("/api/client-categories", api_client_categories_get)
+    app.router.add_post("/api/client-categories", api_client_categories_post)
     app.router.add_get("/api/radar/{user_id}", api_radar_settings)
     app.router.add_post("/api/radar/save", api_radar_save)
     app.router.add_get("/api/radar/presets/{user_id}", api_presets_list)

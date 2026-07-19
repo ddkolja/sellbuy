@@ -10,6 +10,7 @@ rsync -avz \
   --exclude '.git' --exclude '.claude' --exclude '.pytest_cache' \
   --exclude 'database.db' --exclude '*.session' --exclude '*.session-journal' \
   --exclude 'backup_db.sql' --exclude '.DS_Store' \
+  --exclude 'client_categories.json' \
   --rsync-path="sudo rsync" \
   ./ sniper:/root/sellbuybot/
 

@@ -821,14 +821,12 @@ async def run_export(export_type):
             items = [i for i in items if i.get('brand', '') in brand_filter]
 
     if export_type == 'markup':
-        # Только чистые позиции в прайс клиентам; спорные — в подозрительные
+        # Только чистые позиции в прайс клиентам; спорные — в подозрительные.
+        # В таблицу уходят ВСЕ категории: клиентам бот показывает только витрину
+        # (client_categories.json, управляется из панели), админ в боте видит всё.
         items, suspicious = await _prepare_markup_items(items, collect_suspicious=True)
-        # Витрина магазина: в бота уходят ТОЛЬКО эти категории. Остальное
-        # (крипта, часы, ТВ, красота и т.д.) остаётся админу — в панели и мастер-таблице.
-        before = len(items)
-        items = [i for i in items if (i.get('category') or '') in CLIENT_CATEGORIES]
-        logger.info(f"[PARSER] markup: витрина клиента {len(items)} из {before} "
-                    f"(остальное — только админу)")
+        logger.info(f"[PARSER] markup: экспорт {len(items)} чистых позиций "
+                    f"(витрину клиента фильтрует pricebot)")
         try:
             from database import replace_suspicious_items
             await replace_suspicious_items(suspicious)

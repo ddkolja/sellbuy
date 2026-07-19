@@ -59,6 +59,13 @@
   </div>
 
   <div id="tab-cats" class="tab-content">
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-title">Витрина клиента — какие категории видят ВСЕ в боте с ценами</div>
+      <div class="alert info" style="margin-bottom:10px">Ты (админ) видишь в боте все категории всегда. Клиенты — только отмеченные.</div>
+      <div id="client-cats" style="display:flex;flex-wrap:wrap;gap:8px 16px;margin-bottom:12px"></div>
+      <button class="btn" onclick="saveClientCats()">💾 Сохранить витрину</button>
+      <span id="client-cats-status" class="muted" style="margin-left:10px"></span>
+    </div>
     <div class="card">
       <div class="card-title">Категории — сколько продуктов и вариантов</div>
       <div class="table-wrap">
@@ -111,6 +118,39 @@ async function load(force) {
     <td><a class="small" href="#" onclick="pickCat('${SB.esc(c.name)}');return false">показать →</a></td></tr>`).join('');
 
   renderCatalog(DATA.catalog, DATA.matched);
+  loadClientCats();
+}
+
+let CLIENT_CATS = null;
+async function loadClientCats() {
+  if (CLIENT_CATS !== null) return renderClientCats();
+  try { CLIENT_CATS = (await SB.api('/api/client-categories')).categories || []; }
+  catch (e) { CLIENT_CATS = []; }
+  renderClientCats();
+}
+
+function renderClientCats() {
+  const all = DATA.categories.map(c => c.name);
+  // отмеченные, которых нет в каталоге сейчас, тоже показываем (не теряем выбор)
+  CLIENT_CATS.forEach(c => { if (!all.includes(c)) all.push(c); });
+  document.getElementById('client-cats').innerHTML = all.map(c => `
+    <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
+      <input type="checkbox" class="cc-box" value="${SB.esc(c)}" ${CLIENT_CATS.includes(c) ? 'checked' : ''}>
+      ${SB.esc(c)}
+    </label>`).join('');
+}
+
+async function saveClientCats() {
+  const cats = [...document.querySelectorAll('.cc-box:checked')].map(b => b.value);
+  const st = document.getElementById('client-cats-status');
+  if (!cats.length) { st.textContent = 'нужна хотя бы одна категория'; return; }
+  try {
+    await SB.api('/api/client-categories', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ categories: cats }) });
+    CLIENT_CATS = cats;
+    st.textContent = 'сохранено ✓ (бот подхватит в течение ~5 минут)';
+  } catch (e) { st.textContent = 'ошибка сохранения'; }
 }
 
 function renderCatalog(prods, matched) {
