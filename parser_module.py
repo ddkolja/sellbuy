@@ -1134,26 +1134,31 @@ def _product_base(full_name: str, brand: str = '') -> str:
 # Генерируется tools/import_appledb.py → appledb_ref.json (343 модели с
 # официальными цветами и A-кодами). Позиция Apple/Beats, не совпавшая ни с
 # одной реальной моделью, уходит в карантин.
-_appledb_cache = None
+_ref_cache = {}
 
 
-def _appledb():
-    global _appledb_cache
-    if _appledb_cache is None:
+def _ref_load(fname):
+    """Грузит эталонный файл (appledb_ref.json / ru_smart_ref.json) →
+    [(токены модели, токены официальных цветов)]. Нет файла → [] (не караем)."""
+    if fname not in _ref_cache:
         import os
-        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'appledb_ref.json')
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), fname)
         try:
             import json as _json
             with open(path) as f:
                 data = _json.load(f)
-            _appledb_cache = [
+            _ref_cache[fname] = [
                 (frozenset(d['norm'].split()),
                  frozenset(w for c in d.get('colors', []) for w in c.lower().split()))
                 for d in data['devices']
             ]
         except Exception:
-            _appledb_cache = []   # базы нет — валидация выключена
-    return _appledb_cache
+            _ref_cache[fname] = []
+    return _ref_cache[fname]
+
+
+def _appledb():
+    return _ref_load('appledb_ref.json')
 
 
 # Продукты Apple, которых нет в device-базе AppleDB (аксессуарные типы)
@@ -1179,6 +1184,26 @@ def _appledb_known(base: str) -> bool:
         return False
     if toks & _APPLEDB_SKIP:
         return True
+    return any(toks - colors <= dev for dev, colors in ref)
+
+
+def _rusmart_known(base: str) -> bool:
+    """True, если позиция Яндекс/Sber/VK соответствует реальной модели
+    (эталон ru_smart_ref.json: официальные линейки Станций/SberBoom/Капсул)."""
+    ref = _ref_load('ru_smart_ref.json')
+    if not ref:
+        return True
+    toks = set()
+    for t in base.lower().split():
+        if t in ('с', 'часами', 'без', 'часов', 'умная', 'умный', 'колонка',
+                 'смарт', 'smart', 'акустика', 'портативная', 'алисой',
+                 'алиса', 'yndx', 'марусей', 'маруся', 'салют'):
+            continue                       # вариант/тип/ассистент, не модель
+        if re.fullmatch(r'[3-8]\d', t):
+            continue                       # диагональ ТВ (43–85), не номер модели
+        toks.add(t)
+    if not toks:
+        return False
     return any(toks - colors <= dev for dev, colors in ref)
 
 
@@ -2509,6 +2534,13 @@ def _quality_verdict(brand, category, full_name, price):
         # у часов после «·» идут цвет/ремешок — сверяем только модельную часть
         if not _appledb_known(_product_base(name.split('·')[0], brand)):
             return "suspicious", "нет такой модели в базе AppleDB — проверить"
+
+    # Валидация Яндекс/Sber/VK по эталону официальных линеек (ru_smart_ref.json)
+    if brand.lower() in ('яндекс', 'yandex', 'vk', 'вк', 'sber', 'сбер',
+                         'sberdevices') and category in (
+            'Умный дом', 'Акустика', 'Телевизоры'):
+        if not _rusmart_known(_product_base(name, brand)):
+            return "suspicious", "нет такой модели в официальной линейке (Яндекс/Sber/VK)"
 
     # Телефон без номера модели (голый «Apple/Pixel/Mate/Xiaomi/Poco») → неполное имя.
     # У Apple в телефонах только iPhone (Air — единственная модель без цифры).
