@@ -526,6 +526,13 @@ def parse_pricelist(text: str) -> list:
         if parsed is None:
             # Заголовок (без цены)
             cleaned = _clean_name(line)
+            # НЕ-товарный заголовок (обмен валют/крипта/работа/доставка) СБРАСЫВАЕТ
+            # липкий контекст: иначе строки под ним наследуют бренд предыдущего
+            # блока (так LEGO из прайса «Stock» уезжало в чужую категорию)
+            if re.search(r'(?i)usdt|юсдт|крипт|обмен\s+валют|\bbtc\b|курс\s|'
+                         r'доставк|вакансия|работ[аы]\b', line):
+                ctx_brand = ctx_category = ctx_prefix = ""
+                continue
             if cleaned and len(cleaned) > 1:
                 brand, cat = _detect_brand(cleaned.lower())
                 if brand:
