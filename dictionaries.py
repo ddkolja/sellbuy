@@ -1522,6 +1522,62 @@ BRANDS = {
         }
     },
 
+    "Крипта": {
+        "aliases": ["usdt", "юсдт", "tether", "btc", "биткоин", "bitcoin", "eth", "эфириум", "ethereum",
+                    "ton", "тонкоин", "bnb", "бнб", "sol", "солана", "solana", "trx",
+                    "usdc", "юсдс", "нотcoin", "крипт", "crypto", "криптовалют"],
+        "products": {
+            "USDT": {
+                "aliases": ["usdt", "юсдт", "тезер", "tether", "usdt trc", "usdt erc", "usdt ton"],
+                "category": "Крипта",
+                "models": {
+                    "TRC20": ["trc20", "trc-20", "трх20", "трс20", "trc 20"],
+                    "ERC20": ["erc20", "erc-20", "erc 20"],
+                    "TON": ["usdt ton", "ton network"],
+                }
+            },
+            "Bitcoin": {
+                "aliases": ["btc", "биткоин", "bitcoin", "битка", "бтс", "btc/usdt"],
+                "category": "Крипта",
+                "models": {}
+            },
+            "Ethereum": {
+                "aliases": ["eth", "эфириум", "эфир", "ethereum", "eth/usdt"],
+                "category": "Крипта",
+                "models": {}
+            },
+            "TON": {
+                "aliases": ["ton", "тон", "toncoin", "тонкоин", "ton/usdt"],
+                "category": "Крипта",
+                "models": {}
+            },
+            "BNB": {
+                "aliases": ["bnb", "бнб", "binance coin"],
+                "category": "Крипта",
+                "models": {}
+            },
+            "Solana": {
+                "aliases": ["sol", "солана", "solana", "sol/usdt"],
+                "category": "Крипта",
+                "models": {}
+            },
+            "TRX": {
+                "aliases": ["trx", "трх"],
+                "category": "Крипта",
+                "models": {}
+            },
+            "USDC": {
+                "aliases": ["usdc", "юсдс", "usd coin"],
+                "category": "Крипта",
+                "models": {}
+            },
+            "NOT": {
+                "aliases": ["notcoin", "ноткоин", "not coin"],
+                "category": "Крипта",
+                "models": {}
+            },
+        }
+    },
     "Canon": {
         "aliases": ["canon", "кэнон", "кэнн"],
         "products": {
@@ -2018,8 +2074,10 @@ CATEGORIES = {
     "🌬️ Очистители воздуха": "Очистители воздуха",
     "💧 Сушилки для рук": "Сушилки для рук",
     # Meta categories
-    # «Крипта» удалена из ТОВАРНЫХ категорий: магазин электроники, крипта —
-    # только маркер типа сообщения в радаре (main.py type_markers), не товар.
+    # «Крипта» — категория РАСПОЗНАВАНИЯ (радар/мониторинг понимает такие
+    # сообщения), но НЕ товар магазина: в мастер-таблицу её не пускает
+    # граница товарности NON_MERCHANDISE_CATEGORIES в parser_module.
+    "💰 Крипта": "Крипта",
     "📦 Остальное": "Остальное",
 }
 
