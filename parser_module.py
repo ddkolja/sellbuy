@@ -2390,6 +2390,12 @@ def _quality_verdict(brand, category, full_name, price):
     name = (full_name or "").strip()
     low = name.lower()
 
+    # Крипта — данные мониторинга (курсы/обмен), НЕ товар магазина электроники.
+    # В прайс (панель «Финальный прайс», таблицу, бот) не попадает никогда;
+    # в мониторинге парсера остаётся как раньше.
+    if category == 'Крипта' or (brand or '') == 'Крипта':
+        return "suspicious", "Крипта — мониторинг, не товар прайса"
+
     if not brand:
         return "suspicious", "нет бренда"
     if len(name) < 4:
