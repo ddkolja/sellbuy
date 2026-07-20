@@ -1717,6 +1717,16 @@ BRANDS = {
             }
         }
     },
+    "LEGO": {
+        "aliases": ["lego", "лего"],
+        "products": {
+            "LEGO": {
+                "aliases": ["lego", "лего", "technic", "техник"],
+                "category": "Игрушки",
+                "models": {}
+            }
+        }
+    },
     "PLAUD": {
         "aliases": ["plaud", "плауд"],
         "products": {

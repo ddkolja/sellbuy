@@ -903,6 +903,14 @@ def _product_base(full_name: str, brand: str = '') -> str:
     «iPhone 17 Pro Max 256GB Cosmic Orange eSIM» → «iPhone 17 Pro Max».
     Общий принцип: держим бренд + токены с цифрами + известные модификаторы,
     всё прочее (цвета/маркетинг) выкидываем — работает для любых брендов."""
+    # LEGO: база = «LEGO <номер> <официальное имя>» из каталога Rebrickable
+    # (обычный конвейер убил бы номер в скобках и слова названия)
+    if brand and brand.lower() == 'lego':
+        m = re.search(r'\b(\d{4,7})\b', full_name or '')
+        if m and m.group(1) in _lego_sets():
+            s = _lego_sets()[m.group(1)]
+            return f"LEGO {m.group(1)} {s['name']}"
+
     # Кириллические двойники латиницы (М5→M5, DYSON СY23) — только смешанные токены
     n = f" {_fix_homoglyphs(full_name or '')} "
     n = re.sub(r'\([^)]*\)', ' ', n)                                 # (ПОД ЗАКАЗ)/(USB-C)
@@ -1185,6 +1193,39 @@ def _appledb_known(base: str) -> bool:
     return any(toks - colors <= dev for dev, colors in ref)
 
 
+_lego_cache = None
+
+
+def _lego_sets() -> dict:
+    """{номер: {name, year}} из lego_ref.json (Rebrickable, 10k наборов с 2015)."""
+    global _lego_cache
+    if _lego_cache is None:
+        import os
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lego_ref.json')
+        try:
+            import json as _json
+            with open(path) as f:
+                _lego_cache = _json.load(f)['sets']
+        except Exception:
+            _lego_cache = {}
+    return _lego_cache
+
+
+def _lego_verdict(full_name: str):
+    """('clean'|'suspicious', reason) для LEGO-позиции: номер набора должен
+    существовать в каталоге Rebrickable; без номера — не идентифицировать."""
+    sets = _lego_sets()
+    if not sets:
+        return "clean", ""
+    nums = re.findall(r'\b(\d{4,7})\b', full_name)
+    for n in nums:
+        if n in sets:
+            return "clean", ""
+    if nums:
+        return "suspicious", f"LEGO: набор {nums[0]} не найден в каталоге Rebrickable"
+    return "suspicious", "LEGO без номера набора — не идентифицировать"
+
+
 def _rusmart_known(base: str) -> bool:
     """True, если позиция Яндекс/Sber/VK соответствует реальной модели
     (эталон ru_smart_ref.json: официальные линейки Станций/SberBoom/Капсул)."""
@@ -1290,6 +1331,7 @@ _PRICE_RANGES = {
     "Бытовая техника":       (2000, 400_000),
     "Умный дом":             (500, 150_000),
     "Умные колонки":         (2000, 120_000),
+    "Игрушки":               (500, 100_000),
     "Красота":               (1500, 120_000),
     "Фены":                  (2000, 100_000),
     "Стайлеры":              (3000, 120_000),
@@ -2313,6 +2355,9 @@ _CATEGORY_KEYWORDS = [
                    r'oneplus\s*pad\d*|tab\s+s\d)\b'),
     ("Консоли",    r'\b(playstation|\bps\s*[45]\b|\bps5\b|xbox|nintendo|switch\s+\d?|'
                    r'dualsense|dualshock|steam\s*deck|игров\w*\s+пристав)\b'),
+    # LEGO — игрушки (админская категория, не витрина): поставщики Горбушки
+    # торгуют и конструкторами; раньше фаззи-алиасы уносили их в «Крипту»
+    ("Игрушки",    r'\blego\b|\bлего\b'),
     # Яндекс Станции (колонки) — отдельная категория «Умные колонки».
     # «ТВ Станция» (телевизор) и «зарядная станция» (аксессуар, ловится раньше) не сюда.
     ("Умные колонки", r'яндекс\s+станция\b|(?<!тв\s)\bстанция\s+(?:лайт|мини|миди|макс|дуо|стрит|\d)'),
@@ -2402,6 +2447,17 @@ def _quality_verdict(brand, category, full_name, price):
         return "suspicious", "слишком короткое название"
     if not price or price <= 0:
         return "suspicious", "нет цены"
+
+    # LEGO: свой ранний вердикт по каталогу Rebrickable (общие правила
+    # полноты заточены под электронику и ложно режут названия наборов)
+    if brand.upper() == 'LEGO' or category == 'Игрушки':
+        lv, lr = _lego_verdict(name)
+        if lv != "clean":
+            return lv, lr
+        lo, hi = _PRICE_RANGES.get('Игрушки', _PRICE_DEFAULT)
+        if not (lo <= price <= hi):
+            return "suspicious", f"цена вне диапазона для игрушек ({price:,}₽)".replace(",", " ")
+        return "clean", ""
 
     base_low = _product_base(name, brand).lower()
 
