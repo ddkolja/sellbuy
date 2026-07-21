@@ -840,12 +840,40 @@ async def api_predefined_chats(request: web.Request) -> web.Response:
 
 # ── API: Авторизация Telethon ────────────────────────────────
 
+async def _fallback_sender_uid(user_id: int):
+    """Для админа: uid живой Telethon-сессии (юзербота), если своей нет.
+    Админ работает с нескольких аккаунтов — отправка не должна требовать
+    /auth на каждом; шлём через уже подключённый юзербот."""
+    import sessions as user_sessions
+    from config import ADMIN_IDS
+    if user_id not in ADMIN_IDS:
+        return None
+    import os, re as _re
+    sess_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'sessions')
+    try:
+        names = sorted(os.listdir(sess_dir))
+    except Exception:
+        return None
+    for name in names:
+        m = _re.fullmatch(r'user_(\d+)\.session', name)
+        if not m:
+            continue
+        cand = int(m.group(1))
+        if cand != user_id and await user_sessions.is_authorised(cand):
+            return cand
+    return None
+
+
 async def api_auth_status(request: web.Request) -> web.Response:
     """GET /api/auth/status/{user_id}"""
     import sessions as user_sessions
     uid = int(request.match_info["user_id"])
     authorised = await user_sessions.is_authorised(uid)
-    return web.json_response({"authorised": authorised}, headers=cors_headers())
+    fallback = None
+    if not authorised:
+        fallback = await _fallback_sender_uid(uid)
+    return web.json_response({"authorised": authorised, "fallback": bool(fallback)},
+                             headers=cors_headers())
 
 
 async def api_auth_start(request: web.Request) -> web.Response:
@@ -1773,6 +1801,12 @@ async def api_requests_send(request: web.Request) -> web.Response:
         return web.json_response({'ok': False, 'error': 'Не выбраны чаты'}, headers=cors_headers())
 
     client = await user_sessions.get_client(user_id)
+    if not client:
+        # Админ без своей сессии → шлём через подключённый юзербот
+        fb = await _fallback_sender_uid(user_id)
+        if fb:
+            client = await user_sessions.get_client(fb)
+            logger.info(f"[REQUESTS] send: у {user_id} нет сессии, фолбэк на юзербот {fb}")
     if not client:
         return web.json_response(
             {'ok': False, 'error': 'Нет авторизации Telethon. Войдите через /auth в боте.'},

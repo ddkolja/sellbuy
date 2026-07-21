@@ -326,7 +326,7 @@ async function init() {
     }
     const authStatus = authRes.ok ? await authRes.json() : {};
 
-    if (!authStatus.authorised) {
+    if (!authStatus.authorised && !authStatus.fallback) {
       document.getElementById('authWarn').style.display = 'block';
     }
 
