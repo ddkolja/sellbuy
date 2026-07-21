@@ -212,7 +212,17 @@
     esc: (s) => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])),
     api: async function (path, opts) {
       const r = await fetch(path, opts);
-      if (r.status === 401) { toast("Нет доступа: открой панель по ссылке из бота (/web)", "error", 4000); throw new Error("unauthorized"); }
+      if (r.status === 401) {
+        // Telegram Desktop восстанавливает вкладку мини-аппа из кэша БЕЗ initData —
+        // сессия «протухла». Лечится только переоткрытием мини-аппа.
+        // (в обычном браузере tg тоже существует, но platform === 'unknown')
+        if (tg && !tg.initData && tg.platform && tg.platform !== 'unknown') {
+          toast("Сессия Telegram протухла: закрой мини-приложение и открой заново", "error", 6000);
+        } else {
+          toast("Нет доступа: открой панель по ссылке из бота (/web)", "error", 4000);
+        }
+        throw new Error("unauthorized");
+      }
       if (!r.ok) throw new Error("HTTP " + r.status);
       return r.json();
     },

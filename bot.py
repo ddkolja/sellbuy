@@ -49,6 +49,15 @@ router = Router()
 dp.include_router(router)
 
 # ── Text hash (for type-correction learning) ───────────────────────────────────
+
+def _wa_url(page: str, uid: int) -> str:
+    """URL мини-аппа с подписанным токеном доступа. Токен даёт вход даже когда
+    Telegram не передал initData (восстановленный из кэша вебвью и т.п.) —
+    тот же механизм, что у команды /web."""
+    from webapp_server import make_web_token
+    return f"{WEBAPP_URL}/{page}?uid={uid}&token={make_web_token(uid)}"
+
+
 def _text_hash_bot(text: str) -> str:
     import hashlib
     normalized = re.sub(r'[^\w]', '', text.lower())
@@ -108,7 +117,7 @@ async def set_bot_commands():
 def main_menu_kb(is_admin: bool = False, is_price_manager: bool = False, uid: int = 0):
     pricelist_btn = KeyboardButton(
         text="📋 Мои прайсы", 
-        web_app=WebAppInfo(url=f"{WEBAPP_URL}/pricelist.html?uid={uid}")
+        web_app=WebAppInfo(url=_wa_url("pricelist.html", uid))
     ) if uid else KeyboardButton(text="📋 Мои прайсы")
     
     keyboard = [
@@ -132,7 +141,7 @@ def main_menu_kb_for(uid: int) -> ReplyKeyboardMarkup:
 
 def parser_menu_kb(uid=0):
     return ReplyKeyboardMarkup(keyboard=[
-        [KeyboardButton(text="⚙️ Настройки парсера", web_app=WebAppInfo(url=f"{WEBAPP_URL}/parser.html?uid={uid}"))],
+        [KeyboardButton(text="⚙️ Настройки парсера", web_app=WebAppInfo(url=_wa_url("parser.html", uid)))],
         [KeyboardButton(text="Обновить базу"), KeyboardButton(text="Очистить базу")],
         [KeyboardButton(text="Обновить Мастер-таблицу"), KeyboardButton(text="Очистить таблицу")],
         [KeyboardButton(text="Загрузить прайс"), KeyboardButton(text="Меню")],
@@ -150,7 +159,7 @@ def _upload_kb():
 
 def requests_menu_kb(uid=0):
     btn = (
-        KeyboardButton(text="📝 Конструктор запросов", web_app=WebAppInfo(url=f"{WEBAPP_URL}/requests.html?uid={uid}"))
+        KeyboardButton(text="📝 Конструктор запросов", web_app=WebAppInfo(url=_wa_url("requests.html", uid)))
         if uid else KeyboardButton(text="📝 Конструктор запросов")
     )
     return ReplyKeyboardMarkup(keyboard=[
@@ -183,7 +192,7 @@ def subscription_plans_kb():
 
 def radar_menu_kb(uid=0, status="stopped", show_wtb=1, show_wts=1, show_spam=0, show_ignored=0):
     settings_btn = (
-        KeyboardButton(text="⚙️ Настройки", web_app=WebAppInfo(url=f"{WEBAPP_URL}/radar.html?uid={uid}"))
+        KeyboardButton(text="⚙️ Настройки", web_app=WebAppInfo(url=_wa_url("radar.html", uid)))
         if uid
         else KeyboardButton(text="⚙️ Настройки")
     )
@@ -200,7 +209,7 @@ def radar_menu_kb(uid=0, status="stopped", show_wtb=1, show_wts=1, show_spam=0, 
             row1,
             [KeyboardButton(text=wtb_txt), KeyboardButton(text=wts_txt)],
             [
-                KeyboardButton(text="📋 Мои прайсы", web_app=WebAppInfo(url=f"{WEBAPP_URL}/pricelist.html?uid={uid}")) if uid else KeyboardButton(text="📋 Мои прайсы"),
+                KeyboardButton(text="📋 Мои прайсы", web_app=WebAppInfo(url=_wa_url("pricelist.html", uid))) if uid else KeyboardButton(text="📋 Мои прайсы"),
                 KeyboardButton(text="💬 Шаблоны ответов"),
                 KeyboardButton(text="🤖 Автоответчик"),
             ],
@@ -232,7 +241,7 @@ def autoreply_menu_kb(uid=0, enabled=False):
     )
     rules_btn = (
         KeyboardButton(text="🔗 Связки ответов",
-                       web_app=WebAppInfo(url=f"{WEBAPP_URL}/rules.html?uid={uid}"))
+                       web_app=WebAppInfo(url=_wa_url("rules.html", uid)))
         if uid else KeyboardButton(text="🔗 Связки ответов")
     )
     return ReplyKeyboardMarkup(
@@ -258,7 +267,7 @@ def pricelist_menu_kb():
 
 def analytics_menu_kb(uid: int = 0):
     btn = (
-        KeyboardButton(text="📊 Аналитика", web_app=WebAppInfo(url=f"{WEBAPP_URL}/analytics.html?uid={uid}"))
+        KeyboardButton(text="📊 Аналитика", web_app=WebAppInfo(url=_wa_url("analytics.html", uid)))
         if uid else KeyboardButton(text="📊 Аналитика")
     )
     return ReplyKeyboardMarkup(
@@ -284,7 +293,7 @@ def settings_menu_kb(uid: int = 0):
     auth_btn = (
         KeyboardButton(
             text="🔑 Авторизация аккаунта",
-            web_app=WebAppInfo(url=f"{WEBAPP_URL}/auth.html?uid={uid}"),
+            web_app=WebAppInfo(url=_wa_url("auth.html", uid)),
         )
         if uid else KeyboardButton(text="🔑 Авторизация аккаунта")
     )
@@ -623,7 +632,7 @@ async def radar_module(message: Message):
     inline_kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(
             text="⚙️ Настройки фильтров",
-            web_app=WebAppInfo(url=f"{WEBAPP_URL}/radar.html?uid={uid}"),
+            web_app=WebAppInfo(url=_wa_url("radar.html", uid)),
         )],
         [InlineKeyboardButton(text="▶️ Запустить", callback_data="radar_start")],
     ])
@@ -792,7 +801,7 @@ async def autopost_stop(message: Message):
 @router.message(F.text == "⚙️ Настройки постинга")
 async def autopost_settings_btn(message: Message):
     uid = message.from_user.id
-    url = f"{WEBAPP_URL}/autopost.html?uid={uid}"
+    url = _wa_url("autopost.html", uid)
     kb = ReplyKeyboardMarkup(
         keyboard=[
             [KeyboardButton(text="⚙️ Открыть настройки постинга", web_app=WebAppInfo(url=url))],
@@ -809,7 +818,7 @@ async def autopost_settings_btn(message: Message):
 async def pricelist_module(message: Message):
     uid = message.from_user.id
     _nav_enter(uid, "pricelist")
-    url = f"{WEBAPP_URL}/pricelist.html?uid={uid}"
+    url = _wa_url("pricelist.html", uid)
     kb = ReplyKeyboardMarkup(
         keyboard=[
             [KeyboardButton(text="📂 Управление базой", web_app=WebAppInfo(url=url))],
@@ -846,7 +855,7 @@ async def analytics_module(message: Message):
 async def templates_module(message: Message):
     uid = message.from_user.id
     _nav_enter(uid, "templates")
-    url = f"{WEBAPP_URL}/templates.html?uid={uid}"
+    url = _wa_url("templates.html", uid)
     templates = await get_templates(uid)
     await message.answer(
         f"💬 <b>Шаблоны ответов</b>\n\nШаблонов: <b>{len(templates)}</b>\n\n"
@@ -882,7 +891,7 @@ async def autoreply_module(message: Message):
     ar = await get_autoreply_settings(uid)
     enabled = bool(ar.get("enabled", 0)) if ar else False
     status_text = "🟢 Включён" if enabled else "🔴 Выключен"
-    url = f"{WEBAPP_URL}/autoreply.html?uid={uid}"
+    url = _wa_url("autoreply.html", uid)
     await message.answer(
         f"🤖 <b>Автоответчик</b>\n\nСтатус: {status_text}\n\n"
         "Автоматически отвечает на запросы, совпадающие с вашим прайсом.\n"
@@ -915,7 +924,7 @@ async def autoreply_disable(message: Message):
 @router.message(F.text == "⚙️ Настроить правила")
 async def autoreply_settings_btn(message: Message):
     uid = message.from_user.id
-    url = f"{WEBAPP_URL}/autoreply.html?uid={uid}"
+    url = _wa_url("autoreply.html", uid)
     kb = ReplyKeyboardMarkup(
         keyboard=[
             [KeyboardButton(text="⚙️ Правила автоответчика", web_app=WebAppInfo(url=url))],
@@ -2098,7 +2107,7 @@ async def auth_cmd(message: Message):
     kb = InlineKeyboardMarkup(inline_keyboard=[[
         InlineKeyboardButton(
             text="🔑 Авторизовать аккаунт",
-            web_app=WebAppInfo(url=f"{WEBAPP_URL}/auth.html?uid={uid}"),
+            web_app=WebAppInfo(url=_wa_url("auth.html", uid)),
         )
     ]])
     await message.answer(
