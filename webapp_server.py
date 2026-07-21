@@ -840,6 +840,47 @@ async def api_predefined_chats(request: web.Request) -> web.Response:
 
 # ── API: Авторизация Telethon ────────────────────────────────
 
+def _get_main_userbot():
+    """Живой Pyrogram-клиент главного юзербота из работающего процесса.
+    main.py запущен как скрипт → его модуль называется __main__, а
+    `import main` дал бы ВТОРУЮ, незапущенную копию."""
+    import sys
+    for name in ('__main__', 'main'):
+        m = sys.modules.get(name)
+        ub = getattr(m, 'userbot', None) if m else None
+        if ub is not None and getattr(ub, 'me', None):
+            return ub
+    return None
+
+
+async def _main_userbot_id():
+    """ID аккаунта главного юзербота (sellbuy_session) — он авторизован
+    один раз при настройке системы и живёт в основном процессе."""
+    try:
+        ub = _get_main_userbot()
+        return ub.me.id if ub else None
+    except Exception:
+        return None
+
+
+class _MainUserbotSender:
+    """Отправка через главный юзербот (Pyrogram) интерфейсом Telethon-клиента.
+    Позволяет владельцу главной сессии слать запросы ОТ СВОЕГО имени без
+    повторной авторизации: его аккаунт уже подключён как sellbuy_session."""
+
+    def __init__(self, ub):
+        self._ub = ub
+
+    async def send_message(self, chat, text):
+        c = chat
+        if isinstance(c, str) and c.lstrip('-').isdigit():
+            c = int(c)
+        await self._ub.send_message(c, text)
+
+    async def disconnect(self):
+        pass  # главный юзербот не отключаем — он нужен парсеру
+
+
 async def _fallback_sender_uid(user_id: int):
     """Для админа: uid живой Telethon-сессии (юзербота), если своей нет.
     Админ работает с нескольких аккаунтов — отправка не должна требовать
@@ -869,6 +910,8 @@ async def api_auth_status(request: web.Request) -> web.Response:
     import sessions as user_sessions
     uid = int(request.match_info["user_id"])
     authorised = await user_sessions.is_authorised(uid)
+    if not authorised and uid == await _main_userbot_id():
+        authorised = True   # владелец главной сессии авторизован всегда
     fallback = None
     if not authorised:
         fallback = await _fallback_sender_uid(uid)
@@ -1801,8 +1844,13 @@ async def api_requests_send(request: web.Request) -> web.Response:
         return web.json_response({'ok': False, 'error': 'Не выбраны чаты'}, headers=cors_headers())
 
     client = await user_sessions.get_client(user_id)
+    if not client and user_id == await _main_userbot_id():
+        # Владелец главной сессии (авторизован один раз при настройке) —
+        # шлём от его имени через уже подключённый главный юзербот
+        client = _MainUserbotSender(_get_main_userbot())
+        logger.info(f"[REQUESTS] send: {user_id} = главный юзербот, шлём от его имени")
     if not client:
-        # Админ без своей сессии → шлём через подключённый юзербот
+        # Другой админ без своей сессии → фолбэк на живую юзербот-сессию
         fb = await _fallback_sender_uid(user_id)
         if fb:
             client = await user_sessions.get_client(fb)
