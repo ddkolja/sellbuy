@@ -1,5 +1,6 @@
 """Telethon per-user session management."""
 import os
+import sqlite3
 from telethon import TelegramClient
 from telethon.errors import (
     SessionPasswordNeededError, PhoneCodeInvalidError, PasswordHashInvalidError,
@@ -35,11 +36,18 @@ async def is_authorised(user_id: int) -> bool:
     path = _session_path(user_id)
     if not os.path.exists(path + ".session"):
         return False
-    client = TelegramClient(path, API_ID, API_HASH)
-    await client.connect()
-    ok = await client.is_user_authorized()
-    await client.disconnect()
-    return ok
+    try:
+        client = TelegramClient(path, API_ID, API_HASH)
+        await client.connect()
+        ok = await client.is_user_authorized()
+        await client.disconnect()
+        return ok
+    except sqlite3.OperationalError:
+        # «database is locked» — файл сессии прямо сейчас занят нашим же
+        # поллером источников: сессия живая и В РАБОТЕ, а не «не авторизован»
+        return True
+    except Exception:
+        return False
 
 
 async def start_auth(user_id: int, phone: str) -> dict:
