@@ -2228,6 +2228,12 @@ def _canonicalize_name(full_name: str, brand: str = ''):
     low = re.sub(r'\s+', ' ', low).strip()
     if 'под заказ' in low or 'предзаказ' in low:
         return None, "под заказ — не в наличии"
+    # Поставщик слил несколько товаров в одну строку — конкретный товар не собрать
+    if re.search(r'\d+\s*и\s*\d+\s*(?:мм|mm)|все\s+цвета|все\s+размеры', low):
+        return None, "в одной строке несколько товаров — разделить"
+    # Часы с объёмом памяти — контаминация (в имя затесалась флешка/кабель)
+    if re.search(r'\bwatch\b', low) and re.search(r'\b\d{2,4}\s*(?:gb|гб)\b', low):
+        return None, "часы с объёмом памяти — контаминация"
     # Garmin — по бренду (имя часто без слова «garmin»: «TACTI …», «Весы …»)
     if (brand or '').lower() == 'garmin':
         return _canon_garmin_watch(low)
@@ -2675,12 +2681,6 @@ def _quality_verdict(brand, category, full_name, price):
             return "suspicious", f"мешанина брендов: «{tok}» под «{brand}»"
     if 'starlink' in low:
         return "suspicious", "Starlink — не профиль магазина"
-    # Поставщик слил несколько товаров в одну строку («42 и 47 мм, все цвета»,
-    # «128GB USB Type-C» у часов) — конкретный товар отсюда не собрать
-    if re.search(r'\d+\s*и\s*\d+\s*(?:мм|mm)|все\s+цвета|\bвсе\s+размеры', low):
-        return "suspicious", "в одной строке несколько товаров — разделить"
-    if re.search(r'\bwatch\b', low) and re.search(r'\b\d{2,4}\s*(?:gb|гб)\b', low):
-        return "suspicious", "часы с объёмом памяти — контаминация (флешка/кабель?)"
 
     # Пылесос Dreame H-серии, misdetect как Realme (H12 GT и т.п.)
     if brand.lower() == 'realme' and re.search(r'\bh\d{2}\b', low):
