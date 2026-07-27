@@ -908,6 +908,12 @@ def _product_base(full_name: str, brand: str = '') -> str:
     «iPhone 17 Pro Max 256GB Cosmic Orange eSIM» → «iPhone 17 Pro Max».
     Общий принцип: держим бренд + токены с цифрами + известные модификаторы,
     всё прочее (цвета/маркетинг) выкидываем — работает для любых брендов."""
+    # Умные очки: база = семейство+модель (всё после «·» — цвет/линзы = вариант)
+    if '·' in (full_name or '') and _GLASSES_RE.search(full_name or ''):
+        head = full_name.split('·')[0].strip()
+        if head:
+            return head
+
     # LEGO: база = «LEGO <номер> <официальное имя>» из каталога Rebrickable
     # (обычный конвейер убил бы номер в скобках и слова названия)
     if brand and brand.lower() == 'lego':
@@ -1336,6 +1342,7 @@ _PRICE_RANGES = {
     "Бытовая техника":       (2000, 400_000),
     "Умный дом":             (500, 150_000),
     "Умные колонки":         (2000, 120_000),
+    "Умные очки":            (8000, 300_000),
     "Игрушки":               (500, 100_000),
     "Красота":               (1500, 120_000),
     "Фены":                  (2000, 100_000),
@@ -1719,6 +1726,67 @@ _IPAD_COLORS = [
 ]
 
 
+# ── Умные очки Meta (реальные линейки, июль 2026) ───────────────────────────
+# Meta Glasses — собственная линейка Meta (июнь 2026): Adventurer, Fury,
+# Starfire (Kylie Edition). Oakley Meta: HSTN, Vanguard. Ray-Ban Meta Gen 2:
+# Wayfarer, Skyler, Headliner, Blayzer, Scriber. Плюс Ray-Ban Meta Display.
+_GLASSES_MODELS = {
+    'hstn': ('Oakley Meta', 'HSTN'),
+    'vanguard': ('Oakley Meta', 'Vanguard'),
+    'wayfarer': ('Ray-Ban Meta', 'Wayfarer'),
+    'skyler': ('Ray-Ban Meta', 'Skyler'),
+    'headliner': ('Ray-Ban Meta', 'Headliner'),
+    'blayzer': ('Ray-Ban Meta', 'Blayzer'),
+    'scriber': ('Ray-Ban Meta', 'Scriber'),
+    'adventurer': ('Meta Glasses', 'Adventurer'),
+    'adventure': ('Meta Glasses', 'Adventurer'),
+    'fury': ('Meta Glasses', 'Fury'),
+    'starfire': ('Meta Glasses', 'Starfire Kylie'),
+    'kylie': ('Meta Glasses', 'Starfire Kylie'),
+    'display': ('Ray-Ban Meta', 'Display'),
+}
+_GLASSES_RE = re.compile(r'\b(' + '|'.join(_GLASSES_MODELS) + r')\b', re.I)
+
+
+def _canon_meta_glasses(low: str):
+    """Канон умных очков: «Oakley Meta HSTN · Warm Grey / Prizm Ruby».
+    Семейство+модель — карточка, цвет/линзы после «·» — вариант.
+    Артикулы (W8002/RW4012) и пометки состояния срезаются."""
+    if re.search(r'\bcase\b|чехол|кейс|футляр|шнурок|линз[аы]\s+смен', low):
+        return None, None                      # → Аксессуары
+    s = re.sub(r'\(([^)]*)\)', r' \1 ', low)   # раскрываем скобки
+    s = re.sub(r'\b0*[a-z]{0,2}w?\d{4}\b', ' ', s, flags=re.I)   # артикул W8002/RW4012/0W8001
+    s = re.sub(r'вскрыт\w*|распакован\w*|витрин\w*|б/?у\b', ' ', s, flags=re.I)
+    s = re.sub(r'\s+', ' ', s).strip()
+
+    m = _GLASSES_RE.search(s)
+    if not m:
+        return None, "Meta-очки без модели (Adventurer/Fury/HSTN/Wayfarer?) — уточнить"
+    family, model = _GLASSES_MODELS[m.group(1).lower()]
+    if re.search(r'\bgen\s*2\b|\bgen2\b', s):
+        model += ' Gen 2'
+
+    # хвост после модели — цвет/линзы (это ВАРИАНТ, не отдельный товар)
+    tail = s[m.end():]
+    tail = re.sub(r'\bgen\s*[12]\b|\bgen[12]\b|\bmeta\b|\boakley\b|\bray-?ban\b|'
+                  r'\bglasses\b|\bочк\w*\b|\bkylie\b|\bedition\b', ' ', tail, flags=re.I)
+    tail = re.sub(r'^\s*\d{3}\s*/', ' ', tail)          # код цвета Ray-Ban «601 /»
+    tail = re.sub(r'\b1[2-5]\d\b', ' ', tail)           # длина дужки 120/140/145 — спека
+    tail = re.sub(r'\b(?:size|размер[а-я]*)\b', ' ', tail, flags=re.I)  # слово-подпись
+    tail = re.sub(r'[^\w\s/]', ' ', tail)
+    tail = re.sub(r'\s*/\s*', ' / ', tail)
+    tail = re.sub(r'\s+', ' ', tail).strip(' /')
+    # размер оправы (S/M/L/52) выносим в конец единообразно
+    sizes = re.findall(r'\b([SsMmLl]\s*\d{2}|\d{2}|[SsMmLl]|[МмЛл])\b(?!\w)', tail)
+    if sizes:
+        last = sizes[-1].upper().replace(' ', '').replace('М', 'M').replace('Л', 'L')
+        tail = re.sub(r'\s*\b' + re.escape(sizes[-1]) + r'\b\s*$', '', tail).strip(' /')
+        tail = f"{tail} · {last}" if tail else last
+    variant = ' '.join(w.capitalize() if w.islower() else w for w in tail.split()) if tail else ''
+    head = f"{family} {model}"
+    return (f"{head} · {variant}" if variant else head), None
+
+
 def _canon_ipad(low: str):
     """Канон iPad: «iPad Pro 13 M5 · 1TB · Silver · Wi-Fi · Nano».
     Аксессуары (клавиатура/чехол/перо) и невнятное → в спорные."""
@@ -2089,6 +2157,12 @@ def _canonicalize_name(full_name: str, brand: str = ''):
     # Garmin — по бренду (имя часто без слова «garmin»: «TACTI …», «Весы …»)
     if (brand or '').lower() == 'garmin':
         return _canon_garmin_watch(low)
+    # Умные очки Meta (Meta Glasses / Oakley Meta / Ray-Ban Meta)
+    if (brand or '').lower() in ('meta', 'oakley', 'ray-ban') or re.search(
+            r'\bmeta\s+glasses\b|\boakley\s+meta\b|\bmeta\s+oakley\b|\bray-?ban\s+meta\b', low):
+        r = _canon_meta_glasses(low)
+        if r[0] or r[1]:
+            return r
     # Dyson-красота — до case-гарда: у Dyson «(Case)» = комплектный кейс прибора,
     # а не отдельный аксессуар (сам _canon_dyson_beauty решает device/accessory).
     if (brand or '').lower() == 'dyson' and re.search(r'\bh[sdt]\s*\d{2}', low):
@@ -2360,6 +2434,15 @@ _CATEGORY_KEYWORDS = [
                    r'oneplus\s*pad\d*|tab\s+s\d)\b'),
     ("Консоли",    r'\b(playstation|\bps\s*[45]\b|\bps5\b|xbox|nintendo|switch\s+\d?|'
                    r'dualsense|dualshock|steam\s*deck|игров\w*\s+пристав)\b'),
+    # Умные очки Meta: Meta Glasses (Adventurer/Fury/Starfire), Oakley Meta
+    # (HSTN/Vanguard), Ray-Ban Meta (Wayfarer/Skyler/Headliner/Display) —
+    # ходовой товар, отдельный раздел (не «Остальное» и не VR)
+    ("Умные очки", r'\bmeta\s+glasses\b|\boakley\s+meta\b|\bmeta\s+oakley\b|'
+                   r'\bray-?ban\s+meta\b|\bmeta\s+ray-?ban\b|'
+                   r'\bmeta\s+(?:hstn|vanguard|wayfarer|skyler|headliner|blayzer|'
+                   r'scriber|adventurer|fury|starfire|kylie)\b|'
+                   r'\b(?:oakley|ray-?ban)\s+(?:hstn|vanguard|wayfarer|skyler)\b|'
+                   r'\bумн\w*\s+очк\w*|\bsmart\s+glasses\b'),
     # LEGO — игрушки (админская категория, не витрина): поставщики Горбушки
     # торгуют и конструкторами; раньше фаззи-алиасы уносили их в «Крипту»
     ("Игрушки",    r'\blego\b|\bлего\b'),
@@ -2400,8 +2483,8 @@ def _fix_homoglyphs(s: str) -> str:
 # Всё остальное (Крипта, Часы, ТВ, Красота, Климат, Консоли, Акустика, Мониторы,
 # Фото, Игры и т.д.) парсится и видно АДМИНУ (панель + мастер-таблица), но клиенту нет.
 CLIENT_CATEGORIES = {
-    'Телефоны', 'Наушники', 'Умный дом', 'Умные колонки', 'Планшеты',
-    'Ноутбуки', 'Аксессуары', 'Пылесосы', 'Компьютеры',
+    'Телефоны', 'Наушники', 'Умный дом', 'Умные колонки', 'Умные очки',
+    'Планшеты', 'Ноутбуки', 'Аксессуары', 'Пылесосы', 'Компьютеры',
 }
 
 # Консолидация таксономии: мелкие/дублирующие разделы → единый набор
@@ -2452,6 +2535,16 @@ def _quality_verdict(brand, category, full_name, price):
         return "suspicious", "слишком короткое название"
     if not price or price <= 0:
         return "suspicious", "нет цены"
+
+    # Умные очки: свой ранний вердикт — в имени после модели идут цвет и тип
+    # линз («Mahogany / Transition Grey»), общий гейт полноты их не понимает
+    if category == 'Умные очки':
+        if not _GLASSES_RE.search(name):
+            return "suspicious", "очки без модели (Adventurer/Fury/HSTN/Wayfarer?)"
+        lo, hi = _PRICE_RANGES['Умные очки']
+        if not (lo <= price <= hi):
+            return "suspicious", f"цена вне диапазона для очков ({price:,}₽)".replace(",", " ")
+        return "clean", ""
 
     # LEGO: свой ранний вердикт по каталогу Rebrickable (общие правила
     # полноты заточены под электронику и ложно режут названия наборов)
@@ -2526,9 +2619,11 @@ def _quality_verdict(brand, category, full_name, price):
     if brand.lower().startswith('bang') and category == 'Наушники' and not re.search(
             r'h\d{2}|\bhx\b|\bex\b|portal|beosound', base_low):
         return "suspicious", "Bang & Olufsen без модели (H95/HX/EX?)"
-    # Meta делает только Quest/Ray-Ban
-    if brand.lower() == 'meta' and not re.search(r'quest|ray-?ban|oculus', low):
-        return "suspicious", "Meta без Quest/Ray-Ban — мусорное имя"
+    # Meta: реальные линейки — VR (Quest/Oculus) и умные очки (Meta Glasses,
+    # Oakley Meta, Ray-Ban Meta). Прочее под этим брендом — мисдетект.
+    if brand.lower() == 'meta' and not re.search(
+            r'quest|oculus|ray-?ban|oakley|glasses|' + '|'.join(_GLASSES_MODELS), low):
+        return "suspicious", "Meta без известной линейки (Quest/очки) — уточнить"
     # Fifine — микрофоны; всё прочее под этим брендом — мисдетект
     if brand.lower() == 'fifine' and not re.search(r'микрофон|microphone|fifine', low):
         return "suspicious", "не-микрофон под брендом Fifine — бренд спутан"
@@ -2723,6 +2818,10 @@ async def _prepare_markup_items(items, collect_suspicious=False):
             continue
         item['_eff'] = canon or full_name
         item['_cat'] = _reclassify(item.get('category', ''), item['_eff'])
+        # Умные очки: Ray-Ban/Oakley — оправы, производитель один — Meta.
+        # Иначе один товар дублируется под разными брендами.
+        if item['_cat'] == 'Умные очки':
+            item['brand'] = 'Meta'
         # Dyson-красота: прибор (Airwrap/Supersonic/Airstrait) всегда >15000₽,
         # дешевле — это кейс/насадка/подставка → в Аксессуары (надёжный порог по цене)
         if (item.get('brand', '') == 'Dyson' and item['_cat'] == 'Красота'
