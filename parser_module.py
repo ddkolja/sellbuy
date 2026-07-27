@@ -1758,7 +1758,9 @@ def _canon_meta_glasses(low: str):
     Артикулы (W8002/RW4012) и пометки состояния срезаются."""
     if re.search(r'\bcase\b|чехол|кейс|футляр|шнурок|линз[аы]\s+смен', low):
         return None, None                      # → Аксессуары
-    s = re.sub(r'\(([^)]*)\)', r' \1 ', low)   # раскрываем скобки
+    # «paзмep»/«Чepный» — смесь латиницы и кириллицы, чиним до разбора
+    s = _fix_homoglyphs(low).lower()
+    s = re.sub(r'\(([^)]*)\)', r' \1 ', s)     # раскрываем скобки
     s = re.sub(r'\b0*[a-z]{0,2}w?\d{4}\b', ' ', s, flags=re.I)   # артикул W8002/RW4012/0W8001
     s = re.sub(r'вскрыт\w*|распакован\w*|витрин\w*|б/?у\b', ' ', s, flags=re.I)
     s = re.sub(r'\s+', ' ', s).strip()
@@ -1770,25 +1772,67 @@ def _canon_meta_glasses(low: str):
     if re.search(r'\bgen\s*2\b|\bgen2\b', s):
         model += ' Gen 2'
 
-    # хвост после модели — цвет/линзы (это ВАРИАНТ, не отдельный товар)
-    tail = s[m.end():]
+    # хвост после модели — цвет оправы / линзы / размер (ВАРИАНТ товара).
+    # У поставщиков разнобой: «размер S50 (M)», «155 53 Size», «(размер L)»,
+    # «M/L». Приводим к одному виду: «Оправа / Линзы · NN мм».
+    tail = s[m.end():] + ' ' + s[:m.start()]      # артикул/размер бывает и до модели
     tail = re.sub(r'\bgen\s*[12]\b|\bgen[12]\b|\bmeta\b|\boakley\b|\bray-?ban\b|'
                   r'\bglasses\b|\bочк\w*\b|\bkylie\b|\bedition\b', ' ', tail, flags=re.I)
-    tail = re.sub(r'^\s*\d{3}\s*/', ' ', tail)          # код цвета Ray-Ban «601 /»
-    tail = re.sub(r'\b1[2-5]\d\b', ' ', tail)           # длина дужки 120/140/145 — спека
-    tail = re.sub(r'\b(?:size|размер[а-я]*)\b', ' ', tail, flags=re.I)  # слово-подпись
+    tail = re.sub(r'\b\d{3}\s*/\s*\d{3,4}\b|\b\d{3}\s*/', ' ', tail)   # коды «601/7150»
+    tail = re.sub(r'\bautofocus\b|автозатемнени\w*|smart\s+glasses', ' ', tail, flags=re.I)
+
+    # ── размер оправы → миллиметры (единый вид) ──
+    mm = ''
+    m_mm = re.search(r'\b(4[4-9]|5[0-6])\b', tail)          # 44–56 мм = ширина линзы
+    if m_mm:
+        mm = m_mm.group(1)
+    else:                                                    # только буква → мм
+        m_l = re.search(r'\b(?:размер\s*)?([SMLsml]|[МмЛл])\b(?!\s*/\s*[SMLsml])', tail)
+        if m_l:
+            mm = {'S': '50', 'M': '50', 'L': '53', 'М': '50', 'Л': '53'}.get(m_l.group(1).upper(), '')
+    tail = re.sub(r'\b1[2-6]\d\b', ' ', tail)               # длина дужки 150/155 — спека
+    tail = re.sub(r'\b[SMLsml]?\s*(4[4-9]|5[0-6])\b', ' ', tail)   # мм уже забрали (S50/53)
+    tail = re.sub(r'\b(?:size|размер[а-я]*|[pр][aа][зz3][mм][eе][pр]\w*)\b', ' ', tail, flags=re.I)
+    tail = re.sub(r'\b[SMLsml]\s*/\s*[SMLsml]\b|\b[SMLsml]\b|\b[МмЛл]\b(?!\w)', ' ', tail)
+    tail = re.sub(r'\bsmart\b|\bray\b|\bban\b|\bgen\b|\bпод\s+заказ\b', ' ', tail, flags=re.I)
+
+    # ── цвет: оправа / линзы, единые написания ──
     tail = re.sub(r'[^\w\s/]', ' ', tail)
+    tail = re.sub(r'\btransition\b', 'transitions', tail, flags=re.I)
+    tail = re.sub(r'\bgraph\b', 'graphite', tail, flags=re.I)
+    tail = re.sub(r'\bgray\b', 'grey', tail, flags=re.I)
     tail = re.sub(r'\s*/\s*', ' / ', tail)
     tail = re.sub(r'\s+', ' ', tail).strip(' /')
-    # размер оправы (S/M/L/52) выносим в конец единообразно
-    sizes = re.findall(r'\b([SsMmLl]\s*\d{2}|\d{2}|[SsMmLl]|[МмЛл])\b(?!\w)', tail)
-    if sizes:
-        last = sizes[-1].upper().replace(' ', '').replace('М', 'M').replace('Л', 'L')
-        tail = re.sub(r'\s*\b' + re.escape(sizes[-1]) + r'\b\s*$', '', tail).strip(' /')
-        tail = f"{tail} · {last}" if tail else last
-    variant = ' '.join(w.capitalize() if w.islower() else w for w in tail.split()) if tail else ''
-    head = f"{family} {model}"
-    return (f"{head} · {variant}" if variant else head), None
+    # поставщик мог не поставить «/» («Shiny Black Clear») — режем по слову-линзе
+    if '/' not in tail:
+        m_lens = re.search(r'\b(clear|transitions|polar|polarized|gradient|prizm|'
+                           r'g15|photochromic)\b', tail, re.I)
+        if m_lens and m_lens.start() > 0:
+            tail = tail[:m_lens.start()].strip() + ' / ' + tail[m_lens.start():].strip()
+    parts = [p.strip() for p in tail.split('/') if p.strip()]
+
+    # Полнота: всегда нужны цвет оправы и линз; размер — там, где линейка
+    # выпускается в разных размерах (Ray-Ban/Oakley). У Meta Glasses размер один.
+    needs_mm = family == 'Ray-Ban Meta' or model.startswith('HSTN')
+    if len(parts) < 2:
+        return None, "очки: не указаны цвет оправы и линз"
+    if needs_mm and not mm:
+        return None, "очки: не указан размер оправы (мм)"
+
+    frame, lens = parts[0], ' '.join(parts[1:])
+    # порядок слов в линзах у поставщиков разный («Graphite Green Transitions»
+    # = «Transitions Graphite Green») — модификаторы всегда вперёд, иначе дубли
+    _LENS_MOD = ['polarized', 'polar', 'transitions', 'gradient', 'photochromic']
+    lw = lens.lower().split()
+    mods = [m for m in _LENS_MOD if m in lw]
+    rest = [w for w in lw if w not in mods]
+    if mods:
+        lens = ' '.join(mods + rest)
+    cap = lambda t: ' '.join(w.capitalize() if w.islower() else w for w in t.split())
+    variant = f"{cap(frame)} / {cap(lens)}"
+    if mm:
+        variant += f" · {mm} мм"
+    return f"{family} {model} · {variant}", None
 
 
 def _canon_ipad(low: str):
