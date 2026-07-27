@@ -1798,6 +1798,7 @@ def _canon_meta_glasses(low: str):
 
     # ── цвет: оправа / линзы, единые написания ──
     tail = re.sub(r'[^\w\s/]', ' ', tail)
+    tail = re.sub(r'\bsanstone\b', 'sandstone', tail, flags=re.I)   # опечатка поставщика
     tail = re.sub(r'\btransition\b', 'transitions', tail, flags=re.I)
     tail = re.sub(r'\bgraph\b', 'graphite', tail, flags=re.I)
     tail = re.sub(r'\bgray\b', 'grey', tail, flags=re.I)
