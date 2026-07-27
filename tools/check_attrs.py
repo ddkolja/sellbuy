@@ -33,7 +33,8 @@ CHECKS = [
 
 async def main():
     from database import get_parser_items
-    from parser_module import _canonicalize_name, _clean_display
+    from parser_module import (_canonicalize_name, _clean_display,
+                                _quality_verdict, _reclassify)
 
     items = await get_parser_items()
     lost = Counter()
@@ -48,6 +49,9 @@ async def main():
         if noise or not canon:
             continue                       # ушло в карантин — это не потеря
         shown = _clean_display(canon)
+        cat = _reclassify(it.get('category') or '', canon)
+        if _quality_verdict(brand, cat, shown, it.get('our_price') or 50000)[0] != 'clean':
+            continue                       # отсеяно фильтром качества — тоже не потеря
         low_raw, low_shown = raw.lower(), shown.lower()
         for name, pat_raw, pat_canon in CHECKS:
             if re.search(pat_raw, low_raw, re.I) and not re.search(pat_canon, shown, re.I):
