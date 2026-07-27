@@ -1405,6 +1405,10 @@ def _canon_iphone(low: str):
     # «17/17E/Air 17e» — заголовок-раздел приклеился к товару: берём часть
     # после последнего «пакета вариантов бренда» (эвристика: срез по '/')
     low = re.sub(r'\b1[1-7](?:e)?(?:/\s*(?:1[1-7]e?|air|pro|max))+\b', ' ', low)
+    # склейка составных пометок SIM, иначе «2 sim» распадается на токены
+    low = re.sub(r'\b([12])\s*sim\b', r'\1sim', low)
+    low = re.sub(r'\bdual\s*sim\b', 'dualsim', low)
+    low = re.sub(r'\bnano\s*[- ]?\s*sim\b', 'sim', low)
     toks = [_COLOR_TYPOS.get(t, t) for t in low.split()]
     gen = ''
     mods = []      # pro / max / plus / mini
@@ -1437,11 +1441,13 @@ def _canon_iphone(low: str):
         if t in _IPHONE_COLOR_WORDS:
             colors.append(t.capitalize())
             continue
+        # «SIM + eSIM» = физическая + электронная (это РАЗНЫЙ товар с eSIM-only,
+        # раньше вторая пометка затирала первую и физическая SIM пропадала)
         if t in ('esim', 'еsim'):
-            sim = 'eSIM' if sim != 'SIM+eSIM' else sim
+            sim = 'SIM + eSIM' if sim in ('SIM', 'SIM + eSIM') else 'eSIM'
             continue
         if t in ('sim', '1sim', 'nano', 'физ', 'physical'):
-            sim = 'SIM+eSIM' if sim == 'eSIM' else (sim or 'SIM')
+            sim = 'SIM + eSIM' if sim in ('eSIM', 'SIM + eSIM') else (sim or 'SIM')
             continue
         if t in ('2sim', 'dual', 'dualsim'):
             sim = '2 SIM'
@@ -1717,8 +1723,9 @@ def _canon_garmin_watch(low: str):
         if len(colors) >= 2:
             break
 
+    conn = 'LTE' if re.search(r'\blte\b', s) else ''   # версия со связью — дороже
     core = re.sub(r'\s+', ' ', f"Garmin {line} {num}{pro}{gen if line in ('MARQ','Epix') else ''}").strip()
-    tail = ' '.join(p for p in [size, ' '.join(eds), ' '.join(colors)] if p)
+    tail = ' '.join(p for p in [size, ' '.join(eds), ' '.join(colors), conn] if p)
     return (f"{core} · {tail}" if tail else core), None
 
 
@@ -2093,8 +2100,26 @@ def _canon_macbook(low: str):
     m = re.search(r'\bm\s*([1-5])', low)
     chip = f" M{m.group(1)}" if m else ''
     tier = ' Max' if chip_max else (' Pro' if chip_pro else '')
-    st = re.search(r'\b([1-8])\s*tb\b', low) or re.search(r'\b(\d{3,4})\s*gb\b', low)
-    storage = (st.group(1) + ('TB' if 'tb' in st.group(0) else 'GB')) if st else ''
+    # ОЗУ и накопитель — разные вещи и обе влияют на цену. RAM у Mac: 8–128 ГБ,
+    # накопитель: от 256 ГБ до 8 ТБ. Раньше бралось одно число и RAM пропадала.
+    ram = ''
+    ssd = ''
+    m_pair = re.search(r'\b(\d{1,3})\s*/\s*(\d{3,4})\s*(?:gb|гб)\b', low)   # «16/256GB»
+    if m_pair and int(m_pair.group(1)) <= 128:
+        ram, ssd = f"{m_pair.group(1)}GB", f"{m_pair.group(2)}GB"
+    for m_v in re.finditer(r'\b(\d{1,4})\s*(tb|тб|gb|гб)\b', low):
+        val, unit = int(m_v.group(1)), m_v.group(2)
+        if unit in ('tb', 'тб'):
+            ssd = f"{val}TB"
+        elif val >= 256:
+            if not ssd:
+                ssd = f"{val}GB"
+        elif val in (8, 16, 18, 24, 32, 36, 48, 64, 96, 128):
+            if not ram:
+                ram = f"{val}GB"
+    storage = ' / '.join(x for x in (ram, ssd) if x)
+    m_w = re.search(r'\b(\d{2,3})\s*w\b', low)     # блок питания в комплекте (35W/70W/96W)
+    power = f"{m_w.group(1)}W" if m_w else ''
     color = ''
     for c in _MAC_COLORS:
         if c in low:
@@ -2104,7 +2129,7 @@ def _canon_macbook(low: str):
     if not size or not chip:
         return None, "MacBook неполный (нужны размер экрана и чип M-серии)"
     head = f"MacBook {line} {size}{chip}{tier}".replace('  ', ' ').strip()
-    return ' '.join(p for p in [head, storage, color] if p), None
+    return ' '.join(p for p in [head, storage, power, color] if p), None
 
 
 def _canon_mac(low: str):
@@ -2650,6 +2675,12 @@ def _quality_verdict(brand, category, full_name, price):
             return "suspicious", f"мешанина брендов: «{tok}» под «{brand}»"
     if 'starlink' in low:
         return "suspicious", "Starlink — не профиль магазина"
+    # Поставщик слил несколько товаров в одну строку («42 и 47 мм, все цвета»,
+    # «128GB USB Type-C» у часов) — конкретный товар отсюда не собрать
+    if re.search(r'\d+\s*и\s*\d+\s*(?:мм|mm)|все\s+цвета|\bвсе\s+размеры', low):
+        return "suspicious", "в одной строке несколько товаров — разделить"
+    if re.search(r'\bwatch\b', low) and re.search(r'\b\d{2,4}\s*(?:gb|гб)\b', low):
+        return "suspicious", "часы с объёмом памяти — контаминация (флешка/кабель?)"
 
     # Пылесос Dreame H-серии, misdetect как Realme (H12 GT и т.п.)
     if brand.lower() == 'realme' and re.search(r'\bh\d{2}\b', low):
