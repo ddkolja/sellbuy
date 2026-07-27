@@ -389,10 +389,14 @@ def _sync_write_sheets(items, sheet_id, export_type, creds):
                 _fmt_date(item.get('updated_at', now_str)),
             ] for item in items]
         elif export_type == 'markup':
-            headers = [['Раздел', 'Бренд', 'Товар', 'Входная цена', 'Наша цена']]
+            # «Позиция» = карточка товара (модель), «Товар» = конкретный вариант
+            # (цвет/память/размер). Бот строит меню по «Позиции», а варианты
+            # показывает внутри неё — иначе каждый цвет становится позицией.
+            headers = [['Раздел', 'Бренд', 'Позиция', 'Товар', 'Входная цена', 'Наша цена']]
             rows = [[
                 c(item.get('category', '')),
                 c(item.get('brand', '')),
+                c(_product_base(item.get('full_name', ''), item.get('brand', ''))),
                 c(item.get('full_name', '')),
                 item.get('supplier_price', 0),
                 item.get('our_price', 0),
@@ -2288,6 +2292,10 @@ def _clean_display(name: str) -> str:
     # все эмодзи/пиктограммы
     s = re.sub(r'[\U0001F000-\U0001FAFF\U00002190-\U000027BF\U00002B00-\U00002BFF'
                r'\U0000FE00-\U0000FE0F\U00002600-\U000026FF✅☑️➡]', ' ', s)
+    # родовое тип-слово в начале («Планшет Huawei MatePad …») — не часть имени
+    s = re.sub(r'^\s*(планшет|смартфон|телефон|ноутбук|моноблок|наушники|гарнитура|'
+               r'колонка|пылесос|робот-?пылесос|часы|очки|конструктор)\s+',
+               '', s, flags=re.I)
     # склейка латиница↔кириллица без пробела (Goldбез, Blackбeз)
     s = re.sub(r'([A-Za-z])([А-Яа-яЁё])', r'\1 \2', s)
     s = re.sub(r'([А-Яа-яЁё])([A-Za-z])', r'\1 \2', s)
