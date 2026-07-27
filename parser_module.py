@@ -969,6 +969,8 @@ def _product_base(full_name: str, brand: str = '') -> str:
     n = re.sub(r'\+', ' ', n)                                       # одиночный «+»
     n = re.sub(r'(?<!\d)/\s*\d[\d.,/]*', ' ', n)                    # хвост «/2.700/3.000» (цены), «/2»
     n = re.sub(r'\bef-[a-z0-9]{4,}\b', ' ', n, flags=re.I)          # SKU чехлов Samsung (EF-XS928CT)
+    n = re.sub(r'\bnp\d{3}[a-z]{2,}-?[a-z0-9]*\b', ' ', n, flags=re.I)  # артикул ноутбуков Samsung
+    n = re.sub(r'\bep-t[a-z]?\d{3,}\w*\b', ' ', n, flags=re.I)     # артикул зарядок Samsung
     n = re.sub(r'\be5\d{2}a\b', ' ', n, flags=re.I)                 # SKU наушников OnePlus (E513A)
     n = re.sub(r'\bmn\d{3}\b', ' ', n, flags=re.I)                  # SKU Apple TV (MN893)
     n = re.sub(r'[^\w\s+.-]', ' ', n)   # слэш тоже мусор («/Кабель» ломал дедуп)
@@ -1062,6 +1064,10 @@ def _product_base(full_name: str, brand: str = '') -> str:
     if brand and brand.lower() == 'sony' and n.lower().startswith('pulse'):
         n = 'Sony ' + n
 
+    # B&O пишут и «Bang & Olufsen Beoplay H95», и «Beoplay H95» — один товар
+    if brand and brand.lower().startswith('bang'):
+        n = re.sub(r'^bang\s*&?\s*olufsen\s+', '', n, flags=re.I)
+
     # Bang & Olufsen: «Bang H95» = «Beoplay H95» (огрызок бренда как префикс)
     if brand and brand.lower().startswith('bang'):
         n = re.sub(r'^bang\b', 'Beoplay', n, flags=re.I)
@@ -1087,6 +1093,7 @@ def _product_base(full_name: str, brand: str = '') -> str:
     # Nothing: внутренние SKU (B171) — не модель
     if brand and brand.lower() == 'nothing':
         n = re.sub(r'\bb\d{3}\b', ' ', n, flags=re.I)
+        n = re.sub(r'\bear\s+a\b', 'Ear (a)', n, flags=re.I)   # офиц. Nothing Ear (a)
         n = re.sub(r'\s+', ' ', n).strip()
 
     # Dyson: внутренние коды SV/DS — не модель («V8 SV25» = «V8»)
@@ -2231,6 +2238,9 @@ def _canonicalize_name(full_name: str, brand: str = ''):
     # Поставщик слил несколько товаров в одну строку — конкретный товар не собрать
     if re.search(r'\d+\s*и\s*\d+\s*(?:мм|mm)|все\s+цвета|все\s+размеры', low):
         return None, "в одной строке несколько товаров — разделить"
+    # «увлажнитель V15 Detect» — в одной строке климат и пылесос
+    if re.search(r'увлажнител\w*|очистител\w*\s+воздуха', low) and re.search(r'\bv\d{1,2}\b', low):
+        return None, "контаминация: климат-техника и пылесос в одном имени"
     # Часы с объёмом памяти — контаминация (в имя затесалась флешка/кабель)
     if re.search(r'\bwatch\b', low) and re.search(r'\b\d{2,4}\s*(?:gb|гб)\b', low):
         return None, "часы с объёмом памяти — контаминация"
@@ -2368,10 +2378,18 @@ def _clean_display(name: str) -> str:
     # все эмодзи/пиктограммы
     s = re.sub(r'[\U0001F000-\U0001FAFF\U00002190-\U000027BF\U00002B00-\U00002BFF'
                r'\U0000FE00-\U0000FE0F\U00002600-\U000026FF✅☑️➡]', ' ', s)
+    # внутренние коды Dyson (SV25/DS60) — не для клиента, из-за них дубли карточек
+    s = re.sub(r'\b(?:sv|ds)\d{2,3}\b', ' ', s, flags=re.I)
+    # дублирующий префикс бренда: «Bang & Olufsen Beoplay H95» = «Beoplay H95»
+    s = re.sub(r'^\s*bang\s*&?\s*olufsen\s+(?=beoplay)', '', s, flags=re.I)
+    # цвет/исполнение в скобках — то же, что без скобок: «H95 (Navy)» = «H95 Navy»
+    s = re.sub(r'\(([^()]{2,40})\)', r' \1 ', s)
     # родовое тип-слово в начале («Планшет Huawei MatePad …») — не часть имени
     s = re.sub(r'^\s*(планшет|смартфон|телефон|ноутбук|моноблок|наушники|гарнитура|'
-               r'колонка|пылесос|робот-?пылесос|часы|очки|конструктор)\s+',
+               r'колонка|пылесос|робот-?пылесос|часы|очки|конструктор|'
+               r'насадки?|расческа|расчёска|щетка|щётка|кейс|чехол)\s+(?=\S)',
                '', s, flags=re.I)
+    s = re.sub(r'^\s*для\s+(?=[A-ZА-Я])', '', s)         # «для Dyson Жесткая…» → «Dyson …»
     # склейка латиница↔кириллица без пробела (Goldбез, Blackбeз)
     s = re.sub(r'([A-Za-z])([А-Яа-яЁё])', r'\1 \2', s)
     s = re.sub(r'([А-Яа-яЁё])([A-Za-z])', r'\1 \2', s)
@@ -2428,7 +2446,9 @@ def _normalize_group_key(full_name: str) -> str:
     s = re.sub(r'\bair\s*pods\b', 'airpods', s)
     s = re.sub(r'\bair\s*tag\b', 'airtag', s)
     s = re.sub(r'[()\[\]]', ' ', s)          # скобки → пробел: "4 (2024)" ~ "4 2024"
-    s = re.sub(r'[^\w\s]', '', s)             # прочая пунктуация
+    s = re.sub(r'[^\w\s]', ' ', s)            # пунктуация → пробел, а не склейка
+    s = re.sub(r'\badvance\b', 'advanced', s)  # опечатка поставщика
+    s = re.sub(r'\b(uk|eu|us|ru|cn|hk|global)\b', ' ', s)   # регион — не часть имени
     s = re.sub(r'\s+', ' ', s).strip()
     return s
 
@@ -2460,7 +2480,8 @@ _CATEGORY_KEYWORDS = [
     ("Красота",    r'\b(airwrap|supersonic|corrale|фен\b|фены\b|стайлер\w*|'
                    r'выпрямител\w*|плойк\w*|триммер\w*|эпилятор\w*|'
                    r'машинк\w*\s+для\s+стрижк|бритв\w*|hair\s?dryer)\b'),
-    ("Пылесосы",   r'\b(пылесос\w*|vacuum|roborock|roidmi|dreame|deerma|'
+    ("Пылесосы",   r'^\s*v\d{1,2}\b|\bdyson\s+v\d{1,2}\b|'
+                   r'\b(пылесос\w*|vacuum|roborock|roidmi|dreame|deerma|'
                    r'dyson\s+v\d|dyson\s+wash|dyson\s+cy\d|pencil\s*vac|'
                    r'dyson\s+pencil|автопылесос\w*)\b'),
     ("Климатическая техника", r'\bdyson\s+(?:ph|hp|tp|am|bp|hj|hu|sp)\d\w*|'
@@ -2681,6 +2702,9 @@ def _quality_verdict(brand, category, full_name, price):
             return "suspicious", f"мешанина брендов: «{tok}» под «{brand}»"
     if 'starlink' in low:
         return "suspicious", "Starlink — не профиль магазина"
+    if category == 'Телефоны' and re.search(
+            r'photography\s*kit|\bkit\b|фотокомплект|комплект\s+фото', low):
+        return "suspicious", "фото-комплект/набор — не телефон"
 
     # Пылесос Dreame H-серии, misdetect как Realme (H12 GT и т.п.)
     if brand.lower() == 'realme' and re.search(r'\bh\d{2}\b', low):
@@ -2902,6 +2926,16 @@ async def _prepare_markup_items(items, collect_suspicious=False):
             continue
         item['_eff'] = canon or full_name
         item['_cat'] = _reclassify(item.get('category', ''), item['_eff'])
+        # Бренд по производителю устройства, а не по процессору внутри:
+        # «Samsung Galaxy Book … Core Ultra 7» — это Samsung, не Intel
+        _low_eff = item['_eff'].lower()
+        for _mk, _real in (('galaxy book', 'Samsung'), ('macbook', 'Apple'),
+                           ('thinkpad', 'Lenovo'), ('ideapad', 'Lenovo'),
+                           ('zenbook', 'ASUS'), ('vivobook', 'ASUS'),
+                           ('matebook', 'Huawei'), ('megabook', 'TECNO')):
+            if _mk in _low_eff and item.get('brand') != _real:
+                item['brand'] = _real
+                break
         # Умные очки: Ray-Ban/Oakley — оправы, производитель один — Meta.
         # Иначе один товар дублируется под разными брендами.
         if item['_cat'] == 'Умные очки':
@@ -2937,6 +2971,33 @@ async def _prepare_markup_items(items, collect_suspicious=False):
             clean.append(row)
         else:
             suspicious.append({**row, 'reason': reason})
+
+    # ── Контроль на уровне КАРТОЧКИ товара ───────────────────────────────
+    # Внутри одной позиции цены отличаются максимум в разы из-за памяти.
+    # Цена сильно ниже медианы = чужой товар или ошибка прайса (флагман за
+    # 8 000 ₽). Плюс убираем дубли с одинаковым видимым именем.
+    from statistics import median
+    cards = defaultdict(list)
+    for row in clean:
+        cards[(row['brand'], row['category'],
+               _product_base(row['full_name'], row['brand']))].append(row)
+
+    filtered, seen_names = [], set()
+    for (brand, category, base), rows in cards.items():
+        prices = [r['our_price'] for r in rows if r['our_price']]
+        med = median(prices) if prices else 0
+        for r in rows:
+            key = (brand, category, _normalize_group_key(r['full_name']))
+            if key in seen_names:                      # дубль отображаемого имени
+                continue
+            if med and r['our_price'] and r['our_price'] < med * 0.4 and len(prices) >= 3:
+                suspicious.append({**r, 'reason':
+                    f"цена выпадает из карточки «{base}» "
+                    f"({r['our_price']:,}₽ при медиане {int(med):,}₽)".replace(",", " ")})
+                continue
+            seen_names.add(key)
+            filtered.append(r)
+    clean = filtered
 
     clean.sort(key=lambda x: (x['category'], x['brand'], x['full_name']))
     if collect_suspicious:
