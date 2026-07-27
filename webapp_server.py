@@ -263,6 +263,88 @@ async def api_client_categories_post(request: web.Request) -> web.Response:
                                  headers=cors_headers())
 
 
+PHOTOS_DIR = Path(__file__).resolve().parent / "product_photos"
+PHOTO_BASE_URL = "https://sellbuybot.dieza.net/photos/"
+
+
+async def api_product_photos(request: web.Request) -> web.Response:
+    """GET /api/product-photos — {'бренд|позиция': url} для панели."""
+    from database import get_product_photos
+    photos = await get_product_photos()
+    return web.json_response(
+        {k: PHOTO_BASE_URL + v for k, v in photos.items()}, headers=cors_headers())
+
+
+async def api_product_photo_upload(request: web.Request) -> web.Response:
+    """POST /api/product-photo — multipart: file + brand/position/category."""
+    from database import set_product_photo
+    try:
+        reader = await request.multipart()
+        fields, blob, ext = {}, b'', '.jpg'
+        while True:
+            part = await reader.next()
+            if part is None:
+                break
+            if part.name == 'file':
+                fname = (part.filename or '').lower()
+                for e in ('.jpg', '.jpeg', '.png', '.webp'):
+                    if fname.endswith(e):
+                        ext = e
+                blob = await part.read(decode=False)
+            else:
+                fields[part.name] = (await part.read()).decode('utf-8')
+
+        brand = (fields.get('brand') or '').strip()
+        position = (fields.get('position') or '').strip()
+        category = (fields.get('category') or '').strip()
+        color = (fields.get('color') or '').strip()
+        if not brand or not position or not blob:
+            return web.json_response({'ok': False, 'error': 'нет файла или позиции'},
+                                     status=400, headers=cors_headers())
+        if len(blob) > 8 * 1024 * 1024:
+            return web.json_response({'ok': False, 'error': 'файл больше 8 МБ'},
+                                     status=400, headers=cors_headers())
+
+        PHOTOS_DIR.mkdir(exist_ok=True)
+        digest = hashlib.md5(f"{brand}|{position}|{color}".encode()).hexdigest()[:16]
+        filename = f"{digest}{ext}"
+        (PHOTOS_DIR / filename).write_bytes(blob)
+        await set_product_photo(brand, position, category, filename, color)
+        return web.json_response({'ok': True, 'url': PHOTO_BASE_URL + filename},
+                                 headers=cors_headers())
+    except Exception as e:
+        logger.error(f"api_product_photo_upload: {e}")
+        return web.json_response({'ok': False, 'error': str(e)}, status=500,
+                                 headers=cors_headers())
+
+
+async def api_product_photo_delete(request: web.Request) -> web.Response:
+    """DELETE /api/product-photo?brand=…&position=… — убрать фото у позиции."""
+    from database import delete_product_photo
+    brand = request.query.get('brand', '').strip()
+    position = request.query.get('position', '').strip()
+    color = request.query.get('color', '').strip()
+    fname = await delete_product_photo(brand, position, color)
+    if fname:
+        try:
+            (PHOTOS_DIR / fname).unlink(missing_ok=True)
+        except Exception:
+            pass
+    return web.json_response({'ok': True}, headers=cors_headers())
+
+
+async def serve_photo(request: web.Request) -> web.Response:
+    """GET /photos/{filename} — отдаёт фото товара (публично: его тянет Telegram)."""
+    name = request.match_info.get('filename', '')
+    path = (PHOTOS_DIR / name).resolve()
+    if PHOTOS_DIR.resolve() not in path.parents or not path.is_file():
+        raise web.HTTPNotFound()
+    ctype = {'.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png',
+             '.webp': 'image/webp'}.get(path.suffix.lower(), 'application/octet-stream')
+    return web.Response(body=path.read_bytes(), content_type=ctype,
+                        headers={'Cache-Control': 'public, max-age=86400'})
+
+
 async def api_dict(request: web.Request) -> web.Response:
     """GET /api/dict — словарь распознавания (бренды → категории → продукты)."""
     try:
@@ -2187,6 +2269,10 @@ async def run_webapp_server(bot_instance=None, userbot_instance=None):
     app.router.add_get("/api/categories", api_categories)
     app.router.add_get("/api/client-categories", api_client_categories_get)
     app.router.add_post("/api/client-categories", api_client_categories_post)
+    app.router.add_get("/api/product-photos", api_product_photos)
+    app.router.add_post("/api/product-photo", api_product_photo_upload)
+    app.router.add_delete("/api/product-photo", api_product_photo_delete)
+    app.router.add_get("/photos/{filename}", serve_photo)
     app.router.add_get("/api/radar/{user_id}", api_radar_settings)
     app.router.add_post("/api/radar/save", api_radar_save)
     app.router.add_get("/api/radar/presets/{user_id}", api_presets_list)

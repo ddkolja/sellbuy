@@ -2288,6 +2288,16 @@ async def get_admin_log_recent(limit: int = 20) -> list:
 async def init_parser_tables():
     async with aiosqlite.connect(DB) as db:
         await db.executescript("""
+        CREATE TABLE IF NOT EXISTS product_photos (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            brand TEXT NOT NULL,
+            position TEXT NOT NULL,
+            color TEXT DEFAULT '',
+            category TEXT DEFAULT '',
+            filename TEXT NOT NULL,
+            updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(brand, position, color)
+        );
         CREATE TABLE IF NOT EXISTS parser_sources (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             chat_id INTEGER UNIQUE,
@@ -3239,3 +3249,48 @@ async def check_recent_duplicate(sender_id: int, msg_type: str, raw_text: str, w
         )
         row = await cursor.fetchone()
         return bool(row)
+
+
+# ═══════════════════════════════════════════════════════════
+# ФОТО ПОЗИЦИЙ (загружаются админом в панели)
+# ═══════════════════════════════════════════════════════════
+
+async def set_product_photo(brand: str, position: str, category: str, filename: str,
+                            color: str = '') -> bool:
+    """Фото карточки товара. Ключ — бренд+позиция+цвет: телефон одной модели
+    выглядит одинаково при любой памяти, различается только цветом."""
+    async with aiosqlite.connect(DB) as db:
+        await db.execute(
+            "INSERT INTO product_photos (brand, position, color, category, filename, updated_at)"
+            " VALUES (?,?,?,?,?,?)"
+            " ON CONFLICT(brand, position, color) DO UPDATE SET"
+            " filename=excluded.filename, category=excluded.category,"
+            " updated_at=excluded.updated_at",
+            (brand, position, color, category, filename, datetime.now().isoformat()),
+        )
+        await db.commit()
+        return True
+
+
+async def delete_product_photo(brand: str, position: str, color: str = '') -> str:
+    """Отвязать фото. Возвращает имя файла (чтобы удалить с диска) или ''."""
+    async with aiosqlite.connect(DB) as db:
+        cursor = await db.execute(
+            "SELECT filename FROM product_photos WHERE brand=? AND position=? AND color=?",
+            (brand, position, color),
+        )
+        row = await cursor.fetchone()
+        await db.execute(
+            "DELETE FROM product_photos WHERE brand=? AND position=? AND color=?",
+            (brand, position, color)
+        )
+        await db.commit()
+        return row[0] if row else ''
+
+
+async def get_product_photos() -> dict:
+    """{'бренд|позиция': 'имя_файла'} — для панели и экспорта."""
+    async with aiosqlite.connect(DB) as db:
+        cursor = await db.execute(
+            "SELECT brand, position, color, filename FROM product_photos")
+        return {f"{r[0]}|{r[1]}|{r[2] or ''}": r[3] for r in await cursor.fetchall()}

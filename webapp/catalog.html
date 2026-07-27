@@ -15,6 +15,7 @@
   .var-line { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px dashed var(--border); font-size: 13px; }
   .var-line:last-child { border-bottom: none; }
   .var-price { font-weight: 700; white-space: nowrap; }
+  .ph-thumb { width:38px;height:38px;object-fit:cover;border-radius:6px;cursor:pointer;vertical-align:middle }
   .chev { display: inline-block; transition: transform .15s; color: var(--hint); }
   .open .chev { transform: rotate(90deg); }
 </style>
@@ -52,7 +53,7 @@
     <div class="muted small" id="meta" style="margin-bottom:8px"></div>
     <div class="table-wrap">
       <table class="tbl">
-        <thead><tr><th>Продукт</th><th>Категория</th><th>Вариантов</th><th>Цена</th></tr></thead>
+        <thead><tr><th>Продукт</th><th>Категория</th><th>Вариантов</th><th>Цена</th><th>Фото</th></tr></thead>
         <tbody id="catalog-body"><tr><td colspan="4"><div class="skeleton" style="height:16px"></div></td></tr></tbody>
       </table>
     </div>
@@ -85,6 +86,7 @@
     <div id="dict-body"><div class="empty-state">Загрузка…</div></div>
   </div>
 
+  <input type="file" id="photo-input" accept="image/*" style="display:none">
 </main>
 <script src="/static/app.js"></script>
 <script>
@@ -117,6 +119,7 @@ async function load(force) {
     <tr><td><b>${SB.esc(c.name)}</b></td><td>${SB.fmt(c.count)}</td>
     <td><a class="small" href="#" onclick="pickCat('${SB.esc(c.name)}');return false">показать →</a></td></tr>`).join('');
 
+  await loadPhotos();
   renderCatalog(DATA.catalog, DATA.matched);
   loadClientCats();
 }
@@ -153,23 +156,111 @@ async function saveClientCats() {
   } catch (e) { st.textContent = 'ошибка сохранения'; }
 }
 
+
+// Вариант → {цвет, характеристика}: память и SIM — характеристики, остальное цвет
+function splitVariant(position, fullName) {
+  let tail = fullName || '';
+  if (position && tail.toLowerCase().startsWith(position.toLowerCase())) tail = tail.slice(position.length);
+  tail = tail.replace(/^[\s·\-—,]+/, '').trim();
+  if (tail.includes('/')) {
+    const [h, ...r] = tail.split('/');
+    return { color: h.replace(/[·\s]+$/, '').trim(), spec: r.join('/').replace(/^[·\s]+/, '').trim() };
+  }
+  const specs = [];
+  const mMem = tail.match(/\b\d+\/\d+\s*[GT]B\b|\b\d+\s*[GT]B\b/i);
+  if (mMem) { specs.push(mMem[0].replace(/\s/g, '')); tail = tail.replace(mMem[0], ' '); }
+  const mSim = tail.match(/\b(e[- ]?SIM|Dual\s*SIM|Nano[- ]?SIM|SIM)\b/i);
+  if (mSim) { specs.push(/e/i.test(mSim[0][0]) ? 'eSIM' : 'SIM'); tail = tail.replace(mSim[0], ' '); }
+  tail = tail.replace(/\s+/g, ' ').replace(/^[·\s\-—,]+|[·\s\-—,]+$/g, '').trim();
+  if (specs.length) return { color: tail, spec: specs.join(' · ') };
+  if (tail.includes('·')) { const [h, ...r] = tail.split('·'); return { color: h.trim(), spec: r.join('·').trim() }; }
+  return { color: tail, spec: '' };
+}
+
 function renderCatalog(prods, matched) {
+  CUR_PRODS = prods;
   document.getElementById('meta').textContent =
     `Показано ${prods.length}${matched>prods.length?' из '+SB.fmt(matched):''} продуктов`;
   document.getElementById('catalog-body').innerHTML = prods.map((p, i) => {
     const price = p.price_min === p.price_max ? SB.fmt(p.price_min)+'₽'
                 : SB.fmt(p.price_min)+'–'+SB.fmt(p.price_max)+'₽';
-    const vars = p.variants.map(v =>
-      `<div class="var-line"><span>${SB.esc(v.full_name)}</span><span class="var-price">${SB.fmt(v.our_price)}₽</span></div>`
-    ).join('');
+    const groups = {};
+    p.variants.forEach(v => {
+      const g = splitVariant(p.product, v.full_name);
+      (groups[g.color] = groups[g.color] || []).push({ spec: g.spec, price: v.our_price });
+    });
+    const vars = Object.keys(groups).sort().map(color => {
+      const ph = PHOTOS[p.brand + '|' + p.product + '|' + color];
+      const btn = ph
+        ? `<img src="${ph}" class="ph-thumb" style="width:26px;height:26px" onclick="event.stopPropagation();pickPhoto(${i},'${SB.esc(color)}')" title="Заменить фото цвета">`
+        : `<button class="btn sm secondary" style="padding:1px 6px" onclick="event.stopPropagation();pickPhoto(${i},'${SB.esc(color)}')" title="Фото для цвета">📷</button>`;
+      const lines = groups[color].map(x =>
+        `<div class="var-line"><span>${SB.esc(x.spec || '—')}</span><span class="var-price">${SB.fmt(x.price)}₽</span></div>`
+      ).join('');
+      return `<div style="margin:8px 0 2px"><b>${SB.esc(color || '—')}</b> ${btn}</div>${lines}`;
+    }).join('');
+    const key = p.brand + '|' + p.product + '|';
+    const url = PHOTOS[key];
+    const thumb = url
+      ? `<img src="${url}" class="ph-thumb" onclick="event.stopPropagation();pickPhoto(${i})" title="Заменить фото">`
+      : `<button class="btn sm secondary" onclick="event.stopPropagation();pickPhoto(${i})" title="Добавить фото">📷</button>`;
+    const del = url
+      ? `<button class="btn sm secondary" onclick="event.stopPropagation();dropPhoto(${i})" title="Удалить фото">✕</button>` : '';
     return `<tr class="prod-row" onclick="toggle(${i})" id="pr-${i}">
         <td><span class="chev">▶</span> <b>${SB.esc(p.product)}</b></td>
         <td><span class="badge neutral">${SB.esc(p.category)}</span></td>
         <td>${p.variant_count}</td>
         <td><b>${price}</b></td>
+        <td style="white-space:nowrap" id="ph-${i}">${thumb} ${del}</td>
       </tr>
-      <tr class="variants hidden" id="vr-${i}"><td colspan="4"><div class="var-inner">${vars}</div></td></tr>`;
-  }).join('') || '<tr><td colspan="4" class="muted">Ничего не найдено</td></tr>';
+      <tr class="variants hidden" id="vr-${i}"><td colspan="5"><div class="var-inner">${vars}</div></td></tr>`;
+  }).join('') || '<tr><td colspan="5" class="muted">Ничего не найдено</td></tr>';
+}
+
+// ── Фото позиций ────────────────────────────────────────────
+let PHOTOS = {}, CUR_PRODS = [];
+
+async function loadPhotos() {
+  try { PHOTOS = await SB.api('/api/product-photos'); } catch (e) { PHOTOS = {}; }
+}
+
+function pickPhoto(i, color) {
+  color = color || '';
+  const p = CUR_PRODS[i];
+  const inp = document.getElementById('photo-input');
+  inp.onchange = async () => {
+    const f = inp.files[0];
+    if (!f) return;
+    const fd = new FormData();
+    fd.append('file', f);
+    fd.append('brand', p.brand);
+    fd.append('position', p.product);
+    fd.append('category', p.category);
+    fd.append('color', color);
+    const cell = document.getElementById('ph-' + i);
+    if (cell) cell.textContent = '⏳';
+    try {
+      const r = await SB.api('/api/product-photo', { method: 'POST', body: fd });
+      PHOTOS[p.brand + '|' + p.product + '|' + color] = r.url + '?t=' + Date.now();
+      renderCatalog(CUR_PRODS, CUR_PRODS.length);
+      SB.toast('Фото сохранено');
+    } catch (e) { SB.toast('Ошибка загрузки', 'error'); }
+    inp.value = '';
+  };
+  inp.click();
+}
+
+async function dropPhoto(i, color) {
+  color = color || '';
+  const p = CUR_PRODS[i];
+  try {
+    await SB.api('/api/product-photo?brand=' + encodeURIComponent(p.brand) +
+                 '&position=' + encodeURIComponent(p.product) +
+                 '&color=' + encodeURIComponent(color), { method: 'DELETE' });
+    delete PHOTOS[p.brand + '|' + p.product + '|' + color];
+    renderCatalog(CUR_PRODS, CUR_PRODS.length);
+    SB.toast('Фото удалено');
+  } catch (e) { SB.toast('Не удалось удалить', 'error'); }
 }
 
 function toggle(i) {
