@@ -879,6 +879,10 @@ _MODEL_MODIFIERS = {
     'studio', 'liberty', 'motion', 'monitor', 'motif', 'momentum', 'middleton',
     'woburn', 'stanmore', 'acton', 'kilburn', 'willen', 'tufton', 'stockwell',  # Marshall
     'airwrap', 'supersonic', 'airstrait',  # линейки Dyson-красоты
+    # комплектации пылесосов — это РАЗНЫЕ товары (разный набор насадок)
+    'absolute', 'advanced', 'cyclone', 'animal', 'motorhead', 'complete',
+    'origin', 'detect', 'submarine', 'fluffy', 'allergy', 'total', 'extra',
+    'gen5detect', 'outsize', 'slim', 'plus',
     'станция', 'лайт', 'мини', 'макс', 'миди', 'дуо', 'стрит', 'про', 'хаб',  # Яндекс.Станции
     'boombo', 'encore', 'partybo', 'датчик', 'движения', 'открытия', 'протечки',
     'климата', 'выключатель', 'лампа', 'эмби', 'камера', 'ip',  # Яндекс умный дом
@@ -1097,6 +1101,8 @@ def _product_base(full_name: str, brand: str = '') -> str:
         n = re.sub(r'\s+', ' ', n).strip()
 
     # Dyson: внутренние коды SV/DS — не модель («V8 SV25» = «V8»)
+    if brand and brand.lower() == 'dyson' and re.match(r'^(?:v|gen)\d', n, re.I):
+        n = 'Dyson ' + n
     if brand and brand.lower() == 'dyson':
         n = re.sub(r'\b(?:sv|ds)\d{2,3}\b', ' ', n, flags=re.I)
         n = re.sub(r'\s+', ' ', n).strip()
@@ -2238,6 +2244,9 @@ def _canonicalize_name(full_name: str, brand: str = ''):
     # Поставщик слил несколько товаров в одну строку — конкретный товар не собрать
     if re.search(r'\d+\s*и\s*\d+\s*(?:мм|mm)|все\s+цвета|все\s+размеры', low):
         return None, "в одной строке несколько товаров — разделить"
+    # «Black / Chestnut / Gold Tone / Navy» — перечисление цветов в одной строке
+    if len(re.findall(r'/', low)) >= 3 and not re.search(r'\d\s*/\s*\d', low):
+        return None, "перечисление нескольких цветов в одной строке" 
     # «увлажнитель V15 Detect» — в одной строке климат и пылесос
     if re.search(r'увлажнител\w*|очистител\w*\s+воздуха', low) and re.search(r'\bv\d{1,2}\b', low):
         return None, "контаминация: климат-техника и пылесос в одном имени"
@@ -2380,6 +2389,8 @@ def _clean_display(name: str) -> str:
                r'\U0000FE00-\U0000FE0F\U00002600-\U000026FF✅☑️➡]', ' ', s)
     # внутренние коды Dyson (SV25/DS60) — не для клиента, из-за них дубли карточек
     s = re.sub(r'\b(?:sv|ds)\d{2,3}\b', ' ', s, flags=re.I)
+    # у Dyson часть прайсов без имени бренда: «V8 Absolute» → «Dyson V8 Absolute»
+    s = re.sub(r'^\s*(?=(?:V|Gen)\d)', 'Dyson ', s)
     # дублирующий префикс бренда: «Bang & Olufsen Beoplay H95» = «Beoplay H95»
     s = re.sub(r'^\s*bang\s*&?\s*olufsen\s+(?=beoplay)', '', s, flags=re.I)
     # цвет/исполнение в скобках — то же, что без скобок: «H95 (Navy)» = «H95 Navy»
