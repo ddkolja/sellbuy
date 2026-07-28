@@ -2389,6 +2389,8 @@ def _clean_display(name: str) -> str:
                r'\U0000FE00-\U0000FE0F\U00002600-\U000026FF✅☑️➡]', ' ', s)
     # внутренние коды Dyson (SV25/DS60) — не для клиента, из-за них дубли карточек
     s = re.sub(r'\b(?:sv|ds)\d{2,3}\b', ' ', s, flags=re.I)
+    # Samsung пишут и «Samsung Galaxy …», и «Galaxy …» — приводим к одному виду
+    s = re.sub(r'^\s*samsung\s+(?=galaxy)', '', s, flags=re.I)
     # у Dyson часть прайсов без имени бренда: «V8 Absolute» → «Dyson V8 Absolute»
     s = re.sub(r'^\s*(?=(?:V|Gen)\d)', 'Dyson ', s)
     # дублирующий префикс бренда: «Bang & Olufsen Beoplay H95» = «Beoplay H95»
