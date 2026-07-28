@@ -890,6 +890,8 @@ _MODEL_MODIFIERS = {
     'bar', 'encore', 'otg',  # линейки колонок JBL
     'phantom', 'astra', 'onyx', 'aura',  # Devialet / Harman Kardon
     'tour',  # JBL Tour One
+    'quietcomfort', 'soundlink', 'sport',  # линейки Bose
+    'papermatte', 'клавиатура', 'truclean', 'flexreach', 'airstyle',  # комплектации
     'choice', 'earbuds',  # Honor Choice Earbuds
     'solo', 'flex', 'pill', 'powerbeats',  # линейки Beats (иначе «Beats Solo 4»→«Beats 4»)
     'freebuds', 'freeclip', 'freelace',    # линейки Huawei (иначе «FreeBuds Pro 5»→«Pro 5»)
@@ -2241,6 +2243,13 @@ def _canonicalize_name(full_name: str, brand: str = ''):
     low = re.sub(r'\s+', ' ', low).strip()
     if 'под заказ' in low or 'предзаказ' in low:
         return None, "под заказ — не в наличии"
+    _COLW = (r'black|white|blue|silver|gold|grey|gray|green|red|pink|purple|orange|'
+             r'navy|chestnut|midnight|starlight|graphite|natural|desert|teal|tan|burgundy|forest|olive|cream|sand|violet|beige')
+    if len(re.findall(r'\b(?:' + _COLW + r')\b', low)) >= 3:
+        return None, "перечисление нескольких цветов в одной строке"
+    if re.search(r'[дd]?ефект\w*\s+коробк|повреждена?\s+упаковка|мятая\s+упаковка|вскрыт\w*\s+упаковк|'
+                 r'наша\s+вилка|уценк\w*|витринн\w*\s+образец', low):
+        return None, "уценка/нестандартная комплектация — на ручную проверку"
     # Поставщик слил несколько товаров в одну строку — конкретный товар не собрать
     if re.search(r'\d+\s*и\s*\d+\s*(?:мм|mm)|все\s+цвета|все\s+размеры', low):
         return None, "в одной строке несколько товаров — разделить"
@@ -2389,10 +2398,35 @@ def _clean_display(name: str) -> str:
                r'\U0000FE00-\U0000FE0F\U00002600-\U000026FF✅☑️➡]', ' ', s)
     # внутренние коды Dyson (SV25/DS60) — не для клиента, из-за них дубли карточек
     s = re.sub(r'\b(?:sv|ds)\d{2,3}\b', ' ', s, flags=re.I)
+    s = re.sub(r'\bnp\d{3}[a-z]{2,}-?[a-z0-9]*\b', ' ', s, flags=re.I)   # артикул ноутбуков
+    s = re.sub(r'\bef-[a-z0-9]{4,}\b|\bep-t[a-z]?\d{3,}\w*\b', ' ', s, flags=re.I)
+    # родовые тип-слова внутри имени («Bluetooth гарнитура Anker …»)
+    s = re.sub(r'\bbluetooth\s+гарнитур\w*|\bгарнитур\w*\s+bluetooth|'
+               r'\bбеспроводн\w*\s+наушник\w*|\bumn\w*\s+колонк\w*|'
+               r'\bwireless\s+noise\s+cancelling\b|\bnoise\s+cancelling\b|'
+               r'\bwireless\b(?=\s|$)', ' ', s, flags=re.I)
     # Samsung пишут и «Samsung Galaxy …», и «Galaxy …» — приводим к одному виду
     s = re.sub(r'^\s*samsung\s+(?=galaxy)', '', s, flags=re.I)
+    s = re.sub(r'\s*\bс?\s*рус\w*\s+язык\w*', ' ', s, flags=re.I)   # приписка поставщика
+    s = re.sub(r'\b([SA]\d{2})\+', r'\1 Plus', s)          # «S26+» = «S26 Plus»
+    s = re.sub(r'^\s*(?=[SA]\d{2}\b)', 'Galaxy ', s)        # «S26 Plus …» → «Galaxy S26 Plus …»
+    s = re.sub(r'^\s*(?=soundcore\b)', 'Anker ', s, flags=re.I)   # «Soundcore …» → «Anker Soundcore …»
     # у Dyson часть прайсов без имени бренда: «V8 Absolute» → «Dyson V8 Absolute»
     s = re.sub(r'^\s*(?=(?:V|Gen)\d)', 'Dyson ', s)
+    # русский перевод цвета рядом с английским («White Белый») — дубль, убираем
+    _RU_DUP = (('white', 'бел'), ('black', 'чёрн|черн'), ('blue', 'син|голуб'),
+               ('green', 'зелён|зелен'), ('red', 'красн'), ('pink', 'розов'),
+               ('gold', 'золот'), ('silver', 'серебр'), ('grey|gray', 'сер'),
+               ('purple', 'фиолет'), ('yellow', 'жёлт|желт'), ('orange', 'оранж'))
+    for _en, _ru in _RU_DUP:
+        if re.search(r'\b(?:' + _en + r')\b', s, re.I):
+            s = re.sub(r'\s*\b(?:' + _ru + r')\w*\b', ' ', s, flags=re.I)
+    # поставщик задваивает имя («X White Белый X White») — оставляем одну копию
+    _w = s.split()
+    for _n in range(len(_w) // 2, 2, -1):
+        if [x.lower() for x in _w[:_n]] == [x.lower() for x in _w[-_n:]]:
+            s = ' '.join(_w[:len(_w) - _n])
+            break
     # дублирующий префикс бренда: «Bang & Olufsen Beoplay H95» = «Beoplay H95»
     s = re.sub(r'^\s*bang\s*&?\s*olufsen\s+(?=beoplay)', '', s, flags=re.I)
     # цвет/исполнение в скобках — то же, что без скобок: «H95 (Navy)» = «H95 Navy»
