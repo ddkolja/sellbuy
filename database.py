@@ -2612,47 +2612,40 @@ async def get_parser_source(chat_id: int) -> dict | None:
 async def upsert_parser_item(sku: str, brand: str, product: str, full_name: str,
                               category: str, flags: str, supplier_price: int,
                               our_price: int, supplier: str, sku_display: str = '') -> bool:
-    """Insert or update parser item. Keeps lowest price only."""
+    """Цена КОНКРЕТНОГО поставщика. Ключ — (sku, flags, supplier).
+
+    Раньше здесь была логика «обновляем, только если цена ниже» и одна запись
+    на товар: поставщик поднимал цену, а бот вечно держал исторический минимум
+    (и дату не двигал). В итоге прайс продавал по несуществующей цене.
+    Теперь цена поставщика обновляется ВСЕГДА, а минимум выбирается между
+    поставщиками уже при формировании прайса — по актуальным ценам.
+    """
     try:
         async with aiosqlite.connect(DB) as db:
-            # Check if exists
+            now = datetime.now().isoformat()
             cursor = await db.execute(
-                "SELECT id, supplier_price, our_price FROM parser_items WHERE sku=? AND flags=?",
-                (sku, flags)
+                "SELECT id FROM parser_items WHERE sku=? AND flags=? AND supplier=?",
+                (sku, flags, supplier)
             )
             existing = await cursor.fetchone()
-            now = datetime.now().isoformat()
             if existing:
-                existing_supplier = existing[1] or 0
-                existing_our = existing[2] or 0
-                # Determine if new price is lower
-                should_update = False
-                if supplier_price > 0:
-                    should_update = (existing_supplier == 0 or supplier_price < existing_supplier)
-                elif our_price > 0:
-                    # No supplier_price — compare by our_price
-                    should_update = (existing_our == 0 or our_price < existing_our)
-                if should_update:
-                    await db.execute(
-                        """UPDATE parser_items SET sku_display=?, brand=?, product=?, full_name=?, category=?,
-                           supplier_price=?, our_price=?, supplier=?, updated_at=?
-                           WHERE sku=? AND flags=?""",
-                        (sku_display, brand, product, full_name, category, supplier_price, our_price,
-                         supplier, now, sku, flags)
-                    )
-                    await db.commit()
-                    return True
-                return False
+                await db.execute(
+                    """UPDATE parser_items SET sku_display=?, brand=?, product=?, full_name=?,
+                       category=?, supplier_price=?, our_price=?, updated_at=?
+                       WHERE id=?""",
+                    (sku_display, brand, product, full_name, category,
+                     supplier_price, our_price, now, existing[0])
+                )
             else:
                 await db.execute(
-                    """INSERT INTO parser_items (sku, sku_display, brand, product, full_name, category, flags,
-                       supplier_price, our_price, supplier, updated_at)
+                    """INSERT INTO parser_items (sku, sku_display, brand, product, full_name,
+                       category, flags, supplier_price, our_price, supplier, updated_at)
                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                     (sku, sku_display, brand, product, full_name, category, flags,
                      supplier_price, our_price, supplier, now)
                 )
-                await db.commit()
-                return True
+            await db.commit()
+            return True
     except Exception:
         return False
 

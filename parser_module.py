@@ -2806,6 +2806,9 @@ def _fix_homoglyphs(s: str) -> str:
 # ВИТРИНА МАГАЗИНА: только эти категории уходят в бота с ценами (@verandaby_bot).
 # Всё остальное (Крипта, Часы, ТВ, Красота, Климат, Консоли, Акустика, Мониторы,
 # Фото, Игры и т.д.) парсится и видно АДМИНУ (панель + мастер-таблица), но клиенту нет.
+# Срок годности закупочной цены: старее — в прайс не пускаем
+PRICE_MAX_AGE_DAYS = 3
+
 CLIENT_CATEGORIES = {
     'Телефоны', 'Наушники', 'Умный дом', 'Умные колонки', 'Умные очки',
     'Планшеты', 'Ноутбуки', 'Аксессуары', 'Пылесосы', 'Компьютеры',
@@ -3181,7 +3184,31 @@ async def _prepare_markup_items(items, collect_suspicious=False):
         key = (item.get('brand', ''), item['_cat'], norm)
         groups[key].append(item)
 
+    from datetime import datetime as _dt
+    _now = _dt.now()
+
+    def _price_age_days(it):
+        try:
+            return (_now - _dt.fromisoformat(str(it.get('updated_at'))[:19])).days
+        except Exception:
+            return 999
+
     for (brand, category, _norm), group_items in groups.items():
+        # Цены у поставщиков меняются по нескольку раз в день. Берём минимум
+        # только среди СВЕЖИХ предложений: устаревшая низкая цена = продажа
+        # ниже закупки. Если свежих нет — позиция не идёт в прайс.
+        fresh = [g for g in group_items if _price_age_days(g) <= PRICE_MAX_AGE_DAYS]
+        if not fresh:
+            oldest = min(group_items, key=lambda x: x.get('supplier_price') or 999999999)
+            sp_old = oldest.get('supplier_price') or 0
+            suspicious.append({
+                'category': oldest.get('_cat') or oldest.get('category', ''),
+                'brand': brand, 'full_name': _clean_display(oldest.get('_eff') or oldest.get('full_name', '')),
+                'supplier_price': sp_old, 'our_price': apply_markup(sp_old, '', category, rules),
+                'reason': f"цена устарела ({_price_age_days(oldest)} дн.) — обновить у поставщика",
+            })
+            continue
+        group_items = fresh
         lowest = min(group_items, key=lambda x: x.get('supplier_price') or 999999999)
         supplier_price = lowest.get('supplier_price') or 0
         # Имя: каноническое, иначе самое длинное написание (без флагов/страны)
