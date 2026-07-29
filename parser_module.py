@@ -2806,8 +2806,10 @@ def _fix_homoglyphs(s: str) -> str:
 # ВИТРИНА МАГАЗИНА: только эти категории уходят в бота с ценами (@verandaby_bot).
 # Всё остальное (Крипта, Часы, ТВ, Красота, Климат, Консоли, Акустика, Мониторы,
 # Фото, Игры и т.д.) парсится и видно АДМИНУ (панель + мастер-таблица), но клиенту нет.
-# Срок годности закупочной цены: старее — в прайс не пускаем
-PRICE_MAX_AGE_DAYS = 3
+# Срок годности закупочной цены: в прайс идут только СЕГОДНЯШНИЕ цены.
+# У поставщиков цена меняется по нескольку раз в день, вчерашняя уже неверна.
+PRICE_TODAY_ONLY = True
+PRICE_MAX_AGE_DAYS = 0
 
 CLIENT_CATEGORIES = {
     'Телефоны', 'Наушники', 'Умный дом', 'Умные колонки', 'Умные очки',
@@ -3188,8 +3190,9 @@ async def _prepare_markup_items(items, collect_suspicious=False):
     _now = _dt.now()
 
     def _price_age_days(it):
+        """Возраст цены в днях по КАЛЕНДАРЮ: цена вчерашнего вечера — вчерашняя."""
         try:
-            return (_now - _dt.fromisoformat(str(it.get('updated_at'))[:19])).days
+            return (_now.date() - _dt.fromisoformat(str(it.get('updated_at'))[:19]).date()).days
         except Exception:
             return 999
 
