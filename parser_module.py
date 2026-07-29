@@ -890,6 +890,10 @@ _MODEL_MODIFIERS = {
     'bar', 'encore', 'otg',  # линейки колонок JBL
     'phantom', 'astra', 'onyx', 'aura',  # Devialet / Harman Kardon
     'tour',  # JBL Tour One
+    # консоли: без этих слов база схлопывалась («Steam Deck»→«Steam»)
+    'playstation', 'xbox', 'nintendo', 'switch', 'deck', 'steam', 'rog',
+    'ally', 'quest', 'series', 'oled', 'anniversary', 'digital', 'slim',
+    'legion', 'go', 'portal', 'elite',
     'quietcomfort', 'soundlink', 'sport',  # линейки Bose
     'papermatte', 'клавиатура', 'truclean', 'flexreach', 'airstyle',  # комплектации
     'choice', 'earbuds',  # Honor Choice Earbuds
@@ -1858,6 +1862,124 @@ def _canon_meta_glasses(low: str):
     return f"{family} {model} · {variant}", None
 
 
+
+# ── Игровые консоли (реальные модели, проверено июль 2026) ──────────────────
+# PS5 Slim: CFI-2016 (1TB) / CFI-2116 (825GB), суффикс A = с дисководом, B = Digital.
+# PS5 Pro: CFI-7000 (JP) / 7019 (US) / 7021 / 7119 / 7121 (EU), 2TB.
+# Геймпады (DualSense, Xbox Controller/Elite) и гарнитуры Pulse — НЕ консоли.
+def _canon_console(low: str, brand: str = ''):
+    """Канон консолей: «PlayStation 5 Pro CFI-7121», «Xbox Series X 1TB»."""
+    s = re.sub(r'[«»"\u2019]', ' ', low)
+    s = re.sub(r'\s+', ' ', s).strip()
+
+    # игровой диск, а не консоль
+    if re.search(r'\b(battlefield|hot wheels|lego|fc\s*2[0-9]|call of duty|'
+                 r'gran turismo|spider-?man|god of war|horizon|ghost of|'
+                 r'unleashed|astro bot|последн\w+ из нас|the last of us)\b', s):
+        return None, "игра (диск), а не консоль"
+
+    # ── PlayStation ──
+    if re.search(r'playstation|\bps\s*5\b|\bps5\b|dualsense|\bpulse\b|cfi-?\d|\bps\s*portal\b', s):
+        if re.search(r'pulse\s*(explore|elite|3d)?', s):
+            return None, None                     # гарнитура → Наушники
+        if re.search(r'\bedge\b', s):
+            # «Edge» в мире PlayStation бывает только у геймпада DualSense Edge
+            if re.search(r'\bps\s*5\b|playstation|\bpro\b|\bdigital\b|\d{4}', s):
+                return None, "консоль и геймпад Edge в одной строке — разделить"
+            return None, None
+        if 'dualsense' in s or re.search(r'\bdual\s*sense\b|\bedge\b', s):
+            return None, None                     # геймпад → Аксессуары
+        if 'portal' in s:
+            name = 'PlayStation Portal'
+            if re.search(r'30th|anniversary|юбилейн', s):
+                name += ' 30th Anniversary'
+            return name, None
+        code = re.search(r'cfi-?(\d{4})\s*([ab])?', s)
+        num = code.group(1) if code else ''
+        suffix = (code.group(2) or '').upper() if code else ''
+        if not num:                                # код бывает без префикса CFI
+            m_bare = re.search(r'\b(1[12]\d{2}|20\d{2}|21\d{2}|70\d{2}|71\d{2})\s*([ab])?\b', s)
+            if m_bare:
+                num, suffix = m_bare.group(1), (m_bare.group(2) or '').upper()
+        digital = bool(re.search(r'digital|цифров', s)) or suffix == 'B'
+        if num.startswith('7'):
+            line = 'PlayStation 5 Pro'
+        elif num.startswith('2'):
+            line = 'PlayStation 5 Slim'
+        elif num.startswith('1'):
+            line = 'PlayStation 5'
+        else:
+            line = ('PlayStation 5 Pro' if re.search(r'\bpro\b', s) else
+                    'PlayStation 5 Slim' if re.search(r'\bslim\b', s) else 'PlayStation 5')
+        if digital and 'Pro' not in line:
+            line += ' Digital'
+        if re.search(r'30th|30\s*лет|anniversary|юбилейн', s):
+            line += ' 30th Anniversary'
+        if num:
+            line += f" CFI-{num}{suffix}"
+        elif not re.search(r'anniversary|slim|pro|digital', line.lower()):
+            return None, "PlayStation без модели/кода CFI — уточнить"
+        if re.fullmatch(r'ps\s*\d{0,2}(?:\s+30th)?', s.strip()):
+            return None, "огрызок имени PlayStation — уточнить"
+        return line, None
+
+    # ── Lenovo Legion Go (портативная консоль) ──
+    if re.search(r'legion\s*go|legios\s*go|\blegion\b', s):
+        sub = ' S' if re.search(r'\bgo\s*s\b|\bs\s*\d', s) else ''
+        st = re.search(r'\b(512\s*gb)\b|\b(1|2)\s*tb\b', s)
+        name = 'Lenovo Legion Go' + sub
+        if st:
+            name += ' ' + st.group(0).upper().replace(' ', '')
+        return name, None
+
+    # ── Nintendo Switch ──
+    if 'nintendo' in s or re.search(r'\bswitch\b', s):
+        if re.search(r'\bjoy-?con\b|\bpro\s+controller\b|чехол|адаптер', s):
+            return None, None                     # аксессуар
+        gen = '2' if re.search(r'\bswitch\s*2\b|\b2\b(?!\s*tb)', s) else ''
+        variant = ('OLED' if 'oled' in s else ('Lite' if 'lite' in s else ''))
+        st = re.search(r'\b(64|256|512)\s*gb\b|\b1\s*tb\b', s)
+        name = 'Nintendo Switch' + (f' {gen}' if gen else '') + (f' {variant}' if variant else '')
+        if st:
+            name += ' ' + st.group(0).upper().replace(' ', '')
+        return name, None
+
+    # ── Steam Deck ──
+    if re.search(r'steam\s*deck|steamdeck', s):
+        variant = 'OLED' if 'oled' in s else ''
+        st = re.search(r'\b(256|512)\s*gb\b|\b(1|2)\s*tb\b', s)
+        name = 'Steam Deck' + (f' {variant}' if variant else '')
+        if st:
+            name += ' ' + st.group(0).upper().replace(' ', '')
+        return name, None
+
+    # ── Xbox ──
+    if 'xbox' in s:
+        if re.search(r'elite\s*(series)?\s*2|controller|геймпад|джойстик|'
+                     r'carbon|robot white|deep pink|lunar|nocturnal|mineral|'
+                     r'ice breaker|heart breaker|astral|velocity|pulse red|shock blue', s):
+            return None, None                     # геймпад → Аксессуары
+        if 'ally' in s:                            # ROG Ally — портативка ASUS
+            st = re.search(r'\b(512\s*gb|1\s*tb|2\s*tb)\b', s)
+            col = 'White' if 'white' in s else ('Black' if 'black' in s else '')
+            return ' '.join(p for p in ['ASUS ROG Xbox Ally',
+                                        (st.group(1).upper().replace(' ', '') if st else ''), col] if p), None
+        ser = re.search(r'series\s*([xs])', s)
+        st = re.search(r'\b(512\s*gb|1\s*tb|2\s*tb)\b', s)
+        if ser:
+            name = f"Xbox Series {ser.group(1).upper()}"
+            if 'digital' in s:
+                name += ' Digital'
+            if st:
+                name += ' ' + st.group(1).upper().replace(' ', '')
+            return name, None
+        return None, "Xbox без модели (Series X/S?) — уточнить"
+    if re.search(r'портативн\w*\s+go\b|\bgo\s+s\s*\d', s):
+        return None, "портативная консоль без модели — уточнить"
+
+    return None, None
+
+
 def _canon_ipad(low: str):
     """Канон iPad: «iPad Pro 13 M5 · 1TB · Silver · Wi-Fi · Nano».
     Аксессуары (клавиатура/чехол/перо) и невнятное → в спорные."""
@@ -2265,6 +2387,25 @@ def _canonicalize_name(full_name: str, brand: str = ''):
     # Garmin — по бренду (имя часто без слова «garmin»: «TACTI …», «Весы …»)
     if (brand or '').lower() == 'garmin':
         return _canon_garmin_watch(low)
+    # Meta Quest (VR): «Question»/«Виртуальные» — искажения имени у поставщиков
+    if re.search(r'\bquest\b|\bquestion\b|oculus', low):
+        _q = re.search(r'\b(?:quest|question)\s*(3s|3|2|pro)?\b', low)
+        _st = re.search(r'\b(128|256|512)\s*gb\b', low)
+        if _q and _q.group(1):
+            _n = 'Meta Quest ' + _q.group(1).upper().replace('3S', '3S')
+            return (_n + (f" {_st.group(1)}GB" if _st else ''), None)
+        return None, "Meta Quest без модели (2/3/3S/Pro?) — уточнить"
+
+    # Игровые консоли: PlayStation / Xbox / ROG Ally
+    if (re.search(r'playstation|\bps\s*5\b|\bps5\b|\bxbox\b|dualsense|cfi-?\d|'
+                  r'nintendo|steam\s*deck|steamdeck', low)
+            or ((brand or '').lower() == 'nintendo' and re.search(r'\bswitch\b', low))
+            or re.search(r'\bswitch\b.*\b(lite|oled)\b|\b(lite|oled)\b.*\bswitch\b', low)
+            or re.search(r'legion\s*go|legios\s*go|\bps\s*portal\b|playstation\s+portal', low)):
+        r = _canon_console(low, brand)
+        if r[0] or r[1]:
+            return r
+
     # Умные очки Meta (Meta Glasses / Oakley Meta / Ray-Ban Meta)
     if (brand or '').lower() in ('meta', 'oakley', 'ray-ban') or re.search(
             r'\bmeta\s+glasses\b|\boakley\s+meta\b|\bmeta\s+oakley\b|\bray-?ban\s+meta\b', low):
@@ -2527,7 +2668,8 @@ _CATEGORY_KEYWORDS = [
     ("Красота",    r'\b(airwrap|supersonic|corrale|фен\b|фены\b|стайлер\w*|'
                    r'выпрямител\w*|плойк\w*|триммер\w*|эпилятор\w*|'
                    r'машинк\w*\s+для\s+стрижк|бритв\w*|hair\s?dryer)\b'),
-    ("Пылесосы",   r'^\s*v\d{1,2}\b|\bdyson\s+v\d{1,2}\b|'
+    ("Остальное",  r'\bubiquiti\b|\busw-\d|\bpoe\b|коммутатор'),
+    ("Пылесосы",   r'^\s*v\d{1,2}\b|\bdyson\s+v\d{1,2}\b|\btineco\s+switch\b|'
                    r'\b(пылесос\w*|vacuum|roborock|roidmi|dreame|deerma|'
                    r'dyson\s+v\d|dyson\s+wash|dyson\s+cy\d|pencil\s*vac|'
                    r'dyson\s+pencil|автопылесос\w*)\b'),
@@ -2584,8 +2726,20 @@ _CATEGORY_KEYWORDS = [
     ("Планшеты",   r'\b(ipad|планшет|galaxy\s+tab|phone\s+tab|tab\s+active|matepad|mi\s*pad\d*|'
                    r'redmi\s*pad\d*|xiaomi\s*pad\d*|poco\s*pad\d*|honor\s*pad\d*|'
                    r'oneplus\s*pad\d*|tab\s+s\d)\b'),
-    ("Консоли",    r'\b(playstation|\bps\s*[45]\b|\bps5\b|xbox|nintendo|switch\s+\d?|'
-                   r'dualsense|dualshock|steam\s*deck|игров\w*\s+пристав)\b'),
+    # Геймпады и гарнитуры — аксессуары/наушники, а не консоли
+    ("Аксессуары", r'\bdualsense\b|\bdualshock\b|\bgamepad\b|геймпад|джойстик|'
+                   r'xbox\s+(?:wireless\s+)?controller|elite\s*(?:series)?\s*2|'
+                   r'xbox\s+(?:carbon|robot\s+white|deep\s+pink|lunar|nocturnal|'
+                   r'mineral|ice\s+breaker|heart\s+breaker|astral|velocity)'),
+    ("Наушники",   r'\bpulse\s*(?:explore|elite|3d)\b'),
+    # Игровые диски — раздел «Игры»
+    ("Игры",       r'\b(?:ps5|ps4|xbox|nintendo|switch)\s+(?:battlefield|hot\s*wheels|'
+                   r'lego|call\s+of\s+duty|gran\s+turismo|spider-?man|god\s+of\s+war|'
+                   r'horizon|ghost\s+of|astro\s*bot|fc\s*2\d)|'
+                   r'\b(?:игра|диск)\b.*\b(?:ps5|xbox)\b'),
+    ("VR",         r'\bmeta\s+quest\b|\boculus\b|\bvision\s+pro\b|\bpico\s*[45]\b'),
+    ("Консоли",    r'\b(playstation|\bps\s*[45]\b|\bps5\b|xbox|nintendo|'
+                   r'nintendo\s+switch|steam\s*deck|rog\s+ally|игров\w*\s+пристав)\b'),
     # Умные очки Meta: Meta Glasses (Adventurer/Fury/Starfire), Oakley Meta
     # (HSTN/Vanguard), Ray-Ban Meta (Wayfarer/Skyler/Headliner/Display) —
     # ходовой товар, отдельный раздел (не «Остальное» и не VR)
@@ -2976,7 +3130,13 @@ async def _prepare_markup_items(items, collect_suspicious=False):
         # Бренд по производителю устройства, а не по процессору внутри:
         # «Samsung Galaxy Book … Core Ultra 7» — это Samsung, не Intel
         _low_eff = item['_eff'].lower()
-        for _mk, _real in (('galaxy book', 'Samsung'), ('macbook', 'Apple'),
+        for _mk, _real in (('rog xbox ally', 'ASUS'), ('rog ally', 'ASUS'), ('xbox ally', 'ASUS'),
+                           ('legion go', 'Lenovo'),
+                           ('playstation', 'Sony'), ('dualsense', 'Sony'),
+                           ('xbox', 'Microsoft'), ('rog ally', 'ASUS'),
+                           ('rog xbox ally', 'ASUS'), ('nintendo', 'Nintendo'),
+                           ('steam deck', 'Valve'),
+                           ('galaxy book', 'Samsung'), ('macbook', 'Apple'),
                            ('thinkpad', 'Lenovo'), ('ideapad', 'Lenovo'),
                            ('zenbook', 'ASUS'), ('vivobook', 'ASUS'),
                            ('matebook', 'Huawei'), ('megabook', 'TECNO')):
