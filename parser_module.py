@@ -1915,6 +1915,9 @@ def _canon_console(low: str, brand: str = ''):
             line += ' Digital'
         if re.search(r'30th|30\s*лет|anniversary|юбилейн', s):
             line += ' 30th Anniversary'
+        st = re.search(r'\b(825\s*gb|1\s*tb|2\s*tb)\b', s)
+        if st:
+            line += ' ' + st.group(1).upper().replace(' ', '')
         if num:
             line += f" CFI-{num}{suffix}"
         elif not re.search(r'anniversary|slim|pro|digital', line.lower()):
