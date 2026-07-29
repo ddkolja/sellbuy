@@ -1328,7 +1328,10 @@ async def get_price_catalog(force: bool = False) -> dict:
             "price_max": max(prices) if prices else 0,
             "variants": [
                 {"full_name": v["full_name"], "our_price": v["our_price"],
-                 "supplier_price": v["supplier_price"]}
+                 "supplier_price": v["supplier_price"],
+                 # кто дал лучшую цену, её свежесть и все предложения по товару
+                 "supplier": v.get("supplier", ""), "price_age": v.get("price_age", 0),
+                 "offers": v.get("offers", [])}
                 for v in variants_sorted
             ],
         })
@@ -3227,6 +3230,13 @@ async def _prepare_markup_items(items, collect_suspicious=False):
         row = {
             'category': category, 'brand': brand, 'full_name': full_name,
             'supplier_price': supplier_price, 'our_price': our_price,
+            # кто дал лучшую цену и насколько она свежая — для панели админа
+            'supplier': lowest.get('supplier', ''),
+            'price_age': _price_age_days(lowest),
+            'offers': sorted(
+                [{'supplier': g.get('supplier', ''), 'price': g.get('supplier_price') or 0,
+                  'age': _price_age_days(g)} for g in group_items],
+                key=lambda x: x['price'] or 999999999),
         }
         if verdict == "clean":
             clean.append(row)

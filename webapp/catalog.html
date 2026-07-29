@@ -15,6 +15,13 @@
   .var-line { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px dashed var(--border); font-size: 13px; }
   .var-line:last-child { border-bottom: none; }
   .var-price { font-weight: 700; white-space: nowrap; }
+  .buy { color: var(--hint); font-size: 12px; white-space: nowrap; }
+  .var-line { align-items: center; }
+  .offers { display:flex; flex-wrap:wrap; gap:6px; padding:2px 0 6px 12px; }
+  .offer { font-size:11px; color:var(--hint); background:var(--surface); border:1px solid var(--border); border-radius:5px; padding:1px 6px; }
+  .offer.best { color:var(--success); border-color:var(--success); font-weight:600; }
+  .offer i { opacity:.7; font-style:normal; }
+  .stale { color: var(--warn); }
   .ph-thumb { width:38px;height:38px;object-fit:cover;border-radius:6px;cursor:pointer;vertical-align:middle }
   .chev { display: inline-block; transition: transform .15s; color: var(--hint); }
   .open .chev { transform: rotate(90deg); }
@@ -53,7 +60,7 @@
     <div class="muted small" id="meta" style="margin-bottom:8px"></div>
     <div class="table-wrap">
       <table class="tbl">
-        <thead><tr><th>Продукт</th><th>Категория</th><th>Вариантов</th><th>Цена</th><th>Фото</th></tr></thead>
+        <thead><tr><th>Продукт</th><th>Категория</th><th>Вар.</th><th>Закупка · поставщик</th><th>Наша цена</th><th>Фото</th></tr></thead>
         <tbody id="catalog-body"><tr><td colspan="4"><div class="skeleton" style="height:16px"></div></td></tr></tbody>
       </table>
     </div>
@@ -187,18 +194,33 @@ function renderCatalog(prods, matched) {
     const groups = {};
     p.variants.forEach(v => {
       const g = splitVariant(p.product, v.full_name);
-      (groups[g.color] = groups[g.color] || []).push({ spec: g.spec, price: v.our_price });
+      (groups[g.color] = groups[g.color] || []).push({
+        spec: g.spec, price: v.our_price, buy: v.supplier_price,
+        sup: v.supplier, age: v.price_age, offers: v.offers });
     });
     const vars = Object.keys(groups).sort().map(color => {
       const ph = PHOTOS[p.brand + '|' + p.product + '|' + color];
       const btn = ph
         ? `<img src="${ph}" class="ph-thumb" style="width:26px;height:26px" onclick="event.stopPropagation();pickPhoto(${i},'${SB.esc(color)}')" title="Заменить фото цвета">`
         : `<button class="btn sm secondary" style="padding:1px 6px" onclick="event.stopPropagation();pickPhoto(${i},'${SB.esc(color)}')" title="Фото для цвета">📷</button>`;
-      const lines = groups[color].map(x =>
-        `<div class="var-line"><span>${SB.esc(x.spec || '—')}</span><span class="var-price">${SB.fmt(x.price)}₽</span></div>`
-      ).join('');
+      const lines = groups[color].map(x => {
+        const off = (x.offers || []).map(o =>
+          `<span class="offer${o.price === x.buy ? ' best' : ''}">${SB.esc(o.supplier || '—')} ${SB.fmt(o.price)}₽${o.age ? ' <i>'+o.age+'д</i>' : ''}</span>`
+        ).join('');
+        return `<div class="var-line">
+            <span>${SB.esc(x.spec || '—')}</span>
+            <span class="buy" title="закупка у ${SB.esc(x.sup || '?')}">${SB.fmt(x.buy)}₽ · ${SB.esc(x.sup || '?')}</span>
+            <span class="var-price">${SB.fmt(x.price)}₽</span>
+          </div>${off ? '<div class="offers">'+off+'</div>' : ''}`;
+      }).join('');
       return `<div style="margin:8px 0 2px"><b>${SB.esc(color || '—')}</b> ${btn}</div>${lines}`;
     }).join('');
+    // лучшая закупка по карточке и кто её дал
+    const cheapest = p.variants.reduce((a, v) => (!a || (v.supplier_price || 9e9) < (a.supplier_price || 9e9)) ? v : a, null);
+    const bestBuy = cheapest && cheapest.supplier_price
+      ? SB.fmt(cheapest.supplier_price) + '₽ · <b>' + SB.esc(cheapest.supplier || '?') + '</b>'
+        + (cheapest.price_age ? ' <span class="stale">' + cheapest.price_age + 'д</span>' : '')
+      : '—';
     const key = p.brand + '|' + p.product + '|';
     const url = PHOTOS[key];
     const thumb = url
@@ -210,11 +232,12 @@ function renderCatalog(prods, matched) {
         <td><span class="chev">▶</span> <b>${SB.esc(p.product)}</b></td>
         <td><span class="badge neutral">${SB.esc(p.category)}</span></td>
         <td>${p.variant_count}</td>
+        <td class="buy">${bestBuy}</td>
         <td><b>${price}</b></td>
         <td style="white-space:nowrap" id="ph-${i}">${thumb} ${del}</td>
       </tr>
-      <tr class="variants hidden" id="vr-${i}"><td colspan="5"><div class="var-inner">${vars}</div></td></tr>`;
-  }).join('') || '<tr><td colspan="5" class="muted">Ничего не найдено</td></tr>';
+      <tr class="variants hidden" id="vr-${i}"><td colspan="6"><div class="var-inner">${vars}</div></td></tr>`;
+  }).join('') || '<tr><td colspan="6" class="muted">Ничего не найдено</td></tr>';
 }
 
 // ── Фото позиций ────────────────────────────────────────────
