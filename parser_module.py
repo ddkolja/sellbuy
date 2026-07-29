@@ -894,6 +894,7 @@ _MODEL_MODIFIERS = {
     'playstation', 'xbox', 'nintendo', 'switch', 'deck', 'steam', 'rog',
     'ally', 'quest', 'series', 'oled', 'anniversary', 'digital', 'slim',
     'legion', 'go', 'portal', 'elite',
+    'osmo', 'action', 'pocket', 'mobile', 'combo', 'gimbal',  # линейки DJI
     'quietcomfort', 'soundlink', 'sport',  # линейки Bose
     'papermatte', 'клавиатура', 'truclean', 'flexreach', 'airstyle',  # комплектации
     'choice', 'earbuds',  # Honor Choice Earbuds
@@ -1029,6 +1030,10 @@ def _product_base(full_name: str, brand: str = '') -> str:
     # Часы: голый размер корпуса и буква ремешка S/M/L — это вариант.
     # У Apple/Samsung/Huawei модель задаётся словом (Series/SE/Ultra/N) → размер режем
     # всегда; у Garmin модель — это число (55/165/965) → бережём первое число.
+    if re.search(r'\bwatch\b|fenix|instinct|forerunner|venu', n.lower()):
+        n = re.sub(r'\b(loop|band|bracelet|milanese|alpine|trail|ocean|sport|link|'
+                   r'braided|solo|modern|buckle|leather|nylon|woven)\b', ' ', n, flags=re.I)
+        n = re.sub(r'\s+', ' ', n).strip()
     _CASE_SIZES = {'38', '40', '41', '42', '43', '44', '45', '46', '47', '49', '50', '51'}
     if re.search(r'\bwatch\b|fenix|instinct|forerunner|venu|tactix|vivoactive|amazfit', n.lower()):
         strip_all = (brand or '').lower() in ('apple', 'samsung', 'huawei')
@@ -1165,6 +1170,14 @@ def _product_base(full_name: str, brand: str = '') -> str:
                      ('кабель', 'Кабель'), ('зарядка', 'Зарядка'), ('чехол', 'Чехол'),
                      ('кейс', 'Кейс'), ('подставка', 'Подставка'), ('case', 'Case')):
         n = re.sub(r'\b' + w + r'\b', canon, n, flags=re.I)
+    n = re.sub(r'\bsony(?=dualsense)', 'Sony ', n, flags=re.I)
+    n = re.sub(r'\binsta\s*360\b', 'Insta360', n, flags=re.I)
+    n = re.sub(r'\bg7\s*x\b', 'G7X', n, flags=re.I)
+    for _canon in ('DualSense', 'DualShock', 'AirPods', 'AirTag', 'EarPods', 'MagSafe',
+                   'PlayStation', 'MacBook', 'iPhone', 'iPad', 'HomePod', 'SoundCore',
+                   'FineWoven', 'TechWoven', 'SmartThings'):
+        n = re.sub(r'\b' + _canon + r'\b', _canon, n, flags=re.I)
+    n = re.sub(r'\b(P[xi])(\d)\s*S\s*(\d)\b', r'\1\2 S\3', n, flags=re.I)   # «Px8s2» = «Px8 S2»
     n = re.sub(r'\s+[eеm]$', '', n)      # мусорный хвост-буква «Nord 5 e», «Кабель m»
     n = re.sub(r'\s+', ' ', n).strip()   # финальная нормализация пробелов (иначе «Redmi Pad 2  » ≠ «Redmi Pad 2»)
     return n or (full_name or '').strip()
@@ -2686,6 +2699,8 @@ _CATEGORY_KEYWORDS = [
     ("Дроны",      r'\b(dji\s+(mavic|air\s*\d|mini|neo|avata|fpv|flip|matrice|'
                    r'\d|o\d|tb\d|wb\d|duo)|mavic|autel|'
                    r'\bквадрокоптер\w*|\bдрон\w*)\b'),
+    ("Периферия",  r'\bмфу\b|\bпринтер\w*|\bсканер\w*|\bcanon\s+g\d{4}\b|\bpixma\b|'
+                   r'\bдвусторонн\w*\s+печат|\ba4\b\s*c?$'),
     ("Фототехника", r'\b(canon|nikon|fujifilm|sony\s+alpha|lumix|panasonic\s+dc|'
                    r'gopro|insta360|dji\s+osmo|osmo\s+(pocket|action)|объектив\w*|'
                    r'\blens\b|фотоаппарат\w*|зеркальн\w*\s+камер|беззеркальн\w*)\b'),
@@ -2900,6 +2915,8 @@ def _quality_verdict(brand, category, full_name, price):
         'energea': ('energea',), 'nacon': ('nacon',),
         'razer': ('razer',), 'victrix': ('victrix',),
         'pencilvac': ('dyson',),            # Dyson PencilVac под чужим брендом
+        'remax': ('remax',), 'benks': ('benks',), 'baseus': ('baseus',),
+        'ugreen': ('ugreen',), 'hoco': ('hoco',),
     }
     for tok, allowed in _FOREIGN.items():
         if tok in low and brand.lower() not in allowed:
@@ -2965,6 +2982,10 @@ def _quality_verdict(brand, category, full_name, price):
     # Карта памяти SanDisk с именем «GoPro NN» — огрызок
     if brand.lower() == 'sandisk' and 'gopro' in low:
         return "suspicious", "«GoPro» под SanDisk — огрызок имени"
+    if category == 'Аксессуары' and re.fullmatch(
+            r'(?:xbox|dualsense|airtag|полный\s+\w+|gopro\s+\d+\s*\d*\s*(?:кейс|зарядка))',
+            base_low.strip()):
+        return "suspicious", "аксессуар без модели/описания — уточнить"
     # Мусорный токен «З300» (склейка буквы и цифр)
     if re.search(r'\bз\d{3}\b', low):
         return "suspicious", "мусорный токен (З300)"
@@ -3200,7 +3221,8 @@ async def _prepare_markup_items(items, collect_suspicious=False):
             key = (brand, category, _normalize_group_key(r['full_name']))
             if key in seen_names:                      # дубль отображаемого имени
                 continue
-            if med and r['our_price'] and r['our_price'] < med * 0.4 and len(prices) >= 3:
+            if med and r['our_price'] and len(prices) >= 3 and (
+                    r['our_price'] < med * 0.4 or r['our_price'] > med * 3):
                 suspicious.append({**r, 'reason':
                     f"цена выпадает из карточки «{base}» "
                     f"({r['our_price']:,}₽ при медиане {int(med):,}₽)".replace(",", " ")})
