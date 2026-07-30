@@ -1383,6 +1383,7 @@ _PRICE_RANGES = {
     "Умные колонки":         (2000, 120_000),
     "Умные очки":            (8000, 300_000),
     "Игрушки":               (500, 100_000),
+    "LEGO":                  (500, 150_000),
     "Красота":               (1500, 120_000),
     "Фены":                  (2000, 100_000),
     "Стайлеры":              (3000, 120_000),
@@ -1883,6 +1884,20 @@ def _canon_meta_glasses(low: str):
 # PS5 Slim: CFI-2016 (1TB) / CFI-2116 (825GB), суффикс A = с дисководом, B = Digital.
 # PS5 Pro: CFI-7000 (JP) / 7019 (US) / 7021 / 7119 / 7121 (EU), 2TB.
 # Геймпады (DualSense, Xbox Controller/Elite) и гарнитуры Pulse — НЕ консоли.
+def _canon_lego(low: str):
+    """«LEGO Technic Mitsubishi Eclipse (42229)» → «LEGO 42229 Mitsubishi Eclipse»
+    (имя берём из каталога Rebrickable — оно официальное и одинаковое у всех)."""
+    m = re.search(r'\b(\d{4,7})\b', low)
+    if not m:
+        return None, "LEGO без номера набора — не идентифицировать"
+    num = m.group(1)
+    sets = _lego_sets()
+    if sets and num not in sets:
+        return None, f"LEGO: набор {num} не найден в каталоге Rebrickable"
+    name = sets.get(num, {}).get('name', '') if sets else ''
+    return (f"LEGO {num} {name}".strip(), None)
+
+
 def _canon_console(low: str, brand: str = ''):
     """Канон консолей: «PlayStation 5 Pro CFI-7121», «Xbox Series X 1TB»."""
     s = re.sub(r'[«»"\u2019]', ' ', low)
@@ -2403,6 +2418,10 @@ def _canonicalize_name(full_name: str, brand: str = ''):
     # Часы с объёмом памяти — контаминация (в имя затесалась флешка/кабель)
     if re.search(r'\bwatch\b', low) and re.search(r'\b\d{2,4}\s*(?:gb|гб)\b', low):
         return None, "часы с объёмом памяти — контаминация"
+    # LEGO — до всех: в названиях наборов встречаются Apple/Lily/Hero и т.п.
+    if re.search(r'\blego\b|\bлего\b', low):
+        return _canon_lego(low)
+
     # Garmin — по бренду (имя часто без слова «garmin»: «TACTI …», «Весы …»)
     if (brand or '').lower() == 'garmin':
         return _canon_garmin_watch(low)
@@ -2572,6 +2591,8 @@ def _clean_display(name: str) -> str:
     s = re.sub(r'^\s*(?=[SA]\d{2}\b)', 'Galaxy ', s)        # «S26 Plus …» → «Galaxy S26 Plus …»
     s = re.sub(r'^\s*(?=soundcore\b)', 'Anker ', s, flags=re.I)   # «Soundcore …» → «Anker Soundcore …»
     # у Dyson часть прайсов без имени бренда: «V8 Absolute» → «Dyson V8 Absolute»
+    if re.match(r'^\s*lego\b', s, re.I):
+        return re.sub(r'\s+', ' ', s).strip()      # имя набора уже канонично
     s = re.sub(r'^\s*(?=(?:V|Gen)\d)', 'Dyson ', s)
     # русский перевод цвета рядом с английским («White Белый») — дубль, убираем
     _RU_DUP = (('white', 'бел'), ('black', 'чёрн|черн'), ('blue', 'син|голуб'),
@@ -2772,7 +2793,7 @@ _CATEGORY_KEYWORDS = [
                    r'\bумн\w*\s+очк\w*|\bsmart\s+glasses\b'),
     # LEGO — игрушки (админская категория, не витрина): поставщики Горбушки
     # торгуют и конструкторами; раньше фаззи-алиасы уносили их в «Крипту»
-    ("Игрушки",    r'\blego\b|\bлего\b'),
+    ("LEGO",       r'\blego\b|\bлего\b'),
     # Яндекс Станции (колонки) — отдельная категория «Умные колонки».
     # «ТВ Станция» (телевизор) и «зарядная станция» (аксессуар, ловится раньше) не сюда.
     ("Умные колонки", r'яндекс\s+станция\b|(?<!тв\s)\bстанция\s+(?:лайт|мини|миди|макс|дуо|стрит|\d)'),
@@ -2880,11 +2901,11 @@ def _quality_verdict(brand, category, full_name, price):
 
     # LEGO: свой ранний вердикт по каталогу Rebrickable (общие правила
     # полноты заточены под электронику и ложно режут названия наборов)
-    if brand.upper() == 'LEGO' or category == 'Игрушки':
+    if brand.upper() == 'LEGO' or category in ('Игрушки', 'LEGO'):
         lv, lr = _lego_verdict(name)
         if lv != "clean":
             return lv, lr
-        lo, hi = _PRICE_RANGES.get('Игрушки', _PRICE_DEFAULT)
+        lo, hi = _PRICE_RANGES.get('LEGO', _PRICE_DEFAULT)
         if not (lo <= price <= hi):
             return "suspicious", f"цена вне диапазона для игрушек ({price:,}₽)".replace(",", " ")
         return "clean", ""
@@ -3162,7 +3183,8 @@ async def _prepare_markup_items(items, collect_suspicious=False):
         # Бренд по производителю устройства, а не по процессору внутри:
         # «Samsung Galaxy Book … Core Ultra 7» — это Samsung, не Intel
         _low_eff = item['_eff'].lower()
-        for _mk, _real in (('rog xbox ally', 'ASUS'), ('rog ally', 'ASUS'), ('xbox ally', 'ASUS'),
+        for _mk, _real in (('lego ', 'LEGO'), ('лего ', 'LEGO'),
+                           ('rog xbox ally', 'ASUS'), ('rog ally', 'ASUS'), ('xbox ally', 'ASUS'),
                            ('legion go', 'Lenovo'),
                            ('playstation', 'Sony'), ('dualsense', 'Sony'),
                            ('xbox', 'Microsoft'), ('rog ally', 'ASUS'),
