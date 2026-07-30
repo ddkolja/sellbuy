@@ -1903,16 +1903,26 @@ def _canon_console(low: str, brand: str = ''):
     s = re.sub(r'[«»"\u2019]', ' ', low)
     s = re.sub(r'\s+', ' ', s).strip()
 
-    # игровой диск, а не консоль
-    if re.search(r'\b(battlefield|hot wheels|lego|fc\s*2[0-9]|call of duty|'
-                 r'gran turismo|spider-?man|god of war|horizon|ghost of|'
-                 r'unleashed|astro bot|последн\w+ из нас|the last of us)\b', s):
+    # Игровой диск: «PS5 <название игры>». Признаки САМОЙ консоли — код CFI,
+    # объём, слова Pro/Slim/Digital/Portal/Anniversary; если их нет, а после
+    # «PS5» идёт произвольное название — это игра.
+    _console_marks = re.search(r'cfi-?\d|\b(?:825\s*gb|1\s*tb|2\s*tb)\b|'
+                               r'\b(?:pro|slim|digital|portal|anniversary|30th)\b', s)
+    if re.match(r'^\s*(?:ps\s*[45]|ps[45]\s*/\s*ps[45]|playstation\s*[45])\s+\S', s) \
+            and not _console_marks:
+        return None, "игра (диск), а не консоль"
+    if re.search(r'\(суб\)|\bсубтитр|\bedition\b.*\bгод\b', s):
         return None, "игра (диск), а не консоль"
 
     # ── PlayStation ──
     if re.search(r'playstation|\bps\s*5\b|\bps5\b|dualsense|\bpulse\b|cfi-?\d|\bps\s*portal\b', s):
         if re.search(r'pulse\s*(explore|elite|3d)?', s):
             return None, None                     # гарнитура → Наушники
+        if re.search(r'\b(?:arctic|forest|urban|midnight|cosmic|volcanic|nova|sterling|'
+                     r'starlight|camo|camouflage)\b', s) and not _console_marks:
+            return None, None                     # расцветка геймпада → Аксессуары
+        if re.search(r'коробка\s+передач|\bруль\b|\bпедал', s):
+            return None, None                     # симрейсинг-аксессуар
         if re.search(r'\bedge\b', s):
             # «Edge» в мире PlayStation бывает только у геймпада DualSense Edge
             if re.search(r'\bps\s*5\b|playstation|\bpro\b|\bdigital\b|\d{4}', s):
@@ -2769,16 +2779,17 @@ _CATEGORY_KEYWORDS = [
                    r'redmi\s*pad\d*|xiaomi\s*pad\d*|poco\s*pad\d*|honor\s*pad\d*|'
                    r'oneplus\s*pad\d*|tab\s+s\d)\b'),
     # Геймпады и гарнитуры — аксессуары/наушники, а не консоли
-    ("Аксессуары", r'\bdualsense\b|\bdualshock\b|\bgamepad\b|геймпад|джойстик|'
+    ("Аксессуары", r'\bplaystation\b\s+(?:arctic|forest|urban|midnight|cosmic|volcanic|'
+                   r'nova|sterling|starlight|camo|camouflage)|коробка\s+передач|'
+                   r'\bdualsense\b|\bdualshock\b|\bgamepad\b|геймпад|джойстик|'
                    r'xbox\s+(?:wireless\s+)?controller|elite\s*(?:series)?\s*2|'
                    r'xbox\s+(?:carbon|robot\s+white|deep\s+pink|lunar|nocturnal|'
                    r'mineral|ice\s+breaker|heart\s+breaker|astral|velocity)'),
     ("Наушники",   r'\bpulse\s*(?:explore|elite|3d)\b'),
     # Игровые диски — раздел «Игры»
-    ("Игры",       r'\b(?:ps5|ps4|xbox|nintendo|switch)\s+(?:battlefield|hot\s*wheels|'
-                   r'lego|call\s+of\s+duty|gran\s+turismo|spider-?man|god\s+of\s+war|'
-                   r'horizon|ghost\s+of|astro\s*bot|fc\s*2\d)|'
-                   r'\b(?:игра|диск)\b.*\b(?:ps5|xbox)\b'),
+    ("Игры",       r'^\s*(?:ps\s*[45]|ps[45]\s*/\s*ps[45])\s+(?!.*(?:cfi|825\s*gb|1\s*tb|2\s*tb|'
+                   r'\bpro\b|\bslim\b|\bdigital\b|\bportal\b|30th))|'
+                   r'\b(?:игра|диск)\b.*\b(?:ps5|xbox)\b|\(суб\)'),
     ("VR",         r'\bmeta\s+quest\b|\boculus\b|\bvision\s+pro\b|\bpico\s*[45]\b'),
     ("Консоли",    r'\b(playstation|\bps\s*[45]\b|\bps5\b|xbox|nintendo|'
                    r'nintendo\s+switch|steam\s*deck|rog\s+ally|игров\w*\s+пристав)\b'),
