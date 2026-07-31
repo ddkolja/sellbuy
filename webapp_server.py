@@ -5,6 +5,7 @@ Web App сервер на aiohttp.
 import hmac
 import hashlib
 import json
+import re
 import logging
 import urllib.parse
 from pathlib import Path
@@ -109,14 +110,34 @@ def _request_auth_uid(request: web.Request) -> int | None:
         user = verify_init_data(init_data)
         if user and user.get("id"):
             return int(user["id"])
+    # cookie годится только для GET: иначе чужой сайт мог бы выполнить
+    # изменяющий запрос от имени залогиненного сотрудника (CSRF)
     token = (
         request.headers.get("X-Auth-Token")
-        or request.cookies.get("sb_token")
         or request.query.get("token", "")
+        or (request.cookies.get("sb_token") if request.method in ("GET", "HEAD") else "")
     )
     if token:
         return verify_web_token(token)
     return None
+
+
+# Сотрудник работает со всем, но необратимые операции (удаление чатов,
+# источников, очистка прайса, снос шаблонов/правил) — только у владельца.
+_STAFF_FORBIDDEN = (
+    "/api/parser/sources/delete", "/api/parser/clear", "/api/pricelist/clear",
+    "/api/my_chats/delete", "/api/chats/delete", "/api/templates/delete",
+    "/api/radar/presets", "/api/autoreply/delete", "/api/markup/delete",
+)
+
+
+def _user_role(uid: int) -> str:
+    from config import ADMIN_IDS, PRICE_MANAGERS
+    if uid in set(ADMIN_IDS):
+        return "admin"
+    if uid in set(PRICE_MANAGERS):
+        return "staff"
+    return "none"
 
 
 @web.middleware
@@ -134,6 +155,24 @@ async def auth_middleware(request: web.Request, handler):
             status=401, headers=cors_headers(),
         )
     request["auth_uid"] = uid
+    role = _user_role(uid)
+    request["role"] = role
+    if role == "none":
+        return web.json_response(
+            {"error": "forbidden", "detail": "Нет доступа к панели."},
+            status=403, headers=cors_headers())
+    _m = re.search(r"/(\d{6,})(?:/|$)", request.path)
+    if _m and role != "admin" and int(_m.group(1)) != uid:
+        return web.json_response(
+            {"error": "forbidden", "detail": "Чужие данные недоступны."},
+            status=403, headers=cors_headers())
+    if role == "staff" and (
+            request.method == "DELETE"
+            or request.path.startswith(_STAFF_FORBIDDEN)):
+        return web.json_response(
+            {"error": "forbidden",
+             "detail": "Удаление доступно только владельцу — обратитесь к нему."},
+            status=403, headers=cors_headers())
     return await handler(request)
 
 
@@ -371,6 +410,13 @@ async def api_price_override(request: web.Request) -> web.Response:
         logger.error(f"api_price_override: {e}")
         return web.json_response({'ok': False, 'error': str(e)}, status=500,
                                  headers=cors_headers())
+
+
+async def api_me(request: web.Request) -> web.Response:
+    """GET /api/me — кто я и что мне доступно (для навигации панели)."""
+    return web.json_response({"uid": request.get("auth_uid", 0),
+                              "role": request.get("role", "none")},
+                             headers=cors_headers())
 
 
 async def api_price_window(request: web.Request) -> web.Response:
@@ -2308,6 +2354,7 @@ async def run_webapp_server(bot_instance=None, userbot_instance=None):
     app.router.add_post("/api/client-categories", api_client_categories_post)
     app.router.add_post("/api/price-override", api_price_override)
     app.router.add_get("/api/price-window", api_price_window)
+    app.router.add_get("/api/me", api_me)
     app.router.add_get("/api/product-photos", api_product_photos)
     app.router.add_post("/api/product-photo", api_product_photo_upload)
     app.router.add_delete("/api/product-photo", api_product_photo_delete)

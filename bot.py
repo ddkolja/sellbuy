@@ -50,6 +50,12 @@ dp.include_router(router)
 
 # ── Text hash (for type-correction learning) ───────────────────────────────────
 
+def _is_staff(uid: int) -> bool:
+    """Сотрудник магазина: владелец или менеджер цен. Всё, что меняет данные
+    или создаёт сессии, доступно только им."""
+    return uid in set(ADMIN_IDS) | set(PRICE_MANAGERS)
+
+
 def _wa_url(page: str, uid: int) -> str:
     """URL мини-аппа с подписанным токеном доступа. Токен даёт вход даже когда
     Telegram не передал initData (восстановленный из кэша вебвью и т.п.) —
@@ -771,6 +777,9 @@ async def autopost_module(message: Message):
 @router.message(F.text == "📮 Запустить рассылку")
 async def autopost_start(message: Message):
     uid = message.from_user.id
+    if not _is_staff(uid):
+        await message.answer("⛔ Автопостинг доступен только сотрудникам магазина.")
+        return
     ap = await get_autopost_settings(uid) or {}
     ap["status"] = "active"
     ap["user_id"] = uid
@@ -2104,6 +2113,9 @@ async def cb_reject_category(call: CallbackQuery):
 @router.message(Command("auth"))
 async def auth_cmd(message: Message):
     uid = message.from_user.id
+    if not _is_staff(uid):
+        await message.answer("⛔ Авторизация аккаунта доступна только сотрудникам магазина.")
+        return
     kb = InlineKeyboardMarkup(inline_keyboard=[[
         InlineKeyboardButton(
             text="🔑 Авторизовать аккаунт",
@@ -2120,12 +2132,16 @@ async def auth_cmd(message: Message):
 
 @router.message(Command("web"))
 async def web_cmd(message: Message):
-    """Выдаёт персональную ссылку для входа в веб-панель из браузера."""
+    """Персональная ссылка в веб-панель. Только владельцу и менеджерам цен."""
     from webapp_server import make_web_token, WEB_TOKEN_TTL
     uid = message.from_user.id
+    if uid not in set(ADMIN_IDS) | set(PRICE_MANAGERS):
+        await message.answer("⛔ Доступ к панели только для сотрудников магазина.")
+        return
     token = make_web_token(uid)
     days = WEB_TOKEN_TTL // 86400
-    url = f"{WEBAPP_URL}/?token={token}"
+    page = "" if uid in set(ADMIN_IDS) else "prices.html"
+    url = f"{WEBAPP_URL}/{page}?token={token}"
     await message.answer(
         "🖥 <b>Веб-панель SellBuy</b>\n\n"
         f"Твоя персональная ссылка для входа (действует {days} дней):\n"

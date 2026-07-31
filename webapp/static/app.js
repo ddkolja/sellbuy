@@ -139,6 +139,17 @@
     return u ? href + "?uid=" + u : href;
   };
 
+  // Роль пользователя: admin — вся панель, prices — только рабочее место «Цены»
+  let ROLE = localStorage.getItem("sb_role") || "admin";
+  fetch("/api/me").then(r => r.ok ? r.json() : null).then(d => {
+    if (d && d.role && d.role !== ROLE) {
+      ROLE = d.role;
+      localStorage.setItem("sb_role", ROLE);
+    }
+  }).catch(() => {});
+
+  const PRICE_ROLE_PAGES = ["prices", "catalog"];
+
   // ── Отрисовка каркаса ─────────────────────────────────────
   function shell() {
     const page = document.body.dataset.page || "";
@@ -158,7 +169,8 @@
       return;
     }
 
-    const navGroups = NAV.map(g =>
+    const NAV_VIS = NAV;
+    const navGroups = NAV_VIS.map(g =>
       '<div class="nav-group"><div class="nav-group-label">' + g.group + "</div>" +
       g.items.map(i =>
         '<a class="nav-item' + (i.id === page ? " active" : "") + '" href="' + withUid(i.href) + '">' +
@@ -180,7 +192,8 @@
       (insideTg ? "" : '<button class="btn icon ghost" onclick="SB.toggleTheme()"><span class="js-theme-icon">' + icons[effectiveTheme() === "dark" ? "sun" : "moon"] + "</span></button>") +
       "</header>";
 
-    const bottomItems = BOTTOM.map(id => {
+    const BOTTOM_VIS = BOTTOM;
+    const bottomItems = BOTTOM_VIS.map(id => {
       const i = flat.find(x => x.id === id);
       return '<a class="tab-item' + (i.id === page ? " active" : "") + '" href="' + withUid(i.href) + '">' + icons[i.icon] + "<span>" + i.title + "</span></a>";
     }).join("") +
