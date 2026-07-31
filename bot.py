@@ -51,9 +51,20 @@ dp.include_router(router)
 # ── Text hash (for type-correction learning) ───────────────────────────────────
 
 def _is_staff(uid: int) -> bool:
-    """Сотрудник магазина: владелец или менеджер цен. Всё, что меняет данные
-    или создаёт сессии, доступно только им."""
+    """Сотрудник магазина: владелец или менеджер цен — им доступна панель."""
     return uid in set(ADMIN_IDS) | set(PRICE_MANAGERS)
+
+
+async def _can_use_pro(uid: int) -> bool:
+    """Кто пользуется рабочими функциями бота (свой аккаунт, свой радар,
+    своя рассылка): сотрудники магазина и любой с активной PRO-подпиской."""
+    if _is_staff(uid):
+        return True
+    try:
+        from database import get_active_subscription
+        return bool(await get_active_subscription(uid))
+    except Exception:
+        return False
 
 
 def _wa_url(page: str, uid: int) -> str:
@@ -777,8 +788,10 @@ async def autopost_module(message: Message):
 @router.message(F.text == "📮 Запустить рассылку")
 async def autopost_start(message: Message):
     uid = message.from_user.id
-    if not _is_staff(uid):
-        await message.answer("⛔ Автопостинг доступен только сотрудникам магазина.")
+    if not await _can_use_pro(uid):
+        await message.answer(
+            "⛔ Автопостинг входит в PRO-подписку.\n"
+            "Оформить: 💎 Подписка в меню.")
         return
     ap = await get_autopost_settings(uid) or {}
     ap["status"] = "active"
@@ -2113,8 +2126,10 @@ async def cb_reject_category(call: CallbackQuery):
 @router.message(Command("auth"))
 async def auth_cmd(message: Message):
     uid = message.from_user.id
-    if not _is_staff(uid):
-        await message.answer("⛔ Авторизация аккаунта доступна только сотрудникам магазина.")
+    if not await _can_use_pro(uid):
+        await message.answer(
+            "⛔ Подключение своего Telegram-аккаунта входит в PRO-подписку.\n"
+            "Оформить: 💎 Подписка в меню.")
         return
     kb = InlineKeyboardMarkup(inline_keyboard=[[
         InlineKeyboardButton(
