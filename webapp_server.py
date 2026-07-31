@@ -223,7 +223,7 @@ async def api_catalog(request: web.Request) -> web.Response:
     return web.json_response({
         "total": data["total"], "products": data["products"], "suspicious": data["suspicious"],
         "categories": data["categories"], "brands": data["brands"],
-        "catalog": prods[:400], "matched": len(prods),
+        "catalog": prods[:int(request.query.get("limit", 400))], "matched": len(prods),
     }, headers=cors_headers())
 
 
@@ -343,6 +343,43 @@ async def serve_photo(request: web.Request) -> web.Response:
              '.webp': 'image/webp'}.get(path.suffix.lower(), 'application/octet-stream')
     return web.Response(body=path.read_bytes(), content_type=ctype,
                         headers={'Cache-Control': 'public, max-age=86400'})
+
+
+async def api_price_override(request: web.Request) -> web.Response:
+    """POST /api/price-override — ручная закупка и/или наценка на позицию.
+    {brand, position, buy_price?, markup?}. Пустые значения снимают правку.
+    """
+    from database import set_price_override, delete_price_override
+    try:
+        d = await request.json()
+        brand = (d.get('brand') or '').strip()
+        position = (d.get('position') or '').strip()
+        if not brand or not position:
+            return web.json_response({'ok': False, 'error': 'нет позиции'},
+                                     status=400, headers=cors_headers())
+        buy = d.get('buy_price')
+        markup = d.get('markup')
+        buy_i = int(buy) if str(buy or '').strip() not in ('', 'None') else 0
+        markup_i = int(markup) if str(markup or '').strip() not in ('', 'None') else None
+        if not buy_i and markup_i is None:
+            await delete_price_override(brand, position)
+            return web.json_response({'ok': True, 'cleared': True}, headers=cors_headers())
+        await set_price_override(brand, position, buy_i, markup_i,
+                                 author=request.get('auth_uid', 0))
+        return web.json_response({'ok': True}, headers=cors_headers())
+    except Exception as e:
+        logger.error(f"api_price_override: {e}")
+        return web.json_response({'ok': False, 'error': str(e)}, status=500,
+                                 headers=cors_headers())
+
+
+async def api_price_window(request: web.Request) -> web.Response:
+    """GET /api/price-window — состояние торгового окна цен (10:00–20:00)."""
+    from parser_module import price_window_state, PRICE_DAY_START, PRICE_DAY_END
+    ok, msg = price_window_state()
+    return web.json_response({'open': ok, 'message': msg,
+                              'start': PRICE_DAY_START, 'end': PRICE_DAY_END},
+                             headers=cors_headers())
 
 
 async def api_dict(request: web.Request) -> web.Response:
@@ -2269,6 +2306,8 @@ async def run_webapp_server(bot_instance=None, userbot_instance=None):
     app.router.add_get("/api/categories", api_categories)
     app.router.add_get("/api/client-categories", api_client_categories_get)
     app.router.add_post("/api/client-categories", api_client_categories_post)
+    app.router.add_post("/api/price-override", api_price_override)
+    app.router.add_get("/api/price-window", api_price_window)
     app.router.add_get("/api/product-photos", api_product_photos)
     app.router.add_post("/api/product-photo", api_product_photo_upload)
     app.router.add_delete("/api/product-photo", api_product_photo_delete)

@@ -1331,7 +1331,8 @@ async def get_price_catalog(force: bool = False) -> dict:
                  "supplier_price": v["supplier_price"],
                  # кто дал лучшую цену, её свежесть и все предложения по товару
                  "supplier": v.get("supplier", ""), "price_age": v.get("price_age", 0),
-                 "offers": v.get("offers", [])}
+                 "price_time": v.get("price_time", ""), "markup": v.get("markup", 0),
+                 "manual": v.get("manual", ""), "offers": v.get("offers", [])}
                 for v in variants_sorted
             ],
         })
@@ -2841,10 +2842,52 @@ def _fix_homoglyphs(s: str) -> str:
 # ВИТРИНА МАГАЗИНА: только эти категории уходят в бота с ценами (@verandaby_bot).
 # Всё остальное (Крипта, Часы, ТВ, Красота, Климат, Консоли, Акустика, Мониторы,
 # Фото, Игры и т.д.) парсится и видно АДМИНУ (панель + мастер-таблица), но клиенту нет.
-# Срок годности закупочной цены: в прайс идут только СЕГОДНЯШНИЕ цены.
-# У поставщиков цена меняется по нескольку раз в день, вчерашняя уже неверна.
+# ТОРГОВОЕ ОКНО ЦЕН. Цена действительна только если получена СЕГОДНЯ и не
+# раньше открытия. В 20:00 все цены «сгорают»: до 10:00 следующего дня прайс
+# пуст и наполняется заново по мере поступления прайс-листов. Вчерашняя цена
+# не используется никогда — у поставщиков она меняется по нескольку раз в день.
+PRICE_DAY_START = 10        # час, с которого цены считаются действительными
+PRICE_DAY_END = 20          # час, после которого цены сгорают
 PRICE_TODAY_ONLY = True
 PRICE_MAX_AGE_DAYS = 0
+
+
+def price_window_state(now=None):
+    """(активно_ли_окно, сообщение) — состояние торгового окна цен."""
+    from datetime import datetime as _dt
+    try:
+        from zoneinfo import ZoneInfo
+        from config import PARSER_TZ
+        now = now or _dt.now(ZoneInfo(PARSER_TZ))
+    except Exception:
+        now = now or _dt.now()
+    if now.hour < PRICE_DAY_START:
+        return False, f"цены появятся после {PRICE_DAY_START}:00 по мере обновления"
+    if now.hour >= PRICE_DAY_END:
+        return False, f"цены за сегодня закрыты в {PRICE_DAY_END}:00"
+    return True, ""
+
+
+def price_is_valid(updated_at, now=None) -> bool:
+    """Цена годна: получена сегодня, не раньше 10:00, и окно ещё не закрыто."""
+    from datetime import datetime as _dt
+    try:
+        from zoneinfo import ZoneInfo
+        from config import PARSER_TZ
+        tz = ZoneInfo(PARSER_TZ)
+        now = now or _dt.now(tz)
+        got = _dt.fromisoformat(str(updated_at)[:19])
+        if got.tzinfo is None:
+            got = got.replace(tzinfo=tz)
+    except Exception:
+        now = now or _dt.now()
+        try:
+            got = _dt.fromisoformat(str(updated_at)[:19])
+        except Exception:
+            return False
+    if got.date() != now.date():
+        return False
+    return got.hour >= PRICE_DAY_START
 
 CLIENT_CATEGORIES = {
     'Телефоны', 'Наушники', 'Умный дом', 'Умные колонки', 'Умные очки',
@@ -3125,6 +3168,16 @@ async def _prepare_markup_items(items, collect_suspicious=False):
     from collections import defaultdict
 
     rules = await get_parser_markup_rules()
+    try:
+        from database import get_parser_rounding_rules
+        rounding_rules = await get_parser_rounding_rules()
+    except Exception:
+        rounding_rules = []
+    try:
+        from database import get_price_overrides
+        overrides = await get_price_overrides()
+    except Exception:
+        overrides = {}
     groups = defaultdict(list)
     clean, suspicious = [], []
 
@@ -3236,15 +3289,17 @@ async def _prepare_markup_items(items, collect_suspicious=False):
         # Цены у поставщиков меняются по нескольку раз в день. Берём минимум
         # только среди СВЕЖИХ предложений: устаревшая низкая цена = продажа
         # ниже закупки. Если свежих нет — позиция не идёт в прайс.
-        fresh = [g for g in group_items if _price_age_days(g) <= PRICE_MAX_AGE_DAYS]
+        fresh = [g for g in group_items if price_is_valid(g.get('updated_at'))]
         if not fresh:
             oldest = min(group_items, key=lambda x: x.get('supplier_price') or 999999999)
             sp_old = oldest.get('supplier_price') or 0
+            _win_ok, _win_msg = price_window_state()
             suspicious.append({
                 'category': oldest.get('_cat') or oldest.get('category', ''),
                 'brand': brand, 'full_name': _clean_display(oldest.get('_eff') or oldest.get('full_name', '')),
                 'supplier_price': sp_old, 'our_price': apply_markup(sp_old, '', category, rules),
-                'reason': f"цена устарела ({_price_age_days(oldest)} дн.) — обновить у поставщика",
+                'reason': (_win_msg if not _win_ok else
+                           f"нет сегодняшней цены (последняя {_price_age_days(oldest)} дн. назад)"),
             })
             continue
         group_items = fresh
@@ -3259,13 +3314,31 @@ async def _prepare_markup_items(items, collect_suspicious=False):
         full_name = _clean_display(full_name)
         our_price = apply_markup(supplier_price, full_name, category, rules)
 
+        # Ручные правки админа (панель): своя закупка и/или своя наценка
+        ov = overrides.get(f"{brand}|{_product_base(full_name, brand)}")
+        manual = ''
+        if ov:
+            if ov.get('buy_price'):
+                supplier_price = int(ov['buy_price'])
+                manual = 'закупка'
+            if ov.get('markup') is not None:
+                our_price = supplier_price + int(ov['markup'])
+                manual = (manual + '+наценка') if manual else 'наценка'
+            elif ov.get('buy_price'):
+                our_price = apply_markup(supplier_price, full_name, category, rules)
+            our_price = apply_rounding(our_price, rounding_rules) if rounding_rules else our_price
+
         verdict, reason = _quality_verdict(brand, category, full_name, our_price)
         row = {
             'category': category, 'brand': brand, 'full_name': full_name,
             'supplier_price': supplier_price, 'our_price': our_price,
             # кто дал лучшую цену и насколько она свежая — для панели админа
-            'supplier': lowest.get('supplier', ''),
+            'supplier': ('вручную' if manual == 'закупка' or manual == 'закупка+наценка'
+                         else lowest.get('supplier', '')),
             'price_age': _price_age_days(lowest),
+            'price_time': str(lowest.get('updated_at') or '')[11:16],
+            'markup': max(0, (our_price or 0) - (supplier_price or 0)),
+            'manual': manual,
             'offers': sorted(
                 [{'supplier': g.get('supplier', ''), 'price': g.get('supplier_price') or 0,
                   'age': _price_age_days(g)} for g in group_items],

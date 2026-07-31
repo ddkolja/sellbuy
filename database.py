@@ -2288,6 +2288,17 @@ async def get_admin_log_recent(limit: int = 20) -> list:
 async def init_parser_tables():
     async with aiosqlite.connect(DB) as db:
         await db.executescript("""
+        CREATE TABLE IF NOT EXISTS price_overrides (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            brand TEXT NOT NULL,
+            position TEXT NOT NULL,
+            buy_price INTEGER DEFAULT 0,      -- ручная закупка (0 = не задана)
+            markup INTEGER DEFAULT NULL,      -- ручная наценка (NULL = по правилам)
+            note TEXT DEFAULT '',
+            author INTEGER DEFAULT 0,
+            updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(brand, position)
+        );
         CREATE TABLE IF NOT EXISTS product_photos (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             brand TEXT NOT NULL,
@@ -3287,3 +3298,41 @@ async def get_product_photos() -> dict:
         cursor = await db.execute(
             "SELECT brand, position, color, filename FROM product_photos")
         return {f"{r[0]}|{r[1]}|{r[2] or ''}": r[3] for r in await cursor.fetchall()}
+
+
+# ═══════════════════════════════════════════════════════════
+# РУЧНЫЕ ЦЕНЫ И НАЦЕНКИ (правки админа в панели)
+# ═══════════════════════════════════════════════════════════
+
+async def set_price_override(brand: str, position: str, buy_price: int = 0,
+                             markup=None, author: int = 0, note: str = '') -> bool:
+    """Ручная закупка и/или наценка на позицию. 0/None — «вернуть как было»."""
+    async with aiosqlite.connect(DB) as db:
+        await db.execute(
+            "INSERT INTO price_overrides (brand, position, buy_price, markup, note, author, updated_at)"
+            " VALUES (?,?,?,?,?,?,?)"
+            " ON CONFLICT(brand, position) DO UPDATE SET"
+            " buy_price=excluded.buy_price, markup=excluded.markup,"
+            " note=excluded.note, author=excluded.author, updated_at=excluded.updated_at",
+            (brand, position, int(buy_price or 0),
+             (None if markup in (None, '') else int(markup)),
+             note, author, datetime.now().isoformat()),
+        )
+        await db.commit()
+        return True
+
+
+async def delete_price_override(brand: str, position: str) -> bool:
+    async with aiosqlite.connect(DB) as db:
+        await db.execute("DELETE FROM price_overrides WHERE brand=? AND position=?",
+                         (brand, position))
+        await db.commit()
+        return True
+
+
+async def get_price_overrides() -> dict:
+    """{'бренд|позиция': {buy_price, markup, note, updated_at}}"""
+    async with aiosqlite.connect(DB) as db:
+        db.row_factory = aiosqlite.Row
+        cursor = await db.execute("SELECT * FROM price_overrides")
+        return {f"{r['brand']}|{r['position']}": dict(r) for r in await cursor.fetchall()}

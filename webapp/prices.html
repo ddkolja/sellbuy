@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SellBuy — Цены</title>
+<script src="/static/telegram-web-app.js"></script>
+<link rel="stylesheet" href="/static/ui.css">
+<style>
+  .win { display:flex; align-items:center; gap:10px; padding:10px 14px; border-radius:10px; margin-bottom:14px; font-size:14px }
+  .win.open { background:rgba(52,199,89,.12); border:1px solid rgba(52,199,89,.35) }
+  .win.shut { background:rgba(255,159,10,.12); border:1px solid rgba(255,159,10,.4) }
+  .ptbl td { vertical-align: middle }
+  .pos-name { font-weight:600 }
+  .pos-sub { color:var(--hint); font-size:12px }
+  .src { font-size:12px; color:var(--hint); white-space:nowrap }
+  .src b { color:var(--text) }
+  .time { font-variant-numeric:tabular-nums }
+  .num { width:92px; text-align:right; font-variant-numeric:tabular-nums }
+  .final { font-weight:700; white-space:nowrap }
+  .chip { display:inline-block; font-size:11px; padding:1px 7px; border-radius:6px; border:1px solid var(--border); color:var(--hint) }
+  .chip.manual { color:var(--warn); border-color:var(--warn) }
+  .chip.stale { color:var(--danger); border-color:var(--danger) }
+  .offers-mini { display:flex; flex-wrap:wrap; gap:5px; margin-top:3px }
+  .offers-mini span { font-size:11px; color:var(--hint); border:1px solid var(--border); border-radius:5px; padding:0 5px }
+  .offers-mini .best { color:var(--success); border-color:var(--success) }
+  .saved { color:var(--success); font-size:12px }
+</style>
+</head>
+<body data-page="prices" data-title="Цены">
+<main class="app-main">
+
+  <div class="row" style="margin-bottom:14px">
+    <div>
+      <h1>Цены</h1>
+      <div class="muted small">Откуда цена, во сколько получена, какая наценка — и правка вручную</div>
+    </div>
+    <div class="spacer"></div>
+    <button class="btn secondary sm" onclick="load(true)">↻ Обновить</button>
+  </div>
+
+  <div id="window-state" class="win shut">загрузка…</div>
+
+  <div class="stat-grid" id="stats" style="margin-bottom:14px"></div>
+
+  <div class="field" style="margin-bottom:10px">
+    <input type="text" id="search" placeholder="Поиск: iPhone 17 Pro, AirPods, PlayStation…" oninput="onSearch()">
+  </div>
+  <div class="row wrap" style="gap:6px;margin-bottom:12px" id="chips"></div>
+
+  <div class="table-wrap">
+    <table class="tbl ptbl">
+      <thead><tr>
+        <th>Позиция</th><th>Закупка · источник</th><th>Время</th>
+        <th>Наценка ₽</th><th>Цена клиенту</th><th></th>
+      </tr></thead>
+      <tbody id="body"><tr><td colspan="6"><div class="skeleton" style="height:16px"></div></td></tr></tbody>
+    </table>
+  </div>
+
+</main>
+<script src="/static/app.js"></script>
+<script>
+let DATA = null, curCat = '', ROWS = [];
+
+async function load(force) {
+  try {
+    const [cat, win] = await Promise.all([
+      SB.api('/api/catalog?limit=4000' + (force ? '&force=1' : '')),
+      SB.api('/api/price-window'),
+    ]);
+    DATA = cat;
+    renderWindow(win);
+  } catch (e) { return; }
+
+  ROWS = [];
+  DATA.catalog.forEach(p => {
+    p.variants.forEach(v => ROWS.push({
+      brand: p.brand, position: p.product, category: p.category,
+      name: v.full_name, buy: v.supplier_price || 0, our: v.our_price || 0,
+      markup: v.markup != null ? v.markup : Math.max(0, (v.our_price || 0) - (v.supplier_price || 0)),
+      supplier: v.supplier || '', time: v.price_time || '', age: v.price_age || 0,
+      manual: v.manual || '', offers: v.offers || [],
+    }));
+  });
+
+  const zero = ROWS.filter(r => r.markup <= 0).length;
+  const manual = ROWS.filter(r => r.manual).length;
+  document.getElementById('stats').innerHTML = `
+    <div class="stat"><div class="stat-label">Позиций в прайсе</div><div class="stat-value">${SB.fmt(DATA.products)}</div></div>
+    <div class="stat"><div class="stat-label">Строк с ценой</div><div class="stat-value">${SB.fmt(ROWS.length)}</div></div>
+    <div class="stat"><div class="stat-label">Без наценки</div><div class="stat-value" style="color:${zero?'var(--danger)':'var(--text)'}">${SB.fmt(zero)}</div><div class="stat-sub">продажа в ноль</div></div>
+    <div class="stat"><div class="stat-label">Правки вручную</div><div class="stat-value" style="color:${manual?'var(--warn)':'var(--text)'}">${SB.fmt(manual)}</div></div>`;
+
+  document.getElementById('chips').innerHTML =
+    `<button class="btn sm ${curCat===''?'':'secondary'}" onclick="pick('')">Все</button>` +
+    DATA.categories.map(c => `<button class="btn sm ${curCat===c.name?'':'secondary'}" onclick="pick('${SB.esc(c.name)}')">${SB.esc(c.name)}</button>`).join('');
+
+  render();
+}
+
+function renderWindow(w) {
+  const el = document.getElementById('window-state');
+  el.className = 'win ' + (w.open ? 'open' : 'shut');
+  el.innerHTML = w.open
+    ? `🟢 <div><b>Приём цен открыт</b> — сегодняшние цены действуют до ${w.end}:00. Цены за прошлые дни не используются.</div>`
+    : `🟠 <div><b>Приём цен закрыт</b> — ${SB.esc(w.message)}. Прайс наполнится с ${w.start}:00 по мере обновления.</div>`;
+}
+
+function pick(c) { curCat = c; load(); }
+
+let st = null;
+function onSearch() { clearTimeout(st); st = setTimeout(render, 250); }
+
+function render() {
+  const q = (document.getElementById('search').value || '').trim().toLowerCase();
+  let rows = ROWS;
+  if (curCat) rows = rows.filter(r => r.category === curCat);
+  if (q) rows = rows.filter(r => (r.name + ' ' + r.brand).toLowerCase().includes(q));
+  rows = rows.slice(0, 300);
+
+  document.getElementById('body').innerHTML = rows.map((r, i) => {
+    const offers = r.offers.slice(0, 4).map(o =>
+      `<span class="${o.price === r.buy ? 'best' : ''}">${SB.esc(o.supplier || '—')} ${SB.fmt(o.price)}</span>`).join('');
+    const manualChip = r.manual ? `<span class="chip manual">вручную: ${SB.esc(r.manual)}</span>` : '';
+    const staleChip = r.age > 0 ? `<span class="chip stale">${r.age} дн.</span>` : '';
+    return `<tr>
+      <td>
+        <div class="pos-name">${SB.esc(r.name)}</div>
+        <div class="pos-sub">${SB.esc(r.category)} · ${SB.esc(r.brand)} ${manualChip}</div>
+      </td>
+      <td>
+        <input type="number" class="num" id="buy-${i}" value="${r.buy}" title="закупка (можно изменить)">
+        <div class="src">← <b>${SB.esc(r.supplier || '—')}</b> ${staleChip}</div>
+        <div class="offers-mini">${offers}</div>
+      </td>
+      <td class="time">${SB.esc(r.time || '—')}</td>
+      <td><input type="number" class="num" id="mk-${i}" value="${r.markup}" title="наценка в рублях"></td>
+      <td class="final" id="fin-${i}">${SB.fmt(r.our)} ₽</td>
+      <td style="white-space:nowrap">
+        <button class="btn sm" onclick="save(${i})">💾</button>
+        <button class="btn sm secondary" onclick="reset(${i})" title="вернуть автоматический расчёт">↺</button>
+        <span class="saved" id="ok-${i}"></span>
+      </td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="6" class="muted">Ничего не найдено</td></tr>';
+
+  window.__rows = rows;
+}
+
+async function save(i) {
+  const r = window.__rows[i];
+  const buy = parseInt(document.getElementById('buy-' + i).value) || 0;
+  const markup = parseInt(document.getElementById('mk-' + i).value) || 0;
+  try {
+    await SB.api('/api/price-override', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ brand: r.brand, position: r.position, buy_price: buy, markup: markup }) });
+    document.getElementById('fin-' + i).textContent = SB.fmt(buy + markup) + ' ₽';
+    document.getElementById('ok-' + i).textContent = '✓';
+    setTimeout(() => { const el = document.getElementById('ok-' + i); if (el) el.textContent = ''; }, 2000);
+  } catch (e) { SB.toast('Не удалось сохранить', 'error'); }
+}
+
+async function reset(i) {
+  const r = window.__rows[i];
+  try {
+    await SB.api('/api/price-override', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ brand: r.brand, position: r.position, buy_price: '', markup: '' }) });
+    SB.toast('Вернул автоматический расчёт');
+    load(true);
+  } catch (e) { SB.toast('Не удалось сбросить', 'error'); }
+}
+
+load();
+</script>
+</body>
+</html>
