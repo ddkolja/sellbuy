@@ -412,6 +412,52 @@ async def api_price_override(request: web.Request) -> web.Response:
                                  headers=cors_headers())
 
 
+async def api_master_prices(request: web.Request) -> web.Response:
+    """GET /api/master-prices — сырьё: что сегодня прислали поставщики.
+    Каждая строка — предложение конкретного поставщика по конкретному товару.
+    """
+    from database import get_parser_items
+    from parser_module import price_is_valid, _clean_display
+    q = (request.query.get("q") or "").strip().lower()
+    cat = (request.query.get("category") or "").strip()
+    sup = (request.query.get("supplier") or "").strip()
+    only_today = request.query.get("all") != "1"
+
+    items = await get_parser_items()
+    rows, suppliers, cats = [], {}, {}
+    for it in items:
+        name = it.get("full_name") or ""
+        category = it.get("category") or ""
+        supplier = it.get("supplier") or ""
+        fresh = price_is_valid(it.get("updated_at"))
+        suppliers[supplier] = suppliers.get(supplier, 0) + (1 if fresh else 0)
+        cats[category] = cats.get(category, 0) + (1 if fresh else 0)
+        if only_today and not fresh:
+            continue
+        if cat and category != cat:
+            continue
+        if sup and supplier != sup:
+            continue
+        if q and q not in name.lower():
+            continue
+        rows.append({
+            "name": _clean_display(name), "raw": name, "brand": it.get("brand") or "",
+            "category": category, "supplier": supplier,
+            "price": it.get("supplier_price") or 0,
+            "time": str(it.get("updated_at") or "")[11:16],
+            "fresh": fresh,
+        })
+    rows.sort(key=lambda r: (r["category"], r["name"], r["price"]))
+    return web.json_response({
+        "total": len(rows),
+        "rows": rows[:int(request.query.get("limit", 1000))],
+        "suppliers": [{"name": k, "count": v} for k, v in
+                      sorted(suppliers.items(), key=lambda x: -x[1]) if k],
+        "categories": [{"name": k, "count": v} for k, v in
+                       sorted(cats.items(), key=lambda x: -x[1]) if k],
+    }, headers=cors_headers())
+
+
 async def api_me(request: web.Request) -> web.Response:
     """GET /api/me — кто я и что мне доступно (для навигации панели)."""
     return web.json_response({"uid": request.get("auth_uid", 0),
@@ -2355,6 +2401,7 @@ async def run_webapp_server(bot_instance=None, userbot_instance=None):
     app.router.add_post("/api/price-override", api_price_override)
     app.router.add_get("/api/price-window", api_price_window)
     app.router.add_get("/api/me", api_me)
+    app.router.add_get("/api/master-prices", api_master_prices)
     app.router.add_get("/api/product-photos", api_product_photos)
     app.router.add_post("/api/product-photo", api_product_photo_upload)
     app.router.add_delete("/api/product-photo", api_product_photo_delete)

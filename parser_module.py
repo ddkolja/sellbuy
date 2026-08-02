@@ -2869,22 +2869,27 @@ def price_window_state(now=None):
 
 
 def price_is_valid(updated_at, now=None) -> bool:
-    """Цена годна: получена сегодня, не раньше 10:00, и окно ещё не закрыто."""
+    """Цена годна: получена сегодня по времени магазина и не раньше открытия.
+
+    В базу время пишется в ЛОКАЛЬНОМ поясе сервера (UTC), а торговое окно
+    задано по времени магазина (Москва). Без приведения к одному поясу
+    утренние цены отбраковывались как «до 10:00» и прайс оказывался пустым.
+    """
     from datetime import datetime as _dt
+    try:
+        got = _dt.fromisoformat(str(updated_at)[:19])
+    except Exception:
+        return False
     try:
         from zoneinfo import ZoneInfo
         from config import PARSER_TZ
-        tz = ZoneInfo(PARSER_TZ)
-        now = now or _dt.now(tz)
-        got = _dt.fromisoformat(str(updated_at)[:19])
-        if got.tzinfo is None:
-            got = got.replace(tzinfo=tz)
+        shop_tz = ZoneInfo(PARSER_TZ)
+        if got.tzinfo is None:                       # время сервера → его пояс
+            got = got.replace(tzinfo=_dt.now().astimezone().tzinfo)
+        got = got.astimezone(shop_tz)                # → время магазина
+        now = now or _dt.now(shop_tz)
     except Exception:
         now = now or _dt.now()
-        try:
-            got = _dt.fromisoformat(str(updated_at)[:19])
-        except Exception:
-            return False
     if got.date() != now.date():
         return False
     return got.hour >= PRICE_DAY_START
