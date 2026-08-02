@@ -237,6 +237,8 @@
     <div class="tabs">
       <div class="tab active" onclick="switchTab('sources')">Источники</div>
       <div class="tab" onclick="switchTab('master')">Мастер</div>
+      <div class="tab" onclick="switchTab('supplier')">Цены поставщиков</div>
+      <div class="tab" onclick="switchTab('final')">Итог для бота</div>
       <div class="tab" onclick="switchTab('markup')">Наценка</div>
       <div class="tab" onclick="switchTab('tilda')">Tilda</div>
       <div class="tab" onclick="switchTab('avito')">Авито</div>
@@ -390,6 +392,40 @@
 
       </div><!-- /sources-main -->
     </div><!-- /tab-sources -->
+
+    <!-- SUPPLIER PRICES TAB: сырьё — что прислали поставщики сегодня -->
+    <div id="tab-supplier" class="tab-panel">
+      <div id="sup-window" class="section" style="padding:10px 12px"></div>
+      <div class="section">
+        <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:8px">
+          <input type="text" id="sup-q" placeholder="Поиск товара…" oninput="supSearch()" style="flex:1;min-width:180px">
+          <select id="sup-supplier" onchange="loadSupplier()"><option value="">Все поставщики</option></select>
+          <select id="sup-cat" onchange="loadSupplier()"><option value="">Все категории</option></select>
+        </div>
+        <div class="muted small" id="sup-meta" style="margin-bottom:6px"></div>
+        <div class="table-wrap">
+          <table class="tbl"><thead><tr>
+            <th>Товар</th><th>Категория</th><th>Поставщик</th><th>Цена</th><th>Время</th>
+          </tr></thead><tbody id="sup-body"><tr><td colspan="5" class="muted">Загрузка…</td></tr></tbody></table>
+        </div>
+      </div>
+    </div>
+
+    <!-- FINAL TAB: что уйдёт в бота, с правкой наценки и закупки -->
+    <div id="tab-final" class="tab-panel">
+      <div class="section">
+        <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:8px">
+          <input type="text" id="fin-q" placeholder="Поиск позиции…" oninput="finSearch()" style="flex:1;min-width:180px">
+          <select id="fin-cat" onchange="finRender()"><option value="">Все категории</option></select>
+        </div>
+        <div class="muted small" id="fin-meta" style="margin-bottom:6px"></div>
+        <div class="table-wrap">
+          <table class="tbl"><thead><tr>
+            <th>Позиция</th><th>Закупка · источник</th><th>Время</th><th>Наценка ₽</th><th>Клиенту</th><th></th>
+          </tr></thead><tbody id="fin-body"><tr><td colspan="6" class="muted">Загрузка…</td></tr></tbody></table>
+        </div>
+      </div>
+    </div>
 
     <!-- MASTER TAB -->
     <div id="tab-master" class="tab-panel">
@@ -648,14 +684,137 @@ function _mainBtnHandler() {
 }
 let _mainBtnRegistered = false;
 
+
+/* ───────── Цены поставщиков (сырьё за сегодня) ───────── */
+let SUP_T = null;
+function supSearch() { clearTimeout(SUP_T); SUP_T = setTimeout(loadSupplier, 350); }
+
+async function loadSupplier() {
+  const q = (document.getElementById('sup-q').value || '').trim();
+  const sup = document.getElementById('sup-supplier').value;
+  const cat = document.getElementById('sup-cat').value;
+  const body = document.getElementById('sup-body');
+  body.innerHTML = '<tr><td colspan="5" class="muted">Загрузка…</td></tr>';
+  let d, w;
+  try {
+    [d, w] = await Promise.all([
+      SB.api('/api/master-prices?limit=1500&q=' + encodeURIComponent(q)
+             + '&supplier=' + encodeURIComponent(sup) + '&category=' + encodeURIComponent(cat)),
+      SB.api('/api/price-window'),
+    ]);
+  } catch (e) { body.innerHTML = '<tr><td colspan="5" class="muted">Ошибка загрузки</td></tr>'; return; }
+
+  document.getElementById('sup-window').innerHTML = w.open
+    ? `🟢 <b>Приём цен открыт</b> — считаем по времени магазина, сегодняшние цены действуют до ${w.end}:00`
+    : `🟠 <b>Приём закрыт</b> — ${SB.esc(w.message)}`;
+
+  const fill = (id, list, cur) => {
+    const el = document.getElementById(id);
+    const first = el.options[0].outerHTML;
+    el.innerHTML = first + list.map(x =>
+      `<option value="${SB.esc(x.name)}"${cur === x.name ? ' selected' : ''}>${SB.esc(x.name)} (${x.count})</option>`).join('');
+  };
+  fill('sup-supplier', d.suppliers, sup);
+  fill('sup-cat', d.categories, cat);
+
+  document.getElementById('sup-meta').textContent =
+    `Предложений сегодня: ${SB.fmt(d.total)}` + (d.rows.length < d.total ? ` (показано ${d.rows.length})` : '');
+  body.innerHTML = d.rows.map(r => `<tr>
+      <td>${SB.esc(r.name)}</td>
+      <td><span class="badge neutral">${SB.esc(r.category || '—')}</span></td>
+      <td><b>${SB.esc(r.supplier || '—')}</b></td>
+      <td style="white-space:nowrap">${SB.fmt(r.price)} ₽</td>
+      <td>${SB.esc(r.time || '—')}</td>
+    </tr>`).join('') || '<tr><td colspan="5" class="muted">Сегодня цен нет</td></tr>';
+}
+
+/* ───────── Итог для бота (правка закупки и наценки) ───────── */
+let FIN = [], FIN_T = null;
+function finSearch() { clearTimeout(FIN_T); FIN_T = setTimeout(finRender, 300); }
+
+async function loadFinal() {
+  const body = document.getElementById('fin-body');
+  body.innerHTML = '<tr><td colspan="6" class="muted">Загрузка…</td></tr>';
+  let d;
+  try { d = await SB.api('/api/catalog?limit=4000'); }
+  catch (e) { body.innerHTML = '<tr><td colspan="6" class="muted">Ошибка загрузки</td></tr>'; return; }
+  FIN = [];
+  d.catalog.forEach(p => p.variants.forEach(v => FIN.push({
+    brand: p.brand, position: p.product, category: p.category, name: v.full_name,
+    buy: v.supplier_price || 0, our: v.our_price || 0,
+    markup: v.markup != null ? v.markup : Math.max(0, (v.our_price || 0) - (v.supplier_price || 0)),
+    supplier: v.supplier || '', time: v.price_time || '', manual: v.manual || '', offers: v.offers || [],
+  })));
+  const sel = document.getElementById('fin-cat');
+  sel.innerHTML = '<option value="">Все категории</option>' +
+    d.categories.map(c => `<option value="${SB.esc(c.name)}">${SB.esc(c.name)} (${c.count})</option>`).join('');
+  finRender();
+}
+
+function finRender() {
+  const q = (document.getElementById('fin-q').value || '').trim().toLowerCase();
+  const cat = document.getElementById('fin-cat').value;
+  let rows = FIN;
+  if (cat) rows = rows.filter(r => r.category === cat);
+  if (q) rows = rows.filter(r => (r.name + ' ' + r.brand).toLowerCase().includes(q));
+  const shown = rows.slice(0, 400);
+  window.__fin = shown;
+  document.getElementById('fin-meta').textContent =
+    `Позиций в прайсе: ${SB.fmt(rows.length)}` + (shown.length < rows.length ? ` (показано ${shown.length})` : '');
+  document.getElementById('fin-body').innerHTML = shown.map((r, i) => {
+    const off = r.offers.slice(0, 3).map(o =>
+      `<span class="badge ${o.price === r.buy ? 'success' : 'neutral'}" style="font-size:10px">${SB.esc(o.supplier)} ${SB.fmt(o.price)}</span>`).join(' ');
+    return `<tr>
+      <td><b>${SB.esc(r.name)}</b><div class="muted small">${SB.esc(r.category)} · ${SB.esc(r.brand)}${r.manual ? ' · <span style="color:var(--warn)">вручную</span>' : ''}</div></td>
+      <td><input type="number" id="fb-${i}" value="${r.buy}" style="width:92px;text-align:right">
+          <div class="muted small">← <b>${SB.esc(r.supplier || '—')}</b></div>
+          <div>${off}</div></td>
+      <td>${SB.esc(r.time || '—')}</td>
+      <td><input type="number" id="fm-${i}" value="${r.markup}" style="width:88px;text-align:right"></td>
+      <td><b id="ff-${i}">${SB.fmt(r.our)} ₽</b></td>
+      <td style="white-space:nowrap">
+        <button class="btn sm" onclick="finSave(${i})">💾</button>
+        <button class="btn sm secondary" onclick="finReset(${i})" title="вернуть автоматический расчёт">↺</button>
+        <span id="fo-${i}" style="color:var(--success)"></span>
+      </td></tr>`;
+  }).join('') || '<tr><td colspan="6" class="muted">Ничего не найдено</td></tr>';
+}
+
+async function finSave(i) {
+  const r = window.__fin[i];
+  const buy = parseInt(document.getElementById('fb-' + i).value) || 0;
+  const markup = parseInt(document.getElementById('fm-' + i).value) || 0;
+  try {
+    await SB.api('/api/price-override', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ brand: r.brand, position: r.position, buy_price: buy, markup }) });
+    document.getElementById('ff-' + i).textContent = SB.fmt(buy + markup) + ' ₽';
+    document.getElementById('fo-' + i).textContent = '✓';
+    setTimeout(() => { const e = document.getElementById('fo-' + i); if (e) e.textContent = ''; }, 2000);
+  } catch (e) { SB.toast('Не удалось сохранить', 'error'); }
+}
+
+async function finReset(i) {
+  const r = window.__fin[i];
+  try {
+    await SB.api('/api/price-override', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ brand: r.brand, position: r.position, buy_price: '', markup: '' }) });
+    SB.toast('Вернул автоматический расчёт');
+    loadFinal();
+  } catch (e) { SB.toast('Не удалось сбросить', 'error'); }
+}
+
 function switchTab(name) {
   currentTab = name;
-  const tabs = ['sources', 'master', 'markup', 'tilda', 'avito', 'suspicious', 'test'];
+  const tabs = ['sources', 'master', 'supplier', 'final', 'markup', 'tilda', 'avito', 'suspicious', 'test'];
   document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', tabs[i] === name));
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
   const panel = document.getElementById('tab-' + name);
   if (panel) panel.classList.add('active');
   if (name === 'suspicious') loadSuspicious();
+  if (name === 'supplier') loadSupplier();
+  if (name === 'final') loadFinal();
   updateMainButton();
 }
 

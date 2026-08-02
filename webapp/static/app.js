@@ -117,7 +117,6 @@
       { id: "requests", href: "requests.html", title: "Запросы", icon: "inbox" },
     ]},
     { group: "Торговля", items: [
-      { id: "prices", href: "prices.html", title: "Цены", icon: "tag" },
       { id: "parser", href: "parser.html", title: "Наши цены", icon: "tag" },
       { id: "catalog", href: "catalog.html", title: "Каталог", icon: "grid" },
       { id: "monitor", href: "monitor.html", title: "Мониторинг", icon: "pulse" },
@@ -148,7 +147,6 @@
     }
   }).catch(() => {});
 
-  const PRICE_ROLE_PAGES = ["prices", "catalog"];
 
   // ── Отрисовка каркаса ─────────────────────────────────────
   function shell() {
