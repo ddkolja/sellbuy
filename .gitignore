@@ -11,3 +11,7 @@ test_*.py
 
 # Claude Code agent tooling
 .claude/
+
+# iOS: сборка и сгенерированный проект
+ios/build/
+ios/VerandaBY.xcodeproj/
