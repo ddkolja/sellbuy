@@ -5,4 +5,5 @@ After=network.target mariadb.service
 [Service]
 Type=oneshot
 User=root
+EnvironmentFile=/etc/sellbuy/sellbuybot.env
 ExecStart=/bin/bash -e -c '/root/sellbuybot/venv/bin/python /opt/veranda-shop/sync_profi_cases.py && /root/pricebot/venv/bin/python /opt/veranda-shop/export_catalog.py && sudo -u www-data wp --path=/var/www/veranda-wp veranda sync --file=/opt/veranda-shop/private/veranda-catalog.json'
