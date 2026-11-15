@@ -1,20 +1,14 @@
-#!/bin/bash
-# Деплой на прод: sniper (137.74.113.227), /root/sellbuybot
-# Использует ssh-алиас "sniper" (~/.ssh/config) и passwordless sudo.
-set -e
-
-echo "🚀 Загружаем файлы на сервер..."
-
-rsync -avz \
-  --exclude 'venv' --exclude '.venv-mac' --exclude '__pycache__' \
-  --exclude '.git' --exclude '.claude' --exclude '.pytest_cache' \
-  --exclude 'database.db' --exclude '*.session' --exclude '*.session-journal' \
-  --exclude 'backup_db.sql' --exclude '.DS_Store' \
-  --exclude 'client_categories.json' \
-  --rsync-path="sudo rsync" \
-  ./ sniper:/root/sellbuybot/
-
-echo "♻️  Перезапускаем sellbuybot.service..."
-ssh sniper "sudo systemctl restart sellbuybot.service && sleep 3 && sudo systemctl is-active sellbuybot.service"
-
-echo "✅ Готово: https://sellbuybot.dieza.net"
+#!/bin/sh
+# ОБЕЗВРЕЖЕН 2026-11-15.
+#
+# Прежний скрипт заливал локальную папку на боевой сервер через rsync и сразу
+# перезапускал службу: без резервной копии, без проверки и без возможности
+# откатить. Так можно было одним запуском затереть рабочий код.
+#
+# Оригинал сохранён рядом: deploy.sh.disabled-20261115
+# Выкладка теперь идёт только проверенным путём: снимок в git -> проверка ->
+# релиз с точкой отката. Пока такого пути нет, менять боевой код нельзя.
+echo "ОСТАНОВЛЕНО: deploy.sh обезврежен 2026-11-15." >&2
+echo "На сервер ничего не отправлено, службы не перезапускались." >&2
+echo "Оригинал: deploy.sh.disabled-20261115" >&2
+exit 1
