@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"log"
 	"os"
 	"os/signal"
@@ -10,42 +9,46 @@ import (
 )
 
 func main() {
+	log.SetFlags(log.LstdFlags | log.Lshortfile)
+	log.Println("Starting SellBuy Bot (Go)...")
+
+	// Загрузка конфигурации
+	cfg := LoadConfig()
+	if cfg.BotToken == "" {
+		log.Fatal("BOT_TOKEN is required")
+	}
+	if cfg.DatabaseURL == "" {
+		log.Fatal("DATABASE_URL is required")
+	}
+
+	// Инициализация БД
+	db, err := NewDatabase(cfg.DatabaseURL)
+	if err != nil {
+		log.Fatalf("Failed to connect to database: %v", err)
+	}
+	defer db.Close()
+	log.Println("✓ Database connected")
+
+	// Инициализация бота
+	bot, err := NewBot(cfg, db)
+	if err != nil {
+		log.Fatalf("Failed to create bot: %v", err)
+	}
+
+	// Контекст с обработкой сигналов
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	// Обработка сигналов завершения
 	sigChan := make(chan os.Signal, 1)
 	signal.Notify(sigChan, syscall.SIGINT, syscall.SIGTERM)
 	go func() {
 		<-sigChan
-		fmt.Println("\n⏹  Получен сигнал завершения...")
+		log.Println("Shutting down...")
 		cancel()
 	}()
 
-	fmt.Println("🚀 SellBuyBot Go - Запуск...")
-
-	// Инициализация БД
-	if err := InitDB(ctx); err != nil {
-		log.Fatalf("Ошибка инициализации БД: %v", err)
+	// Запуск бота
+	if err := bot.Start(ctx); err != nil {
+		log.Fatalf("Bot error: %v", err)
 	}
-	defer CloseDB()
-
-	// Запуск миграций
-	if err := RunMigrations(ctx); err != nil {
-		log.Fatalf("Ошибка миграций: %v", err)
-	}
-
-	// Запуск API сервера
-	apiAddr := os.Getenv("API_ADDR")
-	if apiAddr == "" {
-		apiAddr = ":8080"
-	}
-	go StartAPI(ctx, apiAddr)
-
-	fmt.Printf("✓ Готов к работе (API на %s)\n", apiAddr)
-	fmt.Println("Нажмите Ctrl+C для остановки")
-
-	// Ждём сигнала завершения
-	<-ctx.Done()
-	fmt.Println("👋 Завершение работы...")
 }
