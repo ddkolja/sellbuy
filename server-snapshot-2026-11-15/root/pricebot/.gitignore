@@ -1,0 +1,14 @@
+venv
+venv*/
+__pycache__/
+*.pyc
+*.sqlite3
+*.sqlite
+.env
+*.bak
+*.bak-*
+*.before-*
+*.before_*
+*.log
+service_account.json
+backups/

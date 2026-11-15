@@ -1,0 +1,23 @@
+[Unit]
+Description=SellBuy Go price parser (shadow comparison only)
+Documentation=file:///opt/sellbuy/current/README.md
+After=network.target postgresql.service
+Requires=postgresql.service
+
+[Service]
+Type=simple
+User=sellbuy-shadow
+Group=sellbuy-shadow
+WorkingDirectory=/opt/sellbuy/current/parser/shadow-go
+ExecStart=/opt/sellbuy/current/parser/shadow-go/shadowparser
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/sellbuy-go-shadow
+MemoryMax=512M
+
+[Install]
+WantedBy=multi-user.target

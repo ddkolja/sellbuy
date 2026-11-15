@@ -1,0 +1,30 @@
+[Unit]
+Description=Pricebot Veranda BY — Telegram Price Bot
+Documentation=file:///opt/sellbuy/current/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+# Рабочий каталог — каталог данных: состояние бота (user_lang.json, базы
+# корзины и заявок) должно жить рядом с данными и переживать смену релиза.
+WorkingDirectory=/root/pricebot
+EnvironmentFile=/etc/sellbuy/pricebot.env
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/root/pricebot/venv314/bin/python /root/pricebot/bot.py
+Restart=always
+RestartSec=5
+
+# Авто-рестарт при OOM
+MemoryMax=256M
+MemoryHigh=200M
+ProtectSystem=strict
+NoNewPrivileges=true
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=pricebot
+
+[Install]
+WantedBy=multi-user.target

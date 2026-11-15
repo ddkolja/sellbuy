@@ -1,0 +1,1729 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Парсер прайсов</title>
+<script src="/static/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: var(--tg-theme-bg-color, #ffffff);
+    --text: var(--tg-theme-text-color, #000000);
+    --hint: var(--tg-theme-hint-color, #707579);
+    --link: var(--tg-theme-link-color, #2481cc);
+    --btn: var(--tg-theme-button-color, #2481cc);
+    --btn-text: var(--tg-theme-button-text-color, #ffffff);
+    --secondary: var(--tg-theme-secondary-bg-color, #f1f1f1);
+    --border: rgba(0,0,0,0.1);
+    --green: #27ae60;
+    --red: #e74c3c;
+    --orange: #f39c12;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 15px; }
+  .container { padding: 12px 16px 100px; max-width: 480px; margin: 0 auto; }
+
+  /* Tabs */
+  .tabs { display: flex; background: var(--secondary); border-radius: 12px; padding: 3px; margin-bottom: 14px; gap: 2px; overflow-x: auto; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab { flex: 1; min-width: 0; text-align: center; padding: 7px 4px; border-radius: 9px; font-size: 12px; cursor: pointer; color: var(--hint); transition: all 0.15s; user-select: none; white-space: nowrap; }
+  .tab.active { background: var(--bg); color: var(--text); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,0.12); }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* Section */
+  .section { background: var(--secondary); border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+  .section-title { font-size: 12px; font-weight: 600; color: var(--hint); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 10px; }
+
+  /* Stats box */
+  .stats-box { display: flex; gap: 8px; margin-bottom: 12px; }
+  .stat-card { flex: 1; background: var(--secondary); border-radius: 12px; padding: 12px 10px; text-align: center; }
+  .stat-value { font-size: 22px; font-weight: 700; color: var(--btn); }
+  .stat-label { font-size: 11px; color: var(--hint); margin-top: 2px; }
+
+  /* Source items */
+  .source-item { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .source-item:last-child { border-bottom: none; }
+  .source-cb { width: 18px; height: 18px; accent-color: var(--btn); cursor: pointer; flex-shrink: 0; }
+  .source-info { flex: 1; min-width: 0; }
+  .source-title { font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .source-meta { font-size: 12px; color: var(--hint); margin-top: 1px; }
+  .source-badge { font-size: 11px; padding: 2px 7px; border-radius: 10px; font-weight: 600; flex-shrink: 0; }
+  .source-badge.active { background: rgba(39,174,96,0.15); color: var(--green); }
+  .source-badge.inactive { background: rgba(231,76,60,0.12); color: var(--red); }
+  .source-badge.error { background: rgba(255,152,0,0.15); color: #f57c00; }
+  .source-error-hint { font-size: 11px; color: #f57c00; margin-top: 2px; }
+
+  /* Edit row for sources */
+  .source-edit-row { padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .source-edit-row:last-child { border-bottom: none; }
+  .source-edit-fields { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+  .source-edit-label { font-size: 12px; color: var(--hint); margin-bottom: 2px; }
+
+  /* Toggle switch */
+  input[type=checkbox].toggle { width: 44px; height: 24px; appearance: none; background: #ccc; border-radius: 12px; position: relative; cursor: pointer; transition: background 0.2s; flex-shrink: 0; }
+  input[type=checkbox].toggle:checked { background: var(--btn); }
+  input[type=checkbox].toggle::after { content: ''; position: absolute; width: 20px; height: 20px; background: white; border-radius: 50%; top: 2px; left: 2px; transition: left 0.2s; }
+  input[type=checkbox].toggle:checked::after { left: 22px; }
+  .toggle-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .toggle-row:last-child { border-bottom: none; }
+  .toggle-label { flex: 1; }
+  .toggle-sub { font-size: 12px; color: var(--hint); }
+
+  /* Buttons */
+  .btn { padding: 10px 16px; border-radius: 10px; border: none; font-family: inherit; font-size: 14px; cursor: pointer; transition: opacity 0.15s; }
+  .btn:active { opacity: 0.7; }
+  .btn-primary { background: var(--btn); color: var(--btn-text); font-weight: 600; }
+  .btn-danger { background: rgba(231,76,60,0.1); color: var(--red); border: 1.5px solid var(--red); font-weight: 600; }
+  .btn-danger-full { width: 100%; padding: 13px; background: rgba(231,76,60,0.08); border: 1.5px solid var(--red); border-radius: 12px; color: var(--red); font-size: 15px; font-family: inherit; cursor: pointer; font-weight: 600; }
+  .btn-danger-full:active { background: rgba(231,76,60,0.18); }
+  .btn-icon { background: none; border: none; cursor: pointer; padding: 4px 8px; border-radius: 6px; font-size: 16px; color: var(--hint); }
+  .btn-icon:hover { background: var(--secondary); }
+  .btn-icon.del:hover { color: var(--red); }
+  .btn-icon.edit:hover { color: var(--btn); }
+  .btn-export { width: 100%; padding: 13px; background: var(--btn); color: var(--btn-text); border: none; border-radius: 12px; font-size: 15px; font-family: inherit; cursor: pointer; font-weight: 600; margin-top: 8px; }
+  .btn-export:active { opacity: 0.8; }
+  .btn-export:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-save-sources { width: 100%; padding: 13px; background: var(--btn); color: var(--btn-text); border: none; border-radius: 12px; font-size: 15px; font-family: inherit; cursor: pointer; font-weight: 600; margin-top: 8px; }
+  .btn-save-sources:active { opacity: 0.8; }
+
+  /* Form inputs */
+  .form-row { display: flex; gap: 8px; margin-top: 10px; }
+  .form-row input { flex: 1; }
+  input[type=text], input[type=number], input[type=time] {
+    width: 100%; padding: 10px 12px; border: 1.5px solid var(--border);
+    border-radius: 9px; background: var(--bg); color: var(--text);
+    font-size: 14px; font-family: inherit; outline: none;
+  }
+  input[type=text]:focus, input[type=number]:focus, input[type=time]:focus { border-color: var(--btn); }
+  .input-label { font-size: 12px; color: var(--hint); margin-bottom: 4px; margin-top: 10px; }
+
+  /* Markup rule items */
+  .rule-item { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .rule-item:last-child { border-bottom: none; }
+  .rule-info { flex: 1; font-size: 14px; }
+  .rule-badge { font-size: 12px; color: var(--hint); margin-top: 1px; }
+  .markup-val { font-weight: 600; color: var(--green); font-size: 13px; }
+  .markup-neg { color: var(--red); }
+
+  /* Export tab */
+  .sheet-id-row { display: flex; gap: 8px; align-items: center; }
+  .sheet-id-row input { flex: 1; }
+  .last-export { font-size: 12px; color: var(--hint); margin-top: 6px; }
+
+  /* Multi-select checkboxes */
+  .check-list { display: flex; flex-direction: column; gap: 4px; max-height: 200px; overflow-y: auto; }
+  .check-item { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--border); }
+  .check-item:last-child { border-bottom: none; }
+  .check-item label { display: flex; align-items: center; gap: 10px; cursor: pointer; flex: 1; font-size: 14px; }
+  input[type=checkbox].check-cb { width: 18px; height: 18px; accent-color: var(--btn); cursor: pointer; flex-shrink: 0; }
+
+  .hint { font-size: 12px; color: var(--hint); margin-top: 5px; }
+  .empty-hint { text-align: center; padding: 16px; color: var(--hint); font-size: 13px; }
+
+  #loading { text-align: center; padding: 40px; color: var(--hint); }
+  #error-msg { color: #e53935; text-align: center; padding: 20px; display: none; font-size: 14px; }
+
+  .info-box {
+    background: rgba(36,129,204,0.08); border: 1px solid rgba(36,129,204,0.2);
+    border-radius: 9px; padding: 9px 13px; font-size: 13px;
+    color: var(--link); line-height: 1.45; margin-bottom: 10px;
+  }
+  .spinning { animation: spin 1s linear infinite; display: inline-block; }
+  @keyframes spin { 100% { transform: rotate(360deg); } }
+
+  /* Test results */
+  .test-chat-block { background: var(--secondary); border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+  .test-chat-title { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+  .test-chat-meta { font-size: 12px; color: var(--hint); margin-bottom: 10px; }
+  .test-item { border-top: 1px solid var(--border); padding: 8px 0; font-size: 13px; }
+  .test-item-preview { color: var(--hint); font-size: 12px; white-space: pre-wrap; word-break: break-word; margin-bottom: 4px; line-height: 1.4; }
+  .test-item-parsed { display: flex; flex-wrap: wrap; gap: 5px; }
+  .test-tag { background: rgba(36,129,204,0.12); color: var(--link); border-radius: 6px; padding: 2px 7px; font-size: 12px; font-weight: 500; }
+  .test-tag.price { background: rgba(39,174,96,0.12); color: var(--green); }
+  .test-error { color: var(--red); font-size: 13px; padding: 8px 0; }
+  .test-source-row { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .test-source-row:last-child { border-bottom: none; }
+
+  /* Source type dot */
+  .src-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; margin-right: 4px; }
+  .src-dot.new { background: var(--green); }
+  .src-dot.updated { background: var(--orange); }
+
+  /* Sub-page */
+  .subpage { display: none; }
+  .subpage.active { display: block; }
+  .subpage-header { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; }
+  .btn-back { background: none; border: none; font-size: 24px; cursor: pointer; color: var(--btn); padding: 0; line-height: 1; flex-shrink: 0; }
+  .subpage-title { font-size: 17px; font-weight: 700; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* Type switcher */
+  .type-switcher { display: flex; gap: 8px; margin-bottom: 2px; }
+  .type-btn { flex: 1; padding: 10px 8px; border-radius: 10px; border: 2px solid var(--border); background: var(--bg); color: var(--hint); font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.15s; text-align: center; }
+  .type-btn.selected.new { border-color: var(--green); color: var(--green); background: rgba(39,174,96,0.08); }
+  .type-btn.selected.updated { border-color: var(--orange); color: var(--orange); background: rgba(243,156,18,0.08); }
+
+  /* Links inside source edit */
+  .link-item { display: flex; align-items: center; gap: 8px; padding: 9px 0; border-bottom: 1px solid var(--border); }
+  .link-item:last-child { border-bottom: none; }
+  .link-item.inactive { opacity: 0.45; }
+  .link-info { flex: 1; min-width: 0; }
+  .link-name { font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--link); cursor: pointer; }
+  .link-meta { font-size: 11px; color: var(--hint); margin-top: 1px; }
+
+  /* Toggle switch */
+  .toggle { position: relative; display: inline-block; width: 42px; height: 24px; flex-shrink: 0; }
+  .toggle input { opacity: 0; width: 0; height: 0; }
+  .toggle .slider { position: absolute; cursor: pointer; inset: 0; background: var(--border); border-radius: 24px; transition: 0.2s; }
+  .toggle .slider:before { content: ''; position: absolute; width: 18px; height: 18px; left: 3px; bottom: 3px; background: #fff; border-radius: 50%; transition: 0.2s; }
+  .toggle input:checked + .slider { background: var(--green); }
+  .toggle input:checked + .slider:before { transform: translateX(18px); }
+
+  /* Filter chips */
+  .chips-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; min-height: 10px; }
+  .filter-chip { display: inline-flex; align-items: center; gap: 4px; background: rgba(36,129,204,0.1); color: var(--link); border-radius: 16px; padding: 4px 10px 4px 12px; font-size: 13px; font-weight: 500; }
+  .chip-del { background: none; border: none; cursor: pointer; color: var(--hint); font-size: 14px; line-height: 1; padding: 0; margin-left: 2px; }
+  .chip-del:hover { color: var(--red); }
+  .filter-add-row { display: flex; gap: 8px; margin-top: 8px; }
+  .filter-add-row input { flex: 1; }
+
+  /* Final price: compact catalog with independent multi-select filters. */
+  .fin-toolbar { display: grid; gap: 10px; margin-bottom: 12px; }
+  .fin-filters { display: flex; flex-wrap: wrap; gap: 8px; }
+  .fin-filter { position: relative; min-width: 160px; flex: 1 1 170px; }
+  .fin-filter > summary { list-style: none; cursor: pointer; padding: 10px 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--bg); font-size: 13px; font-weight: 600; }
+  .fin-filter > summary::-webkit-details-marker { display: none; }
+  .fin-filter > summary::after { content: '⌄'; float: right; color: var(--hint); }
+  .fin-filter[open] > summary { border-color: var(--btn); }
+  .fin-filter-count { font-weight: 400; color: var(--hint); margin-left: 4px; }
+  .fin-filter-pop { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; width: max(260px, 100%); max-width: min(420px, 90vw); padding: 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); box-shadow: 0 12px 30px rgba(0,0,0,.15); }
+  .fin-options { max-height: 270px; overflow-y: auto; }
+  .fin-option { display: flex; align-items: center; gap: 8px; padding: 7px 5px; cursor: pointer; font-size: 13px; }
+  .fin-option:hover { background: var(--secondary); border-radius: 6px; }
+  .fin-option input { width: 17px; height: 17px; accent-color: var(--btn); flex-shrink: 0; }
+  .fin-option em { margin-left: auto; color: var(--hint); font-size: 11px; font-style: normal; }
+  .fin-reset { border: 0; background: none; color: var(--link); font: inherit; font-size: 12px; cursor: pointer; margin: 0 0 4px; padding: 5px; }
+  .fin-active { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .fin-active:empty { display: none; }
+  .fin-chip { border: 0; border-radius: 16px; background: rgba(36,129,204,.11); color: var(--link); padding: 6px 10px; font: inherit; font-size: 12px; cursor: pointer; }
+  .fin-group { border: 1px solid var(--border); border-radius: 10px; margin: 9px 0; background: var(--bg); overflow: hidden; }
+  .fin-group > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 14px; }
+  .fin-group > summary::-webkit-details-marker { display: none; }
+  .fin-group > summary::before { content: '›'; font-size: 22px; line-height: 14px; color: var(--hint); }
+  .fin-group[open] > summary::before { transform: rotate(90deg); }
+  .fin-group-name { font-weight: 700; flex: 1; min-width: 160px; }
+  .fin-group-meta { color: var(--hint); font-size: 12px; }
+  .fin-group .table-wrap { border-top: 1px solid var(--border); }
+
+  /* ── Десктоп: широкая раскладка ──────────────────────────── */
+  @media (min-width: 1024px) {
+    body .container { max-width: 1100px; margin: 0; padding: 0 0 60px; }
+
+    body .tabs { max-width: 620px; margin-bottom: 18px; }
+    body .tab { font-size: 13.5px; padding: 9px 10px; }
+
+    /* Панели с секциями — masonry в 2 колонки */
+    #tab-master.tab-panel.active,
+    #tab-markup.tab-panel.active,
+    #tab-tilda.tab-panel.active,
+    #tab-avito.tab-panel.active {
+      display: block; columns: 2; column-gap: 14px;
+    }
+    #tab-master > *, #tab-markup > *, #tab-tilda > *, #tab-avito > * {
+      break-inside: avoid;
+    }
+
+    /* Источники: список просторнее, редактирование — одна колонка 640px */
+    #tab-sources .section { padding: 18px; }
+    #tab-sources .source-item { padding: 12px 0; }
+    #edit-source-page.subpage.active { max-width: 680px; }
+
+    /* Список источников — в 2 колонки */
+    #sources-main.subpage.active .section { column-span: all; }
+    #sources-list { columns: 2; column-gap: 24px; }
+    #sources-list > * { break-inside: avoid; }
+
+    .stats-box .stat-value { font-size: 26px; }
+    .check-list { max-height: 300px; }
+
+    /* Тест парсера: результаты в 2 колонки */
+    #test-results { columns: 2; column-gap: 14px; }
+    #test-results > * { break-inside: avoid; }
+  }
+</style>
+<link rel="stylesheet" href="/static/ui.css">
+<script src="/static/app.js"></script>
+</head>
+<body data-page="parser" data-title="Наши цены">
+<main class="app-main">
+<div class="container">
+  <div id="loading">Загружаю данные...</div>
+  <div id="error-msg"></div>
+  <div id="content" style="display:none">
+
+    <!-- Tabs -->
+    <label class="mobile-section-picker" for="parser-section-select">
+      <span>Раздел «Наши цены»</span>
+      <select id="parser-section-select" onchange="switchTab(this.value)">
+        <option value="sources">Источники</option>
+        <option value="master">Мастер</option>
+        <option value="supplier">Цены поставщиков</option>
+        <option value="final">Итог для бота</option>
+        <option value="markup">Наценка</option>
+        <option value="tilda">Tilda</option>
+        <option value="avito">Авито</option>
+        <option value="suspicious">Спорные позиции</option>
+        <option value="test">Тест</option>
+      </select>
+    </label>
+    <div class="tabs">
+      <div class="tab active" onclick="switchTab('sources')">Источники</div>
+      <div class="tab" onclick="switchTab('master')">Мастер</div>
+      <div class="tab" onclick="switchTab('supplier')">Цены поставщиков</div>
+      <div class="tab" onclick="switchTab('final')">Итог для бота</div>
+      <div class="tab" onclick="switchTab('markup')">Наценка</div>
+      <div class="tab" onclick="switchTab('tilda')">Tilda</div>
+      <div class="tab" onclick="switchTab('avito')">Авито</div>
+      <div class="tab" onclick="switchTab('suspicious')">⚠️ Спорные</div>
+      <div class="tab" onclick="switchTab('test')">Тест</div>
+    </div>
+
+    <!-- SOURCES TAB -->
+    <div id="tab-sources" class="tab-panel active">
+
+      <!-- Подстраница редактирования источника -->
+      <div id="edit-source-page" class="subpage">
+        <div class="subpage-header">
+          <button class="btn-back" onclick="closeEditPage()">‹</button>
+          <div class="subpage-title" id="edit-page-title">Редактирование</div>
+        </div>
+
+        <div class="section">
+          <div class="section-title">Название и username</div>
+          <div class="input-label">Название</div>
+          <input type="text" id="ep-title" placeholder="Название чата">
+          <div class="input-label">Username (без @, необязательно)</div>
+          <input type="text" id="ep-username" placeholder="username">
+        </div>
+
+        <div class="section">
+          <div class="section-title">Тип парсинга</div>
+          <div class="type-switcher">
+            <button id="ep-btn-new" class="type-btn new" onclick="epSetType('new')">🟢 Новые сообщения</button>
+            <button id="ep-btn-updated" class="type-btn updated" onclick="epSetType('updated')">🔄 Обновляемые</button>
+          </div>
+          <div class="hint" id="ep-type-hint" style="margin-top:8px"></div>
+        </div>
+
+        <!-- Что парсить — фильтр по брендам и категориям -->
+        <div class="section">
+          <div class="section-title">Что парсить</div>
+          <div class="hint" style="margin-bottom:10px">Пусто = парсить всё из этого источника</div>
+
+          <div style="font-size:13px;font-weight:600;margin-bottom:4px;color:var(--text)">Бренды</div>
+          <div class="chips-row" id="ep-brand-chips"></div>
+          <div class="filter-add-row">
+            <input type="text" id="ep-brand-input" placeholder="Например: Apple, Samsung..." onkeydown="if(event.key==='Enter')epAddFilter('brand')">
+            <button class="btn btn-primary" onclick="epAddFilter('brand')" style="white-space:nowrap;padding:10px 14px">+ Добавить</button>
+          </div>
+
+          <div style="font-size:13px;font-weight:600;margin-top:14px;margin-bottom:4px;color:var(--text)">Категории</div>
+          <div class="chips-row" id="ep-cat-chips"></div>
+          <div class="filter-add-row">
+            <input type="text" id="ep-cat-input" placeholder="Например: Смартфоны, MacBook..." onkeydown="if(event.key==='Enter')epAddFilter('cat')">
+            <button class="btn btn-primary" onclick="epAddFilter('cat')" style="white-space:nowrap;padding:10px 14px">+ Добавить</button>
+          </div>
+        </div>
+
+        <!-- Ссылки — только для обновляемых -->
+        <div id="ep-links-section" style="display:none">
+          <div class="section">
+            <div class="section-title">Сообщения для парсинга</div>
+            <div class="hint" style="margin-bottom:10px">Каждые 30 мин бот проверяет эти сообщения. Если изменились — парсит заново.</div>
+            <div id="ep-links-list"><div class="empty-hint">Нет ссылок</div></div>
+            <button class="btn-export" id="btn-reparse-links" onclick="epReparseLinks()" style="margin-top:10px">🔄 Перепарсить все ссылки сейчас</button>
+            <div id="ep-reparse-status" style="font-size:13px;color:var(--hint);text-align:center;margin-top:6px;display:none"></div>
+          </div>
+          <div class="section">
+            <div class="section-title">Добавить сообщение</div>
+            <div class="info-box">Открой нужное сообщение → Поделиться → Скопировать ссылку<br>Форматы: <b>https://t.me/username/123</b> (публичный) или <b>https://t.me/c/CHATID/123</b> (приватный)</div>
+            <div class="input-label">Ссылка</div>
+            <input type="text" id="ep-link-url" placeholder="https://t.me/c/1234567890/42">
+            <div class="input-label">Описание (необязательно)</div>
+            <input type="text" id="ep-link-label" placeholder="Прайс январь">
+            <div class="form-row" style="margin-top:10px">
+              <button class="btn btn-primary" onclick="epAddLink()" style="width:100%">➕ Добавить ссылку</button>
+            </div>
+          </div>
+        </div>
+
+        <button class="btn-export" onclick="epSave()">💾 Сохранить</button>
+        <div style="margin-top:10px">
+          <button class="btn-danger-full" onclick="epDelete()">🗑 Удалить источник</button>
+        </div>
+      </div>
+
+      <!-- Основной вид (список источников) -->
+      <div id="sources-main" class="subpage active">
+      <div class="stats-box">
+        <div class="stat-card">
+          <div class="stat-value" id="stat-items">0</div>
+          <div class="stat-label">позиций в базе</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="stat-sources">0</div>
+          <div class="stat-label">источников</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="stat-update">—</div>
+          <div class="stat-label">обновление</div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Источники парсинга</div>
+        <div id="source-summary" class="source-summary" role="status"></div>
+        <div id="sources-list"><div class="empty-hint">Нет источников</div></div>
+      </div>
+
+      <div class="source-actions">
+        <button class="btn" onclick="toggleAllCheckboxes()" id="btn-check-all">Выбрать все для перепарсинга</button>
+        <button class="btn" onclick="toggleAllSources()" id="btn-toggle-all">Включить все источники</button>
+      </div>
+      <button class="btn-export" id="btn-save-sources" onclick="saveSourcesActivity()">Сохранить включённые источники</button>
+      <button class="btn-export" id="btn-reparse" onclick="reparseSources()" style="margin-bottom:12px">Перепарсить выбранные</button>
+      <div id="reparse-status" style="font-size:13px;color:var(--hint);text-align:center;margin-bottom:8px;display:none"></div>
+
+      <div class="section">
+        <div class="section-title">Добавить источник</div>
+        <div class="info-box">Chat ID можно узнать через @userinfobot. Для групп используйте отрицательный ID, например -1001234567890</div>
+
+        <div style="display:flex;gap:8px;margin-bottom:10px">
+          <button id="btn-type-new" class="btn btn-primary" onclick="setNewSourceType('new')" style="flex:1;font-size:13px">🟢 Новые</button>
+          <button id="btn-type-updated" class="btn" onclick="setNewSourceType('updated')" style="flex:1;font-size:13px;background:var(--secondary);color:var(--text)">🔄 Обновляемые</button>
+        </div>
+
+        <div class="input-label">Chat ID</div>
+        <input type="text" id="new-chat-id" placeholder="-1001234567890">
+        <div class="input-label">Название</div>
+        <input type="text" id="new-chat-title" placeholder="Название чата">
+        <div class="input-label">Username (без @)</div>
+        <input type="text" id="new-chat-username" placeholder="username (необязательно)">
+        <div class="form-row" style="margin-top:12px">
+          <button class="btn btn-primary" onclick="addSource()" style="width:100%">➕ Добавить</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Дополнительно</div>
+        <label class="toggle-row" style="cursor:pointer">
+          <div class="toggle-label">
+            Ручная привязка постов
+            <div class="toggle-sub">Устаревшее. Бот сканирует весь чат автоматически — привязки не нужны. Включи, если хочешь указывать конкретные посты вручную.</div>
+          </div>
+          <div class="toggle">
+            <input type="checkbox" id="cb-legacy-links" onchange="toggleLegacyLinks(this.checked)">
+            <span class="slider"></span>
+          </div>
+        </label>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Опасная зона</div>
+        <button class="btn-danger-full" onclick="clearItems()">Очистить базу</button>
+      </div>
+
+      </div><!-- /sources-main -->
+    </div><!-- /tab-sources -->
+
+    <!-- SUPPLIER PRICES TAB: сырьё — что прислали поставщики сегодня -->
+    <div id="tab-supplier" class="tab-panel">
+      <div id="sup-window" class="section" style="padding:10px 12px"></div>
+      <div class="section">
+        <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:8px">
+          <input type="text" id="sup-q" placeholder="Поиск товара…" oninput="supSearch()" style="flex:1;min-width:180px">
+          <select id="sup-supplier" onchange="loadSupplier()"><option value="">Все поставщики</option></select>
+          <select id="sup-cat" onchange="loadSupplier()"><option value="">Все категории</option></select>
+        </div>
+        <div class="muted small" id="sup-meta" style="margin-bottom:6px"></div>
+        <div class="table-wrap">
+          <table class="tbl"><thead><tr>
+            <th>Товар</th><th>Категория</th><th>Поставщик</th><th>Цена</th><th>Время</th>
+          </tr></thead><tbody id="sup-body"><tr><td colspan="5" class="muted">Загрузка…</td></tr></tbody></table>
+        </div>
+      </div>
+    </div>
+
+    <!-- FINAL TAB: что уйдёт в бота, с правкой наценки и закупки -->
+    <div id="tab-final" class="tab-panel">
+      <div class="section">
+        <div class="section-title">Каталог и цены для бота</div>
+        <div class="fin-toolbar">
+          <input type="text" id="fin-q" placeholder="Найти модель или вариант…" oninput="finSearch()">
+          <div class="fin-filters">
+            <details class="fin-filter"><summary>Категории <span id="fin-cat-count" class="fin-filter-count">все</span></summary><div class="fin-filter-pop"><button class="fin-reset" onclick="finClearGroup('category')">Сбросить выбор</button><div id="fin-cat-options" class="fin-options"></div></div></details>
+            <details class="fin-filter"><summary>Бренды <span id="fin-brand-count" class="fin-filter-count">все</span></summary><div class="fin-filter-pop"><button class="fin-reset" onclick="finClearGroup('brand')">Сбросить выбор</button><div id="fin-brand-options" class="fin-options"></div></div></details>
+            <details class="fin-filter"><summary>Источник цены <span id="fin-source-count" class="fin-filter-count">все</span></summary><div class="fin-filter-pop"><button class="fin-reset" onclick="finClearGroup('source')">Сбросить выбор</button><div id="fin-source-options" class="fin-options"></div></div></details>
+          </div>
+          <div id="fin-active" class="fin-active"></div>
+        </div>
+        <div class="hint" style="margin-bottom:8px">Источник цены — поставщик, чьё предложение сейчас выбрано для бота. Другие предложения видны внутри варианта.</div>
+        <div class="muted small" id="fin-meta" style="margin-bottom:8px"></div>
+        <div id="fin-body"><div class="empty-hint">Загрузка…</div></div>
+      </div>
+    </div>
+
+    <!-- MASTER TAB -->
+    <div id="tab-master" class="tab-panel">
+      <div id="export-master-panel">
+        <div class="section">
+          <div class="section-title">Мастер-таблица</div>
+          <div class="input-label">Sheet ID</div>
+          <input type="text" id="master-sheet-id" placeholder="ID таблицы Google Sheets">
+          <div class="hint">Все поля: Артикул, Бренд, Товар, Категория, Входная цена, Наша цена, Поставщик</div>
+        </div>
+        <div class="section">
+          <div class="section-title">Фильтр по категориям</div>
+          <div class="hint" style="margin-bottom:8px">Пусто = экспортировать все</div>
+          <div id="master-cats-list" class="check-list"></div>
+        </div>
+        <div class="section">
+          <div class="section-title">Фильтр по брендам</div>
+          <div class="hint" style="margin-bottom:8px">Пусто = экспортировать все</div>
+          <div id="master-brands-list" class="check-list"></div>
+        </div>
+        <div class="section">
+          <div class="section-title">Расписание</div>
+          <div class="toggle-row">
+            <div class="toggle-label">
+              <div style="font-weight:500">Авто-экспорт</div>
+              <div class="toggle-sub">Экспортировать по расписанию</div>
+            </div>
+            <input type="checkbox" class="toggle" id="master-schedule-enabled">
+          </div>
+          <div class="input-label">Время (МСК)</div>
+          <input type="time" id="master-schedule-time" value="10:00">
+          <div class="last-export" id="master-last-export"></div>
+        </div>
+        <button class="btn-export" onclick="runExport('master')">Обновить Мастер-таблицу (Экспорт)</button>
+        <div style="margin-top:10px">
+          <button class="btn-danger-full" onclick="clearSheet('master')">Очистить базу</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MARKUP TAB -->
+    <div id="tab-markup" class="tab-panel">
+      <div class="section">
+        <div class="section-title">По товару</div>
+        <div id="markup-product-list"><div class="empty-hint">Нет правил</div></div>
+        <div class="input-label">Название товара (частичное)</div>
+        <input type="text" id="mp-name" placeholder="например: iPhone 15 Pro">
+        <div class="input-label">Наценка (руб.)</div>
+        <input type="number" id="mp-markup" placeholder="1000">
+        <div class="form-row" style="margin-top:10px">
+          <button class="btn btn-primary" onclick="addMarkup('product')" style="width:100%">➕ Добавить</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">По категории</div>
+        <div id="markup-category-list"><div class="empty-hint">Нет правил</div></div>
+        <div class="input-label">Категория (частичное)</div>
+        <input type="text" id="mc-name" placeholder="например: Смартфоны">
+        <div class="input-label">Наценка (руб.)</div>
+        <input type="number" id="mc-markup" placeholder="500">
+        <div class="form-row" style="margin-top:10px">
+          <button class="btn btn-primary" onclick="addMarkup('category')" style="width:100%">➕ Добавить</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">По диапазону цен</div>
+        <div id="markup-price-list"><div class="empty-hint">Нет правил</div></div>
+        <div style="display:flex; gap:8px">
+          <div style="flex:1">
+            <div class="input-label">Цена от</div>
+            <input type="number" id="mr-min" placeholder="0">
+          </div>
+          <div style="flex:1">
+            <div class="input-label">Цена до</div>
+            <input type="number" id="mr-max" placeholder="100000">
+          </div>
+          <div style="flex:1">
+            <div class="input-label">Наценка</div>
+            <input type="number" id="mr-markup" placeholder="2000">
+          </div>
+        </div>
+        <div class="form-row" style="margin-top:10px">
+          <button class="btn btn-primary" onclick="addMarkup('price_range')" style="width:100%">➕ Добавить</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Маржа и округление нашей цены</div>
+        <div class="hint" style="margin-bottom:10px">Применяется ПОСЛЕ всех наценок. Пример: товар 10700 → +1000 → округление до 1000 → <b>12000</b></div>
+        <div id="rounding-list"><div class="empty-hint">Нет правил</div></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+          <div style="flex:1;min-width:80px">
+            <div class="input-label">Цена от</div>
+            <input type="number" id="rr-min" placeholder="0">
+          </div>
+          <div style="flex:1;min-width:80px">
+            <div class="input-label">Цена до</div>
+            <input type="number" id="rr-max" placeholder="9999999">
+          </div>
+          <div style="flex:1;min-width:80px">
+            <div class="input-label">Маржа +руб.</div>
+            <input type="number" id="rr-margin" placeholder="1000">
+          </div>
+          <div style="flex:1;min-width:80px">
+            <div class="input-label">Округл. до</div>
+            <input type="number" id="rr-round" placeholder="1000">
+          </div>
+        </div>
+        <div class="form-row" style="margin-top:10px">
+          <button class="btn btn-primary" onclick="addRoundingRule()" style="width:100%">➕ Добавить правило</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Экспорт таблицы наценок</div>
+        <div class="info-box">Формирует таблицу: Раздел, Бренд, Товар, Вход, Цена — берёт минимальную входную цену из базы, применяет наценки.</div>
+        <div class="input-label">Sheet ID (Google Sheets)</div>
+        <input type="text" id="markup-sheet-id" placeholder="ID таблицы Google Sheets">
+        <div class="last-export" id="markup-last-export"></div>
+        <button class="btn-export" onclick="runExport('markup')">▶️ Экспортировать наценки</button>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Опасная зона</div>
+        <button class="btn-danger-full" onclick="clearMarkup()">🗑 Очистить наценки</button>
+      </div>
+    </div>
+
+    <!-- TILDA TAB -->
+    <div id="tab-tilda" class="tab-panel">
+      <div id="export-tilda-panel">
+        <div class="section">
+          <div class="section-title">Таблица Tilda</div>
+          <div class="input-label">Sheet ID</div>
+          <input type="text" id="tilda-sheet-id" placeholder="ID таблицы Google Sheets">
+          <div class="hint">Поля: Артикул, Бренд, Товар, Категория, Наша цена</div>
+        </div>
+        <div class="section">
+          <div class="section-title">Фильтр по категориям</div>
+          <div class="hint" style="margin-bottom:8px">Пусто = экспортировать все</div>
+          <div id="tilda-cats-list" class="check-list"></div>
+        </div>
+        <div class="section">
+          <div class="section-title">Фильтр по брендам</div>
+          <div class="hint" style="margin-bottom:8px">Пусто = экспортировать все</div>
+          <div id="tilda-brands-list" class="check-list"></div>
+        </div>
+        <div class="section">
+          <div class="section-title">Расписание</div>
+          <div class="toggle-row">
+            <div class="toggle-label">
+              <div style="font-weight:500">Авто-экспорт</div>
+              <div class="toggle-sub">Экспортировать по расписанию</div>
+            </div>
+            <input type="checkbox" class="toggle" id="tilda-schedule-enabled">
+          </div>
+          <div class="input-label">Время (МСК)</div>
+          <input type="time" id="tilda-schedule-time" value="10:00">
+          <div class="last-export" id="tilda-last-export"></div>
+        </div>
+        <button class="btn-export" onclick="runExport('tilda')">▶️ Экспортировать сейчас</button>
+      </div>
+    </div>
+
+    <!-- AVITO TAB -->
+    <div id="tab-avito" class="tab-panel">
+      <div id="export-avito-panel">
+        <div class="section">
+          <div class="section-title">Таблица Авито</div>
+          <div class="input-label">Sheet ID</div>
+          <input type="text" id="avito-sheet-id" placeholder="ID таблицы Google Sheets">
+          <div class="hint">Поля: Артикул, Бренд, Товар, Категория, Наша цена</div>
+        </div>
+        <div class="section">
+          <div class="section-title">Фильтр по категориям</div>
+          <div class="hint" style="margin-bottom:8px">Пусто = экспортировать все</div>
+          <div id="avito-cats-list" class="check-list"></div>
+        </div>
+        <div class="section">
+          <div class="section-title">Фильтр по брендам</div>
+          <div class="hint" style="margin-bottom:8px">Пусто = экспортировать все</div>
+          <div id="avito-brands-list" class="check-list"></div>
+        </div>
+        <div class="section">
+          <div class="section-title">Расписание</div>
+          <div class="toggle-row">
+            <div class="toggle-label">
+              <div style="font-weight:500">Авто-экспорт</div>
+              <div class="toggle-sub">Экспортировать по расписанию</div>
+            </div>
+            <input type="checkbox" class="toggle" id="avito-schedule-enabled">
+          </div>
+          <div class="input-label">Время (МСК)</div>
+          <input type="time" id="avito-schedule-time" value="10:00">
+          <div class="last-export" id="avito-last-export"></div>
+        </div>
+        <button class="btn-export" onclick="runExport('avito')">▶️ Экспортировать сейчас</button>
+      </div>
+    </div>
+
+    <!-- SUSPICIOUS TAB -->
+    <div id="tab-suspicious" class="tab-panel">
+      <div class="info-box">
+        Позиции, которые фильтр НЕ пустил в прайс клиентам — спорные цены,
+        путаница товаров, нечёткие названия. Проверь и удали мусор или
+        поправь правила/цены, чтобы хорошие вернулись в прайс.
+      </div>
+      <div class="section">
+        <div class="section-title" style="display:flex;justify-content:space-between;align-items:center">
+          <span>Спорные позиции (<span id="susp-count">0</span>)</span>
+          <button class="btn btn-secondary btn-sm" onclick="loadSuspicious()">↻ Обновить</button>
+        </div>
+        <div id="susp-list"><div class="empty-hint">Загрузка…</div></div>
+      </div>
+    </div>
+
+    <!-- TEST TAB -->
+    <div id="tab-test" class="tab-panel">
+      <div class="section">
+        <div class="section-title">Источники для теста</div>
+        <div class="hint" style="margin-bottom:8px">Отметьте чаты для проверки парсинга (не более 5)</div>
+        <div id="test-sources-list"><div class="empty-hint">Нет источников</div></div>
+      </div>
+      <div class="section">
+        <div class="section-title">Параметры</div>
+        <div style="font-size:14px; color:var(--hint); padding: 6px 0;">Сканирует сообщения за сегодня из выбранных чатов (второй аккаунт).</div>
+      </div>
+      <button class="btn-export" id="btn-run-test" onclick="runParserTest()">🔍 Запустить тест парсинга</button>
+      <div id="test-results" style="margin-top:14px;"></div>
+    </div>
+
+  </div><!-- /content -->
+</div><!-- /container -->
+
+</main>
+<script>
+const tg = window.Telegram.WebApp;
+tg.expand();
+tg.ready();
+
+const BASE = '';
+const uid = String(SB.uid() || '');
+const parserTabs = ['sources', 'master', 'supplier', 'final', 'markup', 'tilda', 'avito', 'suspicious', 'test'];
+let currentTab = SB.tabFromHash(parserTabs, 'sources');
+let allItems = [];
+let allMarkupRules = [];
+let allSources = [];
+let pendingEdits = {};
+let currentLinksSourceId = null; // chat_id of source being edited for links
+let newSourceType = 'new'; // type selected when adding new source
+
+function _mainBtnHandler() {
+  if (['master', 'tilda', 'avito'].includes(currentTab)) saveExportSettings();
+  else if (currentTab === 'markup') saveMarkupSheetSettings();
+}
+let _mainBtnRegistered = false;
+
+
+/* ───────── Цены поставщиков (сырьё за сегодня) ───────── */
+let SUP_T = null;
+function supSearch() { clearTimeout(SUP_T); SUP_T = setTimeout(loadSupplier, 350); }
+
+async function loadSupplier() {
+  const q = (document.getElementById('sup-q').value || '').trim();
+  const sup = document.getElementById('sup-supplier').value;
+  const cat = document.getElementById('sup-cat').value;
+  const body = document.getElementById('sup-body');
+  body.innerHTML = '<tr><td colspan="5" class="muted">Загрузка…</td></tr>';
+  let d, w;
+  try {
+    [d, w] = await Promise.all([
+      SB.api('/api/master-prices?limit=1500&q=' + encodeURIComponent(q)
+             + '&supplier=' + encodeURIComponent(sup) + '&category=' + encodeURIComponent(cat)),
+      SB.api('/api/price-window'),
+    ]);
+  } catch (e) { body.innerHTML = '<tr><td colspan="5" class="muted">Ошибка загрузки</td></tr>'; return; }
+
+  document.getElementById('sup-window').innerHTML = w.open
+    ? `🟢 <b>Приём цен открыт</b> — считаем по времени магазина, сегодняшние цены действуют до ${w.end}:00`
+    : `🟠 <b>Приём закрыт</b> — ${SB.esc(w.message)}`;
+
+  const fill = (id, list, cur) => {
+    const el = document.getElementById(id);
+    const first = el.options[0].outerHTML;
+    el.innerHTML = first + list.map(x =>
+      `<option value="${SB.esc(x.name)}"${cur === x.name ? ' selected' : ''}>${SB.esc(x.name)} (${x.count})</option>`).join('');
+  };
+  fill('sup-supplier', d.suppliers, sup);
+  fill('sup-cat', d.categories, cat);
+
+  document.getElementById('sup-meta').textContent =
+    `Предложений сегодня: ${SB.fmt(d.total)}` + (d.rows.length < d.total ? ` (показано ${d.rows.length})` : '');
+  body.innerHTML = d.rows.map(r => `<tr>
+      <td>${SB.esc(r.name)}</td>
+      <td><span class="badge neutral">${SB.esc(r.category || '—')}</span></td>
+      <td><b>${SB.esc(r.supplier || '—')}</b></td>
+      <td style="white-space:nowrap">${SB.fmt(r.price)} ₽</td>
+      <td>${SB.esc(r.time || '—')}</td>
+    </tr>`).join('') || '<tr><td colspan="5" class="muted">Сегодня цен нет</td></tr>';
+}
+
+/* ───────── Итог для бота (правка закупки и наценки) ───────── */
+let FIN = [], FIN_T = null;
+const FIN_FILTERS = { category: new Set(), brand: new Set(), source: new Set() };
+function finSearch() { clearTimeout(FIN_T); FIN_T = setTimeout(finRender, 250); }
+
+function finFilterToggle(event) {
+  const el = event.target, group = el.dataset.group, value = el.dataset.value;
+  if (!FIN_FILTERS[group]) return;
+  if (el.checked) FIN_FILTERS[group].add(value);
+  else FIN_FILTERS[group].delete(value);
+  finRender();
+}
+
+function finClearGroup(group) {
+  FIN_FILTERS[group].clear();
+  finRender();
+}
+
+function finRemoveChip(event) {
+  const el = event.currentTarget;
+  FIN_FILTERS[el.dataset.group].delete(el.dataset.value);
+  finRender();
+}
+
+function finRenderFilters() {
+  const defs = [
+    ['category', 'fin-cat-options', 'fin-cat-count'],
+    ['brand', 'fin-brand-options', 'fin-brand-count'],
+    ['source', 'fin-source-options', 'fin-source-count'],
+  ];
+  defs.forEach(([group, listId, countId]) => {
+    const counts = new Map();
+    FIN.forEach(r => {
+      const value = group === 'source' ? (r.supplier || 'Не указан') : r[group];
+      counts.set(value, (counts.get(value) || 0) + 1);
+    });
+    document.getElementById(countId).textContent = FIN_FILTERS[group].size
+      ? `(${FIN_FILTERS[group].size})` : 'все';
+    document.getElementById(listId).innerHTML = [...counts].sort((a, b) => a[0].localeCompare(b[0], 'ru'))
+      .map(([value, count]) => `<label class="fin-option"><input type="checkbox" data-group="${group}" data-value="${SB.esc(value)}" onchange="finFilterToggle(event)" ${FIN_FILTERS[group].has(value) ? 'checked' : ''}><span>${SB.esc(value)}</span><em>${SB.fmt(count)}</em></label>`).join('')
+      || '<div class="empty-hint">Нет вариантов</div>';
+  });
+  document.getElementById('fin-active').innerHTML = Object.entries(FIN_FILTERS)
+    .flatMap(([group, values]) => [...values].map(value => `<button class="fin-chip" data-group="${group}" data-value="${SB.esc(value)}" onclick="finRemoveChip(event)">${SB.esc(value)} ×</button>`))
+    .join('');
+}
+
+async function loadFinal() {
+  const body = document.getElementById('fin-body');
+  body.innerHTML = '<div class="empty-hint">Загрузка…</div>';
+  let d;
+  try { d = await SB.api('/api/catalog?limit=4000'); }
+  catch (e) { body.innerHTML = '<div class="empty-hint">Ошибка загрузки</div>'; return; }
+  FIN = [];
+  d.catalog.forEach(p => p.variants.forEach(v => FIN.push({
+    brand: p.brand, position: p.product, category: p.category, name: v.full_name,
+    buy: v.supplier_price || 0, our: v.our_price || 0,
+    markup: v.markup != null ? v.markup : Math.max(0, (v.our_price || 0) - (v.supplier_price || 0)),
+    supplier: v.supplier || '', time: v.price_time || '', manual: v.manual || '', offers: v.offers || [],
+  })));
+  finRender();
+}
+
+function finRender() {
+  const q = (document.getElementById('fin-q').value || '').trim().toLowerCase();
+  finRenderFilters();
+  const rows = FIN.filter(r => {
+    if (FIN_FILTERS.category.size && !FIN_FILTERS.category.has(r.category)) return false;
+    if (FIN_FILTERS.brand.size && !FIN_FILTERS.brand.has(r.brand)) return false;
+    if (FIN_FILTERS.source.size && !FIN_FILTERS.source.has(r.supplier || 'Не указан')) return false;
+    return !q || `${r.name} ${r.position} ${r.brand} ${r.category} ${r.supplier}`.toLowerCase().includes(q);
+  });
+  const groups = new Map();
+  rows.forEach(r => {
+    const key = JSON.stringify([r.category, r.brand, r.position]);
+    if (!groups.has(key)) groups.set(key, { category: r.category, brand: r.brand, position: r.position, variants: [] });
+    groups.get(key).variants.push(r);
+  });
+  const models = [...groups.values()].sort((a, b) =>
+    `${a.category} ${a.brand} ${a.position}`.localeCompare(`${b.category} ${b.brand} ${b.position}`, 'ru'));
+  window.__fin = [];
+  document.getElementById('fin-meta').textContent =
+    `Моделей: ${SB.fmt(models.length)} · вариантов: ${SB.fmt(rows.length)} · источников: ${new Set(rows.map(r => r.supplier || 'Не указан')).size}`;
+  document.getElementById('fin-body').innerHTML = models.map(group => {
+    const prices = group.variants.map(v => v.our).filter(Boolean);
+    const minPrice = prices.length ? Math.min(...prices) : 0;
+    const suppliers = new Set(group.variants.map(v => v.supplier || 'Не указан')).size;
+    const body = group.variants.sort((a, b) => a.name.localeCompare(b.name, 'ru')).map(r => {
+      const i = window.__fin.push(r) - 1;
+      const off = r.offers.slice(0, 3).map(o =>
+        `<span class="badge ${o.price === r.buy ? 'success' : 'neutral'}" style="font-size:10px">${SB.esc(o.supplier)} ${SB.fmt(o.price)}</span>`).join(' ');
+      return `<tr>
+        <td><b>${SB.esc(r.name)}</b>${r.manual ? ' <span class="muted small">· вручную</span>' : ''}</td>
+        <td><input type="number" id="fb-${i}" value="${r.buy}" style="width:92px;text-align:right">
+            <div class="muted small">← <b>${SB.esc(r.supplier || '—')}</b></div><div>${off}</div></td>
+        <td>${SB.esc(r.time || '—')}</td>
+        <td><input type="number" id="fm-${i}" value="${r.markup}" style="width:88px;text-align:right"></td>
+        <td><b id="ff-${i}">${SB.fmt(r.our)} ₽</b></td>
+        <td style="white-space:nowrap"><button class="btn sm" onclick="finSave(${i})" title="сохранить">💾</button>
+          <button class="btn sm secondary" onclick="finReset(${i})" title="вернуть автоматический расчёт">↺</button>
+          <span id="fo-${i}" style="color:var(--success)"></span></td></tr>`;
+    }).join('');
+    return `<details class="fin-group"><summary><span class="fin-group-name">${SB.esc(group.position)}</span>
+      <span class="fin-group-meta">${SB.esc(group.category)} · ${SB.esc(group.brand)} · ${group.variants.length} вар. · ${suppliers} ист. · от ${SB.fmt(minPrice)} ₽</span></summary>
+      <div class="table-wrap"><table class="tbl"><thead><tr><th>Вариант</th><th>Закупка · источник</th><th>Время</th><th>Наценка ₽</th><th>Клиенту</th><th></th></tr></thead><tbody>${body}</tbody></table></div></details>`;
+  }).join('') || '<div class="empty-hint">По выбранным фильтрам ничего не найдено</div>';
+}
+
+async function finSave(i) {
+  const r = window.__fin[i];
+  const buy = parseInt(document.getElementById('fb-' + i).value) || 0;
+  const markup = parseInt(document.getElementById('fm-' + i).value) || 0;
+  try {
+    await SB.api('/api/price-override', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ brand: r.brand, position: r.position, buy_price: buy, markup }) });
+    document.getElementById('ff-' + i).textContent = SB.fmt(buy + markup) + ' ₽';
+    document.getElementById('fo-' + i).textContent = '✓';
+    setTimeout(() => { const e = document.getElementById('fo-' + i); if (e) e.textContent = ''; }, 2000);
+  } catch (e) { SB.toast('Не удалось сохранить', 'error'); }
+}
+
+async function finReset(i) {
+  const r = window.__fin[i];
+  try {
+    await SB.api('/api/price-override', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ brand: r.brand, position: r.position, buy_price: '', markup: '' }) });
+    SB.toast('Вернул автоматический расчёт');
+    loadFinal();
+  } catch (e) { SB.toast('Не удалось сбросить', 'error'); }
+}
+
+function switchTab(name) {
+  if (!parserTabs.includes(name)) return;
+  currentTab = name;
+  SB.setTabHash(name);
+  document.getElementById('parser-section-select').value = name;
+  document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', parserTabs[i] === name));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  const panel = document.getElementById('tab-' + name);
+  if (panel) panel.classList.add('active');
+  if (name === 'suspicious') loadSuspicious();
+  if (name === 'supplier') loadSupplier();
+  if (name === 'final') loadFinal();
+  updateMainButton();
+}
+
+async function loadSuspicious() {
+  const box = document.getElementById('susp-list');
+  box.innerHTML = '<div class="empty-hint">Загрузка…</div>';
+  try {
+    const items = await api('GET', '/api/parser/suspicious');
+    document.getElementById('susp-count').textContent = items.length;
+    if (!items.length) { box.innerHTML = '<div class="empty-hint">✅ Спорных позиций нет — всё чисто</div>'; return; }
+    box.innerHTML = items.map(it => `
+      <div class="item-card" style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">
+        <div style="flex:1;min-width:0">
+          <div style="font-weight:600">${SB.esc(it.full_name)}</div>
+          <div style="font-size:12px;color:var(--hint);margin-top:2px">
+            ${SB.esc(it.category || '—')} · ${SB.esc(it.brand || '—')} · <b>${SB.fmt(it.our_price)}₽</b>
+          </div>
+          <div style="font-size:12px;color:var(--red);margin-top:3px">⚠️ ${SB.esc(it.reason)}</div>
+        </div>
+        <button class="btn btn-danger btn-icon" onclick="deleteSuspicious(${it.id}, this)" title="Удалить">🗑</button>
+      </div>`).join('');
+  } catch (e) {
+    box.innerHTML = '<div class="empty-hint">Ошибка загрузки</div>';
+  }
+}
+
+async function deleteSuspicious(id, btn) {
+  btn.disabled = true;
+  try {
+    await api('DELETE', '/api/parser/suspicious/' + id);
+    btn.closest('.item-card').remove();
+    const c = document.getElementById('susp-count');
+    c.textContent = Math.max(0, parseInt(c.textContent) - 1);
+  } catch (e) { btn.disabled = false; SB.toast('Не удалось удалить', 'error'); }
+}
+
+function updateMainButton() {
+  const showTabs = ['master', 'tilda', 'avito', 'markup'];
+  if (showTabs.includes(currentTab)) {
+    const label = currentTab === 'markup' ? '💾 Сохранить Sheet ID' : '💾 Сохранить настройки';
+    tg.MainButton.setText(label);
+    if (!_mainBtnRegistered) { tg.MainButton.onClick(_mainBtnHandler); _mainBtnRegistered = true; }
+    tg.MainButton.show();
+  } else {
+    tg.MainButton.hide();
+  }
+}
+
+async function api(method, path, body) {
+  const opts = { method, headers: { 'Content-Type': 'application/json' } };
+  if (body !== undefined) opts.body = JSON.stringify(body);
+  
+  // Увеличиваем таймаут для тяжелых операций (перепарсинг), в остальных оставляем 10 сек
+  const timeoutMs = (path.includes('reparse') || path.includes('bulk_toggle')) ? 60000 : 10000;
+  
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const r = await fetch(BASE + path, { ...opts, signal: controller.signal });
+    clearTimeout(timer);
+    const ct = r.headers.get('content-type') || '';
+    if (!ct.includes('application/json')) throw new Error(`Сервер вернул ошибку ${r.status}: ${r.statusText}`);
+    return r.json();
+  } catch(e) {
+    clearTimeout(timer);
+    if (e.name === 'AbortError') throw new Error('Сервер отвечает слишком долго. Попробуйте еще раз через минуту.');
+    throw e;
+  }
+}
+
+async function loadAll() {
+  try {
+    // Каждый запрос независим — если один упал, остальные продолжают работу
+    const safeApi = (m, p) => api(m, p).catch(() => null);
+    const [statsData, sourcesData, markupData, itemsData, roundingData] = await Promise.all([
+      safeApi('GET', '/api/parser/stats'),
+      safeApi('GET', '/api/parser/sources'),
+      safeApi('GET', '/api/parser/markup'),
+      safeApi('GET', '/api/parser/items'),
+      safeApi('GET', '/api/parser/rounding'),
+    ]);
+
+    if (statsData) {
+      document.getElementById('stat-items').textContent = statsData.total_items || 0;
+      document.getElementById('stat-sources').textContent = statsData.sources_count || 0;
+      const lu = statsData.last_update;
+      document.getElementById('stat-update').textContent = lu ? lu.substring(0, 5) : '—';
+    }
+
+    allSources = sourcesData || [];
+    const cbLegacy = document.getElementById('cb-legacy-links');
+    if (cbLegacy) cbLegacy.checked = localStorage.getItem('sb_legacy_links') === '1';
+    renderSources();
+    renderTestSources();
+
+    allMarkupRules = markupData || [];
+    renderMarkup();
+
+    allRoundingRules = roundingData || [];
+    renderRoundingRules();
+
+    allItems = itemsData || [];
+    loadExportSettings();
+
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('content').style.display = 'block';
+    updateMainButton();
+  } catch (e) {
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('error-msg').style.display = 'block';
+    document.getElementById('error-msg').textContent = 'Ошибка загрузки: ' + e.message;
+  }
+}
+
+// ── Sources list ─────────────────────────────────────────────
+function setNewSourceType(type) {
+  newSourceType = type;
+  document.getElementById('btn-type-new').style.cssText = type === 'new' ? 'flex:1;font-size:13px' : 'flex:1;font-size:13px;background:var(--secondary);color:var(--text)';
+  document.getElementById('btn-type-new').className = 'btn ' + (type === 'new' ? 'btn-primary' : '');
+  document.getElementById('btn-type-updated').style.cssText = type === 'updated' ? 'flex:1;font-size:13px' : 'flex:1;font-size:13px;background:var(--secondary);color:var(--text)';
+  document.getElementById('btn-type-updated').className = 'btn ' + (type === 'updated' ? 'btn-primary' : '');
+}
+
+function renderSources() {
+  const list = document.getElementById('sources-list');
+  const active = allSources.filter(s => s.is_active).length;
+  const inaccessible = allSources.filter(s => s.access_error).length;
+  document.getElementById('stat-sources').textContent = allSources.length;
+  document.getElementById('source-summary').textContent =
+    `${active} включено из ${allSources.length}` + (inaccessible ? ` · ${inaccessible} недоступно` : '');
+  if (!allSources.length) {
+    list.innerHTML = '<div class="empty-hint">Нет источников</div>';
+    return;
+  }
+  const now = Date.now();
+  list.innerHTML = allSources.map(s => {
+    const type = s.source_type || 'new';
+    const typeLabel = type === 'updated'
+      ? '<span class="src-dot updated"></span>Обновляемые'
+      : '<span class="src-dot new"></span>Новые';
+    const hasError = !!s.access_error;
+    const errorBadge = hasError
+      ? `<span class="source-badge error" title="${escHtml(s.access_error)}">⚠️ Нет доступа</span>`
+      : '';
+    const errorHint = hasError
+      ? `<details class="source-error-details"><summary>Почему источник недоступен?</summary><p>Не удалось прочитать чат. Проверьте подключённый аккаунт в разделе «Авторизация». Удалять источник не нужно.</p></details>`
+      : '';
+
+    // #14: Bадж "спящего" источника — если last_seen > 7 дней назад
+    let staleBadge = '';
+    if (!hasError && s.last_seen_at) {
+      const lastSeen = new Date(s.last_seen_at).getTime();
+      const daysSinceLastSeen = (now - lastSeen) / 86400000;
+      if (daysSinceLastSeen > 7) {
+        const days = Math.floor(daysSinceLastSeen);
+        staleBadge = `<span class="source-badge error" title="Последнее сообщение ${days} дн. назад">💤 ${days}д без данных</span>`;
+      }
+    }
+
+    return `<div class="source-item${hasError ? ' has-error' : ''}" id="src-${s.chat_id}">
+      <div class="source-info">
+        <div class="source-title">${escHtml(s.chat_title || String(s.chat_id))}</div>
+        <div class="source-meta" style="display:flex;align-items:center;gap:4px">${typeLabel}</div>
+        <div class="source-badges">${errorBadge}${staleBadge}</div>
+        ${errorHint}
+      </div>
+      <label class="source-enable"><span>Активен</span><input type="checkbox" class="toggle source-toggle" value="${s.chat_id}" ${s.is_active ? 'checked' : ''} onchange="markSourcesDirty()" aria-label="Активность источника ${escHtml(s.chat_title || String(s.chat_id))}"></label>
+      <button class="btn-icon edit" onclick="openEditPage(${s.chat_id})" aria-label="Настроить источник ${escHtml(s.chat_title || String(s.chat_id))}">✏️</button>
+      <label class="source-select"><input type="checkbox" class="source-cb" value="${s.chat_id}"><span>Для перепарсинга</span></label>
+    </div>`;
+  }).join('');
+  markSourcesDirty(false);
+}
+
+function markSourcesDirty(dirty = true) {
+  const btn = document.getElementById('btn-save-sources');
+  btn.classList.toggle('is-dirty', dirty);
+  btn.textContent = dirty ? 'Сохранить изменения источников' : 'Сохранить включённые источники';
+}
+
+async function saveSourcesActivity() {
+  const activeIds = Array.from(document.querySelectorAll('.source-toggle:checked')).map(cb => Number(cb.value));
+  try {
+    const r = await api('POST', '/api/parser/sources/bulk_toggle', { active_ids: activeIds });
+    if (r && (r.status === 'ok' || r.ok)) {
+      tg.showAlert('✅ Сохранено! Активных источников: ' + activeIds.length);
+      allSources = (await api('GET', '/api/parser/sources')) || allSources;
+      renderSources();
+      markSourcesDirty(false);
+    } else {
+      tg.showAlert('Ошибка: ' + (r && r.error ? r.error : 'неизвестная ошибка'));
+    }
+  } catch(e) {
+    tg.showAlert('Ошибка сети: ' + e.message);
+  }
+}
+
+function toggleAllCheckboxes() {
+  const all = document.querySelectorAll('.source-cb');
+  const allChecked = Array.from(all).every(cb => cb.checked);
+  const newState = !allChecked;
+  all.forEach(cb => { cb.checked = newState; });
+  document.getElementById('btn-check-all').textContent = newState ? 'Снять выбор для перепарсинга' : 'Выбрать все для перепарсинга';
+}
+
+function toggleAllSources() {
+  const all = document.querySelectorAll('.source-toggle');
+  const allChecked = Array.from(all).every(cb => cb.checked);
+  const newState = !allChecked;
+  all.forEach(cb => {
+    cb.checked = newState;
+    cb.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  document.getElementById('btn-toggle-all').textContent = newState ? 'Выключить все источники' : 'Включить все источники';
+}
+
+async function addSource() {
+  const chatId = parseInt(document.getElementById('new-chat-id').value.trim());
+  const title = document.getElementById('new-chat-title').value.trim();
+  const username = document.getElementById('new-chat-username').value.trim().replace('@', '');
+  if (!chatId) { tg.showAlert('Введите корректный Chat ID'); return; }
+  if (!title) { tg.showAlert('Введите название чата'); return; }
+  const r = await api('POST', '/api/parser/sources', { chat_id: chatId, chat_title: title, chat_username: username, source_type: newSourceType });
+  if (r.ok) {
+    document.getElementById('new-chat-id').value = '';
+    document.getElementById('new-chat-title').value = '';
+    document.getElementById('new-chat-username').value = '';
+    allSources = await api('GET', '/api/parser/sources');
+    renderSources();
+    renderTestSources();
+    document.getElementById('stat-sources').textContent = allSources.filter(s => s.is_active).length;
+  } else {
+    tg.showAlert('Ошибка: ' + (r.error || 'не удалось добавить'));
+  }
+}
+
+
+
+
+async function deleteSource(chatId) {
+  tg.showConfirm('Удалить этот источник?', async (ok) => {
+    if (!ok) return;
+    await api('DELETE', `/api/parser/sources/${chatId}`);
+    allSources = allSources.filter(s => s.chat_id !== chatId);
+    renderSources();
+    renderTestSources();
+    document.getElementById('stat-sources').textContent = allSources.filter(s => s.is_active).length;
+  });
+}
+
+// ── Edit sub-page ─────────────────────────────────────────────
+let epChatId = null;
+let epType = 'new';
+let epBrands = [];
+let epCats = [];
+
+async function openEditPage(chatId) {
+  const src = allSources.find(s => s.chat_id === chatId);
+  if (!src) return;
+  epChatId = chatId;
+  epType = src.source_type || 'new';
+  epBrands = [];
+  epCats = [];
+
+  document.getElementById('edit-page-title').textContent = src.chat_title || String(chatId);
+  document.getElementById('ep-title').value = src.chat_title || '';
+  document.getElementById('ep-username').value = src.chat_username || '';
+  epSetType(epType, false);
+
+  document.getElementById('sources-main').classList.remove('active');
+  document.getElementById('edit-source-page').classList.add('active');
+  window.scrollTo(0, 0);
+
+  // Load filter and links in parallel
+  const tasks = [epLoadFilter()];
+  if (epType === 'updated') tasks.push(epLoadLinks());
+  await Promise.all(tasks);
+}
+
+async function epLoadFilter() {
+  try {
+    const f = await api('GET', `/api/parser/sources/${epChatId}/filter`);
+    epBrands = Array.isArray(f.filter_brands) ? f.filter_brands : [];
+    epCats = Array.isArray(f.filter_categories) ? f.filter_categories : [];
+  } catch(e) {
+    epBrands = []; epCats = [];
+  }
+  epRenderChips('brand');
+  epRenderChips('cat');
+}
+
+function epRenderChips(type) {
+  const arr = type === 'brand' ? epBrands : epCats;
+  const containerId = type === 'brand' ? 'ep-brand-chips' : 'ep-cat-chips';
+  const el = document.getElementById(containerId);
+  if (!arr.length) { el.innerHTML = ''; return; }
+  el.innerHTML = arr.map((v, i) =>
+    `<span class="filter-chip">${escHtml(v)}<button class="chip-del" onclick="epRemoveFilter('${type}',${i})">×</button></span>`
+  ).join('');
+}
+
+function epAddFilter(type) {
+  const inputId = type === 'brand' ? 'ep-brand-input' : 'ep-cat-input';
+  const val = document.getElementById(inputId).value.trim();
+  if (!val) return;
+  const arr = type === 'brand' ? epBrands : epCats;
+  if (!arr.includes(val)) { arr.push(val); epRenderChips(type); }
+  document.getElementById(inputId).value = '';
+}
+
+function epRemoveFilter(type, idx) {
+  const arr = type === 'brand' ? epBrands : epCats;
+  arr.splice(idx, 1);
+  epRenderChips(type);
+}
+
+function closeEditPage() {
+  document.getElementById('edit-source-page').classList.remove('active');
+  document.getElementById('sources-main').classList.add('active');
+  epChatId = null;
+}
+
+function epSetType(type, loadLinks = true) {
+  epType = type;
+  document.getElementById('ep-btn-new').className = 'type-btn new' + (type === 'new' ? ' selected' : '');
+  document.getElementById('ep-btn-updated').className = 'type-btn updated' + (type === 'updated' ? ' selected' : '');
+  document.getElementById('ep-type-hint').textContent = type === 'new'
+    ? 'Бот читает все новые сообщения в чате и парсит их.'
+    : 'Укажи конкретные сообщения ниже — они проверяются каждые 30 минут.';
+  const showLinks = type === 'updated' && localStorage.getItem('sb_legacy_links') === '1';
+  document.getElementById('ep-links-section').style.display = showLinks ? 'block' : 'none';
+  if (showLinks && loadLinks && epChatId) epLoadLinks();
+}
+
+function toggleLegacyLinks(on) {
+  localStorage.setItem('sb_legacy_links', on ? '1' : '0');
+  tg.showAlert(on
+    ? 'Ручная привязка постов включена — появится при редактировании «обновляемого» источника.'
+    : 'Ручная привязка постов скрыта. Бот сканирует чаты целиком автоматически.');
+}
+
+async function epSave() {
+  if (!epChatId) return;
+  const title = document.getElementById('ep-title').value.trim();
+  const username = document.getElementById('ep-username').value.trim().replace('@', '');
+  try {
+    const [r1, r2] = await Promise.all([
+      api('PUT', `/api/parser/sources/${epChatId}`, { chat_title: title, chat_username: username, source_type: epType }),
+      api('POST', `/api/parser/sources/${epChatId}/filter`, { filter_brands: epBrands, filter_categories: epCats, filter_keywords: '' }),
+    ]);
+    if (r1.ok) {
+      const src = allSources.find(s => s.chat_id === epChatId);
+      if (src) { src.chat_title = title; src.chat_username = username; src.source_type = epType; }
+      renderSources();
+      renderTestSources();
+      tg.showAlert('✅ Сохранено');
+      closeEditPage();
+    } else {
+      tg.showAlert('❌ Ошибка сохранения');
+    }
+  } catch(e) {
+    tg.showAlert('❌ ' + e.message);
+  }
+}
+
+async function epDelete() {
+  tg.showConfirm('Удалить этот источник?', async (ok) => {
+    if (!ok) return;
+    await api('DELETE', `/api/parser/sources/${epChatId}`);
+    allSources = allSources.filter(s => s.chat_id !== epChatId);
+    renderSources();
+    renderTestSources();
+    document.getElementById('stat-sources').textContent = allSources.filter(s => s.is_active).length;
+    closeEditPage();
+  });
+}
+
+// ── Links inside edit page ────────────────────────────────────
+async function epLoadLinks() {
+  const list = document.getElementById('ep-links-list');
+  list.innerHTML = '<div class="empty-hint">Загружаю...</div>';
+  try {
+    const links = await api('GET', `/api/parser/sources/${epChatId}/links`);
+    if (!links.length) { list.innerHTML = '<div class="empty-hint">Нет ссылок — добавь первую</div>'; return; }
+    list.innerHTML = links.map(lnk => {
+      const chatRaw = String(lnk.chat_id).replace('-100', '');
+      const url = `https://t.me/c/${chatRaw}/${lnk.message_id}`;
+      const label = lnk.label || url;
+      const last = lnk.last_parsed_at || 'ещё не парсилось';
+      const active = lnk.is_active !== 0;
+      return `<div class="link-item ${active ? '' : 'inactive'}">
+        <label class="toggle">
+          <input type="checkbox" ${active ? 'checked' : ''} onchange="epToggleLink(${lnk.id}, this.checked)">
+          <span class="slider"></span>
+        </label>
+        <div class="link-info">
+          <div class="link-name" onclick="window.open('${escHtml(url)}','_blank')">${escHtml(label)}</div>
+          <div class="link-meta">🕐 ${escHtml(last)}</div>
+        </div>
+        <button class="btn-icon del" onclick="epDeleteLink(${lnk.id})">🗑</button>
+      </div>`;
+    }).join('');
+  } catch(e) { list.innerHTML = '<div class="empty-hint">Ошибка загрузки</div>'; }
+}
+
+async function epAddLink() {
+  const url = document.getElementById('ep-link-url').value.trim();
+  const label = document.getElementById('ep-link-label').value.trim();
+  if (!url) { tg.showAlert('Введите ссылку'); return; }
+  const r = await api('POST', `/api/parser/sources/${epChatId}/links`, { url, label });
+  if (r.ok) {
+    document.getElementById('ep-link-url').value = '';
+    document.getElementById('ep-link-label').value = '';
+    await epLoadLinks();
+  } else {
+    tg.showAlert('❌ ' + (r.error || 'Ошибка'));
+  }
+}
+
+async function epDeleteLink(id) {
+  tg.showConfirm('Удалить ссылку?', async (ok) => {
+    if (!ok) return;
+    await api('DELETE', `/api/parser/links/${id}`);
+    await epLoadLinks();
+  });
+}
+
+async function epToggleLink(id, isActive) {
+  await api('PATCH', `/api/parser/links/${id}/toggle`, { is_active: isActive });
+  await epLoadLinks();
+}
+
+async function reparseSources() {
+  const selected = Array.from(document.querySelectorAll('#sources-list .source-cb:checked')).map(cb => parseInt(cb.value));
+  if (!selected.length) { tg.showAlert('Выберите хотя бы один источник'); return; }
+  const btn = document.getElementById('btn-reparse');
+  const status = document.getElementById('reparse-status');
+  btn.disabled = true;
+  btn.textContent = '⏳ Перепарсиваю...';
+  status.style.display = 'block';
+  status.textContent = `Читаю ${selected.length} источников...`;
+  try {
+    const r = await api('POST', '/api/parser/reparse', { chat_ids: selected });
+    if (r.ok) {
+      status.textContent = `✅ Обновлено ${r.total} позиций`;
+      document.getElementById('stat-items').textContent = parseInt(document.getElementById('stat-items').textContent) + (r.total || 0);
+    } else {
+      status.textContent = '❌ ' + (r.error || 'Ошибка');
+    }
+  } catch(e) {
+    status.textContent = '❌ ' + e.message;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '🔄 Перепарсить выбранные';
+  }
+}
+
+async function epReparseLinks() {
+  if (!epChatId) return;
+  const btn = document.getElementById('btn-reparse-links');
+  const status = document.getElementById('ep-reparse-status');
+  btn.disabled = true;
+  btn.textContent = '⏳ Перепарсиваю...';
+  status.style.display = 'block';
+  status.textContent = 'Читаю сообщения...';
+  try {
+    const r = await api('POST', `/api/parser/sources/${epChatId}/links/reparse`, {});
+    if (r.ok) {
+      status.textContent = `✅ Обновлено ${r.total} позиций`;
+      await epLoadLinks();
+    } else {
+      status.textContent = '❌ ' + (r.error || 'Ошибка');
+    }
+  } catch(e) {
+    status.textContent = '❌ ' + e.message;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '🔄 Перепарсить все ссылки сейчас';
+  }
+}
+
+async function clearItems() {
+  tg.showConfirm('Очистить всю базу товаров? Это действие необратимо!', async (ok) => {
+    if (!ok) return;
+    try {
+      const resp = await fetch(BASE + '/api/parser/items', { method: 'DELETE' });
+      const r = await resp.json();
+      if (r.ok) {
+        await loadAll();
+        tg.showAlert('✅ База товаров очищена');
+      } else {
+        tg.showAlert('❌ Сервер вернул ошибку');
+      }
+    } catch (e) {
+      tg.showAlert('❌ Ошибка: ' + e);
+    }
+  });
+}
+
+async function clearMarkup() {
+  tg.showConfirm('Очистить все правила наценки? Это действие необратимо!', async (ok) => {
+    if (!ok) return;
+    try {
+      const resp = await fetch(BASE + '/api/parser/markup', { method: 'DELETE' });
+      const r = await resp.json();
+      if (r.ok) {
+        allMarkupRules = [];
+        renderMarkupSection('product', 'markup-product-list');
+        renderMarkupSection('category', 'markup-category-list');
+        renderMarkupSection('price_range', 'markup-price-list');
+        tg.showAlert('✅ Все правила наценки удалены');
+      } else {
+        tg.showAlert('❌ Сервер вернул ошибку');
+      }
+    } catch (e) {
+      tg.showAlert('❌ Ошибка: ' + e);
+    }
+  });
+}
+
+// ── Test Sources ─────────────────────────────────────────────
+function renderTestSources() {
+  const list = document.getElementById('test-sources-list');
+  if (!allSources.length) {
+    list.innerHTML = '<div class="empty-hint">Нет источников. Добавьте их на вкладке «Источники».</div>';
+    return;
+  }
+  list.innerHTML = allSources.map(s => `
+    <div class="test-source-row">
+      <label style="display:flex;align-items:center;gap:10px;flex:1;cursor:pointer;font-size:14px">
+        <input type="checkbox" class="check-cb" value="${s.chat_id}" ${s.is_active ? 'checked' : ''}>
+        ${escHtml(s.chat_title || String(s.chat_id))}
+        ${s.is_active ? '<span style="font-size:11px;color:var(--green)">(активен)</span>' : ''}
+      </label>
+    </div>
+  `).join('');
+}
+
+async function runParserTest() {
+  const btn = document.getElementById('btn-run-test');
+  const resultsDiv = document.getElementById('test-results');
+  const selectedIds = Array.from(document.querySelectorAll('#test-sources-list .check-cb:checked')).map(c => parseInt(c.value));
+  if (!selectedIds.length) { tg.showAlert('Выберите хотя бы один источник'); return; }
+  btn.textContent = '⏳ Сканирую...';
+  btn.disabled = true;
+  resultsDiv.innerHTML = '<div class="empty-hint"><span class="spinning">⏳</span> Загружаю сообщения за сегодня...</div>';
+  try {
+    const r = await api('POST', '/api/parser/test', { chat_ids: selectedIds });
+    if (!r.ok) { resultsDiv.innerHTML = `<div class="test-error">❌ ${escHtml(r.error || 'Ошибка')}</div>`; return; }
+    if (!r.results || !r.results.length) { resultsDiv.innerHTML = '<div class="empty-hint">Нет результатов</div>'; return; }
+    let html = '';
+    for (const chat of r.results) {
+      const totalFound = chat.items_found ? chat.items_found.length : 0;
+      html += `<div class="test-chat-block">
+        <div class="test-chat-title">${escHtml(chat.chat_title)}</div>
+        <div class="test-chat-meta">Просканировано: ${chat.messages_scanned} · Найдено: ${totalFound}</div>`;
+      if (chat.error) html += `<div class="test-error">⚠️ ${escHtml(chat.error)}</div>`;
+      if (chat.items_found && chat.items_found.length) {
+        for (const item of chat.items_found.slice(0, 20)) {
+          html += `<div class="test-item"><div class="test-item-preview">${escHtml(item.text_preview)}</div><div class="test-item-parsed">`;
+          if (item.brand) html += `<span class="test-tag">${escHtml(item.brand)}</span>`;
+          if (item.product) html += `<span class="test-tag">${escHtml(item.product)}</span>`;
+          if (item.model) html += `<span class="test-tag">${escHtml(item.model)}</span>`;
+          if (item.storage) html += `<span class="test-tag">${escHtml(item.storage)}</span>`;
+          if (item.category) html += `<span class="test-tag" style="opacity:0.6">${escHtml(item.category)}</span>`;
+          if (item.price) html += `<span class="test-tag price">${item.price.toLocaleString()} ₽</span>`;
+          html += `</div></div>`;
+        }
+        if (chat.items_found.length > 20) html += `<div style="font-size:12px;color:var(--hint);padding:8px 0">...и ещё ${chat.items_found.length - 20} позиций</div>`;
+      } else if (!chat.error) {
+        html += '<div class="empty-hint" style="padding:10px 0">Ничего не распознано</div>';
+      }
+      html += '</div>';
+    }
+    resultsDiv.innerHTML = html;
+  } catch (e) {
+    resultsDiv.innerHTML = `<div class="test-error">❌ ${escHtml(e.message)}</div>`;
+  } finally {
+    btn.textContent = '🔍 Запустить тест парсинга';
+    btn.disabled = false;
+  }
+}
+
+// ── Rounding rules ───────────────────────────────────────────
+let allRoundingRules = [];
+
+function renderRoundingRules() {
+  const el = document.getElementById('rounding-list');
+  if (!allRoundingRules.length) { el.innerHTML = '<div class="empty-hint">Нет правил</div>'; return; }
+  el.innerHTML = allRoundingRules.map(r => {
+    const range = `${r.price_min.toLocaleString()} — ${r.price_max >= 9999999 ? '∞' : r.price_max.toLocaleString()} ₽`;
+    return `<div class="rule-item">
+      <div class="rule-info">
+        <div>${range}</div>
+        <div class="rule-badge">
+          <span class="markup-val">+${r.margin.toLocaleString()} ₽</span>
+          <span style="color:var(--hint);margin-left:6px">→ округл. до ${r.round_to.toLocaleString()}</span>
+        </div>
+      </div>
+      <button class="btn-icon del" onclick="deleteRoundingRule(${r.id})">🗑</button>
+    </div>`;
+  }).join('');
+}
+
+async function addRoundingRule() {
+  const price_min = parseInt(document.getElementById('rr-min').value) || 0;
+  const price_max = parseInt(document.getElementById('rr-max').value) || 9999999;
+  const margin = parseInt(document.getElementById('rr-margin').value) || 0;
+  const round_to = parseInt(document.getElementById('rr-round').value) || 1000;
+  if (price_max <= price_min) { tg.showAlert('Цена до должна быть больше цены от'); return; }
+  const r = await api('POST', '/api/parser/rounding', { price_min, price_max, margin, round_to });
+  if (r.ok) {
+    allRoundingRules = await api('GET', '/api/parser/rounding');
+    renderRoundingRules();
+    ['rr-min','rr-max','rr-margin','rr-round'].forEach(id => document.getElementById(id).value = '');
+  } else { tg.showAlert('Ошибка добавления'); }
+}
+
+async function deleteRoundingRule(id) {
+  tg.showConfirm('Удалить правило?', async (ok) => {
+    if (!ok) return;
+    await api('DELETE', `/api/parser/rounding/${id}`);
+    allRoundingRules = allRoundingRules.filter(r => r.id !== id);
+    renderRoundingRules();
+  });
+}
+
+// ── Markup ───────────────────────────────────────────────────
+function renderMarkup() {
+  renderMarkupSection('product', 'markup-product-list');
+  renderMarkupSection('category', 'markup-category-list');
+  renderMarkupSection('price_range', 'markup-price-list');
+}
+
+function renderMarkupSection(type, containerId) {
+  const container = document.getElementById(containerId);
+  const rules = allMarkupRules.filter(r => r.rule_type === type);
+  if (!rules.length) { container.innerHTML = '<div class="empty-hint">Нет правил</div>'; return; }
+  container.innerHTML = rules.map(r => {
+    let info = type === 'price_range' ? `${r.price_min.toLocaleString()} — ${r.price_max.toLocaleString()} ₽` : escHtml(r.key_name);
+    const sign = r.markup >= 0 ? '+' : '';
+    return `<div class="rule-item">
+      <div class="rule-info">
+        <div>${info}</div>
+        <div class="rule-badge"><span class="markup-val ${r.markup < 0 ? 'markup-neg' : ''}">${sign}${r.markup.toLocaleString()} ₽</span></div>
+      </div>
+      <button class="btn-icon del" onclick="deleteMarkupRule(${r.id})">🗑</button>
+    </div>`;
+  }).join('');
+}
+
+async function addMarkup(type) {
+  let key_name = '', markup = 0, price_min = 0, price_max = 0;
+  if (type === 'product') {
+    key_name = document.getElementById('mp-name').value.trim();
+    markup = parseInt(document.getElementById('mp-markup').value) || 0;
+    if (!key_name) { tg.showAlert('Введите название товара'); return; }
+  } else if (type === 'category') {
+    key_name = document.getElementById('mc-name').value.trim();
+    markup = parseInt(document.getElementById('mc-markup').value) || 0;
+    if (!key_name) { tg.showAlert('Введите название категории'); return; }
+  } else {
+    key_name = 'price_range';
+    price_min = parseInt(document.getElementById('mr-min').value) || 0;
+    price_max = parseInt(document.getElementById('mr-max').value) || 0;
+    markup = parseInt(document.getElementById('mr-markup').value) || 0;
+    if (price_max <= price_min) { tg.showAlert('Максимальная цена должна быть больше минимальной'); return; }
+  }
+  const r = await api('POST', '/api/parser/markup', { rule_type: type, key_name, markup, price_min, price_max });
+  if (r.ok) {
+    allMarkupRules = await api('GET', '/api/parser/markup');
+    renderMarkup();
+    if (type === 'product') { document.getElementById('mp-name').value = ''; document.getElementById('mp-markup').value = ''; }
+    else if (type === 'category') { document.getElementById('mc-name').value = ''; document.getElementById('mc-markup').value = ''; }
+    else { document.getElementById('mr-min').value = ''; document.getElementById('mr-max').value = ''; document.getElementById('mr-markup').value = ''; }
+  } else { tg.showAlert('Ошибка добавления правила'); }
+}
+
+async function deleteMarkupRule(ruleId) {
+  tg.showConfirm('Удалить это правило наценки?', async (ok) => {
+    if (!ok) return;
+    await api('DELETE', `/api/parser/markup/${ruleId}`);
+    allMarkupRules = allMarkupRules.filter(r => r.id !== ruleId);
+    renderMarkup();
+  });
+}
+
+async function saveMarkupSheetSettings() {
+  const sheetId = document.getElementById('markup-sheet-id').value.trim();
+  tg.MainButton.showProgress(false);
+  const r = await api('POST', '/api/parser/export/markup', { sheet_id: sheetId, categories: [], brands: [], products: [], schedule_enabled: 0, schedule_time: '10:00' });
+  tg.MainButton.hideProgress();
+  if (r.ok) tg.showAlert('✅ Sheet ID сохранён');
+  else tg.showAlert('Ошибка сохранения');
+}
+
+// ── Export settings ──────────────────────────────────────────
+function getUnique(field) {
+  const vals = new Set();
+  allItems.forEach(i => { if (i[field]) vals.add(i[field]); });
+  return Array.from(vals).sort();
+}
+
+function renderCheckList(containerId, values, selectedValues) {
+  const container = document.getElementById(containerId);
+  if (!values.length) { container.innerHTML = '<div class="empty-hint">Нет данных</div>'; return; }
+  container.innerHTML = values.map(v => `
+    <div class="check-item">
+      <label>
+        <input type="checkbox" class="check-cb" value="${escHtml(v)}" ${selectedValues.includes(v) ? 'checked' : ''}>
+        ${escHtml(v)}
+      </label>
+    </div>
+  `).join('');
+}
+
+function getChecked(containerId) {
+  return Array.from(document.querySelectorAll(`#${containerId} .check-cb:checked`)).map(c => c.value);
+}
+
+async function loadExportSettings() {
+  const allCats = getUnique('category');
+  const allBrands = getUnique('brand');
+  for (const etype of ['master', 'tilda', 'avito']) {
+    const s = await api('GET', `/api/parser/export/${etype}`);
+    document.getElementById(`${etype}-sheet-id`).value = s.sheet_id || '';
+    document.getElementById(`${etype}-schedule-enabled`).checked = !!s.schedule_enabled;
+    document.getElementById(`${etype}-schedule-time`).value = s.schedule_time || '10:00';
+    if (s.last_export) {
+      const le = document.getElementById(`${etype}-last-export`);
+      if (le) { try { le.textContent = 'Последний экспорт: ' + new Date(s.last_export).toLocaleString('ru-RU'); } catch(e) { le.textContent = 'Последний экспорт: ' + s.last_export; } }
+    }
+    renderCheckList(`${etype}-cats-list`, allCats, s.categories || []);
+    renderCheckList(`${etype}-brands-list`, allBrands, s.brands || []);
+  }
+  const ms = await api('GET', '/api/parser/export/markup');
+  document.getElementById('markup-sheet-id').value = ms.sheet_id || '';
+  if (ms.last_export) {
+    const le = document.getElementById('markup-last-export');
+    if (le) { try { le.textContent = 'Последний экспорт: ' + new Date(ms.last_export).toLocaleString('ru-RU'); } catch(e) { le.textContent = 'Последний экспорт: ' + ms.last_export; } }
+  }
+}
+
+async function saveExportSettings() {
+  const etype = currentTab;
+  if (!['master', 'tilda', 'avito'].includes(etype)) return;
+  const sheetId = document.getElementById(`${etype}-sheet-id`).value.trim();
+  const schedEnabled = document.getElementById(`${etype}-schedule-enabled`).checked ? 1 : 0;
+  const schedTime = document.getElementById(`${etype}-schedule-time`).value;
+  const cats = getChecked(`${etype}-cats-list`);
+  const brands = getChecked(`${etype}-brands-list`);
+  tg.MainButton.showProgress(false);
+  const r = await api('POST', `/api/parser/export/${etype}`, { sheet_id: sheetId, categories: cats, brands: brands, products: [], schedule_enabled: schedEnabled, schedule_time: schedTime });
+  tg.MainButton.hideProgress();
+  if (r.ok) tg.showAlert('✅ Настройки сохранены');
+  else tg.showAlert('Ошибка сохранения');
+}
+
+async function clearSheet(etype) {
+  tg.showConfirm('Стереть все данные из Google Sheets таблицы? Данные в боте не удалятся.', async (ok) => {
+    if (!ok) return;
+    const sheetId = document.getElementById(`${etype}-sheet-id`).value.trim();
+    if (!sheetId) { tg.showAlert('Сначала укажите Sheet ID'); return; }
+    try {
+      const r = await api('DELETE', `/api/parser/export/${etype}/sheet`, { sheet_id: sheetId });
+      if (r.ok) tg.showAlert('✅ Таблица очищена');
+      else tg.showAlert('❌ ' + (r.message || 'Ошибка'));
+    } catch(e) { tg.showAlert('❌ ' + e); }
+  });
+}
+
+async function runExport(etype) {
+  const btn = event.target;
+  const origText = btn.textContent;
+  btn.textContent = '⏳ Экспортирую...';
+  btn.disabled = true;
+  if (etype === 'markup') {
+    const sheetId = document.getElementById('markup-sheet-id').value.trim();
+    await api('POST', '/api/parser/export/markup', { sheet_id: sheetId, categories: [], brands: [], products: [], schedule_enabled: 0, schedule_time: '10:00' });
+  } else {
+    const sheetId = document.getElementById(`${etype}-sheet-id`).value.trim();
+    const schedEnabled = document.getElementById(`${etype}-schedule-enabled`).checked ? 1 : 0;
+    const schedTime = document.getElementById(`${etype}-schedule-time`).value;
+    const cats = getChecked(`${etype}-cats-list`);
+    const brands = getChecked(`${etype}-brands-list`);
+    await api('POST', `/api/parser/export/${etype}`, { sheet_id: sheetId, categories: cats, brands: brands, products: [], schedule_enabled: schedEnabled, schedule_time: schedTime });
+  }
+  const r = await api('POST', `/api/parser/export/${etype}/run`);
+  btn.textContent = origText;
+  btn.disabled = false;
+  if (r.ok) {
+    const le = document.getElementById(`${etype}-last-export`);
+    if (le) le.textContent = 'Последний экспорт: ' + new Date().toLocaleString('ru-RU');
+    tg.showAlert(r.message || '✅ Экспорт выполнен');
+  } else { tg.showAlert('❌ ' + (r.message || 'Ошибка экспорта')); }
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+window.addEventListener('hashchange', () => switchTab(SB.tabFromHash(parserTabs, 'sources')));
+switchTab(currentTab);
+loadAll();
+</script>
+</body>
+</html>

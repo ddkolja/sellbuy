@@ -1,0 +1,6 @@
+[Unit]
+Description=Veranda: о чём говорить — спрос и новинки рынка
+
+[Service]
+Type=oneshot
+ExecStart=/root/pricebot/venv/bin/python /opt/veranda-api/market_pulse.py

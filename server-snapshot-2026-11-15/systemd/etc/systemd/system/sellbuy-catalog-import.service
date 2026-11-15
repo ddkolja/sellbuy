@@ -1,0 +1,8 @@
+[Unit]
+Description=Import curated catalog into SellBuy PostgreSQL
+After=postgresql.service veranda-catalog-sync.service
+Requires=postgresql.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/sellbuy-go-parser/import_legacy_catalog.py --apply

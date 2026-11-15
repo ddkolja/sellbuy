@@ -1,0 +1,9 @@
+[Unit]
+Description=Обновлять карантин разбора каждые два часа
+
+[Timer]
+OnCalendar=0/2:10
+Persistent=true
+
+[Install]
+WantedBy=timers.target

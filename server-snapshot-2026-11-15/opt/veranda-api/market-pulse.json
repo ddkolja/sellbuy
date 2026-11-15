@@ -1,0 +1,36 @@
+{
+ "at": "2026-11-14T18:40:09",
+ "rising": [
+  {
+   "name": "Apple iPad 11 128GB Blue Wi-Fi",
+   "recent": 18,
+   "earlier": 7,
+   "times": 2.6
+  },
+  {
+   "name": "Apple iPhone 17 256GB Black eSIM",
+   "recent": 24,
+   "earlier": 10,
+   "times": 2.4
+  },
+  {
+   "name": "Apple iPhone 18 Pro 256GB Burgundy eSIM",
+   "recent": 193,
+   "earlier": 92,
+   "times": 2.1
+  },
+  {
+   "name": "Apple AirPods Max 2 Midnight",
+   "recent": 26,
+   "earlier": 13,
+   "times": 2.0
+  },
+  {
+   "name": "Apple iPhone 17 Pro 512GB Silver eSIM",
+   "recent": 41,
+   "earlier": 22,
+   "times": 1.9
+  }
+ ],
+ "fresh": []
+}

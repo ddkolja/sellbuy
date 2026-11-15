@@ -1,0 +1,6 @@
+[Unit]
+Description=Veranda: подсказки по ценам и новинкам
+
+[Service]
+Type=oneshot
+ExecStart=/root/pricebot/venv/bin/python /opt/veranda-api/highlights.py

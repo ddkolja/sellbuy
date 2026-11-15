@@ -1,0 +1,10 @@
+[Unit]
+Description=Check reviewed tech news channels for Veranda
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+Unit=veranda-news-scout.service
+
+[Install]
+WantedBy=timers.target

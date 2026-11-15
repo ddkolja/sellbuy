@@ -1,0 +1,6 @@
+[Unit]
+Description=Veranda: карантин разбора прайсов
+
+[Service]
+Type=oneshot
+ExecStart=/root/pricebot/venv/bin/python /opt/veranda-api/parse_quarantine.py

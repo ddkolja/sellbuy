@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Розница</title>
+<link rel="stylesheet" href="/static/ui.css">
+</head>
+<body data-page="retail">
+
+<main class="page">
+  <h1>Розница</h1>
+  <p class="muted" id="updated">Загружаю…</p>
+
+  <section data-tab="shops">
+    <h2>Магазины</h2>
+    <p class="muted">Каждый магазин — своя витрина, свой бот и свой каталог.</p>
+    <table class="tbl" id="shops"><thead><tr>
+      <th>Название</th><th>Сайт</th><th>Бот</th><th>Заметка</th><th></th>
+    </tr></thead><tbody></tbody></table>
+
+    <h3>Добавить магазин</h3>
+    <div class="row">
+      <input id="f-name" placeholder="Название">
+      <input id="f-site" placeholder="Сайт">
+      <input id="f-bot" placeholder="Бот">
+      <input id="f-note" placeholder="Адрес или заметка">
+      <button class="btn" id="add">Добавить</button>
+    </div>
+    <p class="muted" id="add-msg"></p>
+  </section>
+
+  <section data-tab="catalog" hidden>
+    <h2>Каталог</h2>
+    <table class="tbl" id="catalog"><thead><tr>
+      <th>Раздел</th><th>Позиций</th><th>Комплектаций</th><th>С фото</th>
+    </tr></thead><tbody></tbody></table>
+  </section>
+
+  <section data-tab="dropped" hidden>
+    <h2>Что отсеяно</h2>
+    <p class="muted" id="dropped-total"></p>
+    <table class="tbl" id="dropped"><thead><tr>
+      <th>Позиция</th><th>Причина</th><th>Сколько</th><th>Примеры</th>
+    </tr></thead><tbody></tbody></table>
+  </section>
+
+  <section data-tab="photos" hidden>
+    <h2>Без фотографии</h2>
+    <p class="muted" id="photos-total">Загружаю…</p>
+    <p class="muted">Один снимок закрывает все комплектации этой позиции и цвета.</p>
+    <table class="tbl" id="photos"><thead><tr>
+      <th>Раздел</th><th>Позиция</th><th>Цвет</th><th>Сколько</th><th>Снимок</th>
+    </tr></thead><tbody></tbody></table>
+  </section>
+
+  <section data-tab="sources" hidden>
+    <h2>Цену дал один поставщик</h2>
+    <p class="muted" id="sources-total">Загружаю…</p>
+    <p class="muted">Сравнить не с чем — эти позиции стоит поискать в других чатах.</p>
+    <table class="tbl" id="sources"><thead><tr>
+      <th>Раздел</th><th>Комплектация</th><th>Поставщик</th><th>Цена</th>
+    </tr></thead><tbody></tbody></table>
+  </section>
+
+  <section data-tab="unparsed" hidden>
+    <h2>Карантин разбора</h2>
+    <p class="muted" id="unparsed-total">Загружаю…</p>
+    <p class="muted">Слева — чего нет в каталоге, справа — что каталог не смог прочитать.</p>
+    <table class="tbl" id="unparsed"><thead><tr>
+      <th>Бренд</th><th>Начало названия</th><th>Причина</th><th>Строк</th><th>Поставщики</th>
+    </tr></thead><tbody></tbody></table>
+  </section>
+
+  <section data-tab="highlights" hidden>
+    <h2>Подсказки</h2>
+    <p class="muted" id="hl-total">Загружаю…</p>
+
+    <h3>Подешевело</h3>
+    <table class="tbl" id="hl-cheaper"><thead><tr>
+      <th>Комплектация</th><th>Было</th><th>Стало</th><th>Изменение</th><th>С какого дня</th>
+    </tr></thead><tbody></tbody></table>
+
+    <h3>Подорожало</h3>
+    <table class="tbl" id="hl-dearer"><thead><tr>
+      <th>Комплектация</th><th>Было</th><th>Стало</th><th>Изменение</th><th>С какого дня</th>
+    </tr></thead><tbody></tbody></table>
+
+    <h3>Появилось впервые</h3>
+    <table class="tbl" id="hl-fresh"><thead><tr>
+      <th>Раздел</th><th>Комплектация</th><th>Цена</th>
+    </tr></thead><tbody></tbody></table>
+  </section>
+
+  <section data-tab="parsing" hidden>
+    <h2>Разбор прайсов из чатов</h2>
+    <p class="muted" id="parsing-total"></p>
+    <div class="cols">
+      <div>
+        <h3>По брендам</h3>
+        <table class="tbl" id="brands"><thead><tr><th>Бренд</th><th>Названий</th></tr></thead><tbody></tbody></table>
+      </div>
+      <div>
+        <h3>По поставщикам</h3>
+        <table class="tbl" id="suppliers"><thead><tr><th>Поставщик</th><th>Названий</th></tr></thead><tbody></tbody></table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<style>
+.page{max-width:1080px;margin:0 auto;padding:18px 16px 90px}
+.tbl{width:100%;border-collapse:collapse;margin:10px 0 22px;font-size:14px}
+.tbl th,.tbl td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line,#e5e5ea)}
+.tbl th{font-weight:600;color:var(--muted,#6e6e73);font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.row input{flex:1 1 150px;padding:9px 11px;border:1px solid var(--line,#e5e5ea);border-radius:9px}
+.cols{display:grid;gap:20px}
+@media(min-width:760px){.cols{grid-template-columns:1fr 1fr}}
+.muted{color:var(--muted,#6e6e73);font-size:13px}
+h2{font-size:19px;margin:22px 0 4px}
+h3{font-size:15px;margin:18px 0 4px}
+</style>
+
+<script src="/static/app.js"></script>
+<script>
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fill = (id, rows) => {
+  document.querySelector('#' + id + ' tbody').innerHTML =
+    rows.map(cells => '<tr>' + cells.map(c => '<td>' + c + '</td>').join('') + '</tr>').join('')
+    || '<tr><td colspan="6" class="muted">Пусто</td></tr>';
+};
+
+function showTab(){
+  const tab = (location.hash || '#shops').slice(1);
+  document.querySelectorAll('section[data-tab]').forEach(s => {
+    s.hidden = s.dataset.tab !== tab;
+  });
+}
+
+async function load(){
+  const r = await fetch('/api/retail/overview');
+  const d = await r.json();
+  if (!d.ok) { document.getElementById('updated').textContent = 'Не удалось загрузить'; return; }
+
+  fill('shops', d.shops.map(s => [esc(s.name), esc(s.site), esc(s.bot), esc(s.note),
+    s.name === 'Veranda BY' ? '' :
+      '<button class="btn secondary" data-del="' + s.id + '">Убрать</button>']));
+
+  const c = d.catalog;
+  document.getElementById('updated').textContent =
+    c.ok ? ('Комплектаций в каталоге: ' + c.variants) : 'Каталог недоступен';
+  fill('catalog', (c.sections || []).map(s =>
+    [esc(s.name), s.positions, s.variants, s.with_photo]));
+
+  const dr = d.dropped;
+  document.getElementById('dropped-total').textContent =
+    dr.ok ? ('Отброшено комплектаций: ' + dr.total + '. Проверено: ' + (dr.at || '').replace('T',' '))
+          : 'Отчёт ещё не собран';
+  fill('dropped', (dr.items || []).map(x =>
+    [esc(x.position), esc(x.reason), x.count, esc(x.examples.join('; '))]));
+
+  loadMissing();
+  loadSources();
+  loadUnparsed();
+  loadHighlights();
+
+  const p = d.parsing;
+  document.getElementById('parsing-total').textContent =
+    'Названий от поставщиков: ' + p.total + ' · за неделю: ' + p.fresh_week + ' · источников: ' + p.sources;
+  fill('brands', p.by_brand.map(x => [esc(x.brand), x.count]));
+  fill('suppliers', p.by_supplier.map(x => [esc(x.supplier), x.count]));
+}
+
+const money = n => new Intl.NumberFormat('ru-RU').format(n) + ' \u20bd';
+
+async function loadHighlights(){
+  const r = await fetch('/api/retail/highlights');
+  const d = await r.json();
+  if (!d.ok) return;
+  document.getElementById('hl-total').textContent =
+    'Подешевело: ' + d.cheaper.length + ' · подорожало: ' + d.dearer.length +
+    ' · впервые: ' + d.fresh_total + (d.at ? ' · проверено ' + d.at.replace('T',' ') : '');
+  const move = rows => rows.map(x => [
+    esc(x.variant), money(x.was), money(x.price),
+    (x.percent > 0 ? '+' : '') + x.percent + '%', esc(x.since)]);
+  fill('hl-cheaper', move(d.cheaper));
+  fill('hl-dearer', move(d.dearer));
+  fill('hl-fresh', (d.fresh || []).slice(0, 200).map(x =>
+    [esc(x.category), esc(x.variant), money(x.price)]));
+}
+
+async function loadUnparsed(){
+  const r = await fetch('/api/retail/parse');
+  const d = await r.json();
+  if (!d.ok) return;
+  document.getElementById('unparsed-total').textContent =
+    'Строк в карантине: ' + d.total + ' · ' +
+    d.reasons.map(x => x.reason + ' — ' + x.count).join(' · ');
+  fill('unparsed', d.groups.map(g => [
+    esc(g.brand), esc(g.head) + '<br><span class="muted">' + esc(g.examples.join('; ')) + '</span>',
+    esc(g.reason), g.count, esc(g.suppliers)]));
+}
+
+async function loadSources(){
+  const r = await fetch('/api/retail/sources');
+  const d = await r.json();
+  if (!d.ok) return;
+  document.getElementById('sources-total').textContent =
+    'Единственное предложение: ' + d.single_total + ' · есть с чем сравнить: ' + d.several_total
+    + (d.at ? ' · проверено ' + d.at.replace('T', ' ') : '');
+  fill('sources', (d.single || []).map(x => [
+    esc(x.category), esc(x.variant), esc(x.supplier),
+    new Intl.NumberFormat('ru-RU').format(x.price) + ' ₽']));
+}
+
+async function loadMissing(){
+  const r = await fetch('/api/retail/missing');
+  const d = await r.json();
+  if (!d.ok) return;
+  document.getElementById('photos-total').textContent =
+    'Без фотографии комплектаций: ' + d.total + ', позиций: ' + d.groups.length;
+  fill('photos', d.groups.map(g => [
+    esc(g.category), esc(g.position) + '<br><span class="muted">' + esc(g.examples.join('; ')) + '</span>',
+    esc(g.color || '—'), g.count,
+    '<input type="file" accept="image/*" class="up" ' +
+      'data-brand="' + esc(g.brand) + '" data-position="' + esc(g.position) + '" ' +
+      'data-category="' + esc(g.category) + '" data-color="' + esc(g.color) + '">'
+  ]));
+}
+
+document.getElementById('photos').addEventListener('change', async e => {
+  const input = e.target.closest('input.up');
+  if (!input || !input.files[0]) return;
+  const body = new FormData();
+  body.append('file', input.files[0]);
+  for (const key of ['brand', 'position', 'category', 'color']) body.append(key, input.dataset[key]);
+  const cell = input.closest('td');
+  cell.textContent = 'Загружаю…';
+  const r = await fetch('/api/product-photo', {method: 'POST', body});
+  const d = await r.json();
+  cell.textContent = d.ok ? 'Готово' : (d.error || 'Не вышло');
+  if (d.ok) setTimeout(loadMissing, 1200);
+});
+
+document.getElementById('add').onclick = async () => {
+  const body = {
+    name: document.getElementById('f-name').value,
+    site: document.getElementById('f-site').value,
+    bot: document.getElementById('f-bot').value,
+    note: document.getElementById('f-note').value,
+  };
+  const r = await fetch('/api/retail/shops', {
+    method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  const d = await r.json();
+  document.getElementById('add-msg').textContent = d.ok ? 'Добавлен' : (d.error || 'Не вышло');
+  if (d.ok){ ['f-name','f-site','f-bot','f-note'].forEach(i => document.getElementById(i).value = ''); load(); }
+};
+
+document.getElementById('shops').addEventListener('click', async e => {
+  const button = e.target.closest('button[data-del]');
+  if (!button) return;
+  await fetch('/api/retail/shops/' + button.dataset.del, {method: 'DELETE'});
+  load();
+});
+
+addEventListener('hashchange', showTab);
+showTab();
+load();
+</script>
+</body>
+</html>

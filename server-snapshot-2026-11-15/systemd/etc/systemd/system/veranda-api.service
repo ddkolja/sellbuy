@@ -1,0 +1,25 @@
+[Unit]
+Description=Veranda catalog API for website, Telegram bot and iOS app
+Documentation=file:///opt/sellbuy/current/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/veranda-api
+EnvironmentFile=/etc/sellbuy/pricebot.env
+Environment=SELLBUY_PRICE_DIR=/root/pricebot
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/root/pricebot/venv314/bin/python /opt/veranda-api/catalog_api.py
+Restart=always
+RestartSec=5
+MemoryMax=1G
+ProtectSystem=strict
+NoNewPrivileges=true
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=veranda-api
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,6 @@
+[Unit]
+Description=Veranda: отчёт о единственных предложениях по цене
+
+[Service]
+Type=oneshot
+ExecStart=/root/pricebot/venv/bin/python /opt/veranda-api/price_sources.py

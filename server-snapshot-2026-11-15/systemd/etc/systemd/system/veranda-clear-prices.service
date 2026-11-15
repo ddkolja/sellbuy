@@ -1,0 +1,6 @@
+[Unit]
+Description=Veranda: утренняя очистка цен в прайсе
+
+[Service]
+Type=oneshot
+ExecStart=/root/pricebot/venv/bin/python /opt/veranda-api/clear_prices.py

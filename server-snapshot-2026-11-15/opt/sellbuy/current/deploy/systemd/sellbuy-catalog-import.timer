@@ -1,0 +1,11 @@
+[Unit]
+Description=Refresh SellBuy PostgreSQL catalog after the existing export
+
+[Timer]
+OnCalendar=*:05/15
+Persistent=true
+RandomizedDelaySec=0
+Unit=sellbuy-catalog-import.service
+
+[Install]
+WantedBy=timers.target

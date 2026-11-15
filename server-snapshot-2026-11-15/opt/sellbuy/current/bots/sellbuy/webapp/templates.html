@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Шаблоны ответов</title>
+<script src="/static/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: var(--tg-theme-bg-color, #ffffff);
+    --text: var(--tg-theme-text-color, #000000);
+    --hint: var(--tg-theme-hint-color, #707579);
+    --link: var(--tg-theme-link-color, #2481cc);
+    --btn: var(--tg-theme-button-color, #2481cc);
+    --btn-text: var(--tg-theme-button-text-color, #ffffff);
+    --secondary: var(--tg-theme-secondary-bg-color, #f1f1f1);
+    --border: rgba(0,0,0,0.1);
+    --red: #e74c3c;
+    --green: #27ae60;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 15px; }
+  .container { padding: 12px 16px 100px; max-width: 480px; margin: 0 auto; }
+
+  .section { background: var(--secondary); border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+  .section-title { font-size: 12px; font-weight: 600; color: var(--hint); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 10px; }
+
+  .tpl-item { background: var(--bg); border-radius: 10px; padding: 12px; margin-bottom: 8px; border: 1px solid var(--border); }
+  .tpl-item:last-child { margin-bottom: 0; }
+  .tpl-name { font-weight: 600; font-size: 14px; margin-bottom: 4px; }
+  .tpl-text { font-size: 13px; color: var(--hint); white-space: pre-wrap; word-break: break-word; max-height: 60px; overflow: hidden; }
+  .tpl-actions { display: flex; gap: 8px; margin-top: 10px; }
+  .btn-edit { flex: 1; padding: 8px; background: var(--secondary); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-size: 13px; cursor: pointer; font-family: inherit; }
+  .btn-del { padding: 8px 12px; background: none; border: 1px solid var(--border); border-radius: 8px; color: var(--red); font-size: 13px; cursor: pointer; font-family: inherit; }
+  .btn-del:hover { background: rgba(231,76,60,0.08); }
+
+  /* Form */
+  .form-group { margin-bottom: 12px; }
+  label { display: block; font-size: 12px; font-weight: 600; color: var(--hint); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
+  input[type=text], textarea {
+    width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 9px;
+    background: var(--bg); color: var(--text); font-size: 14px; font-family: inherit;
+    outline: none; resize: vertical;
+  }
+  input[type=text]:focus, textarea:focus { border-color: var(--btn); }
+  textarea { min-height: 100px; }
+
+  .btn-primary { width: 100%; padding: 13px; background: var(--btn); color: var(--btn-text); border: none; border-radius: 12px; font-size: 15px; font-weight: 600; cursor: pointer; font-family: inherit; }
+  .btn-primary:active { opacity: 0.85; }
+  .btn-cancel { width: 100%; padding: 13px; background: none; border: 1px solid var(--border); border-radius: 12px; color: var(--hint); font-size: 15px; font-family: inherit; cursor: pointer; margin-top: 8px; }
+
+  .empty { text-align: center; padding: 30px; color: var(--hint); font-size: 14px; }
+
+  #loading { text-align: center; padding: 40px; color: var(--hint); }
+  #error { color: #e53935; text-align: center; padding: 20px; display: none; }
+
+  /* Views */
+  .view { display: none; }
+  .view.active { display: block; }
+</style>
+<link rel="stylesheet" href="/static/ui.css">
+<script src="/static/app.js"></script>
+</head>
+<body data-page="templates" data-title="Шаблоны">
+<main class="app-main">
+<div class="container">
+  <div id="loading">Загружаю шаблоны...</div>
+  <div id="error">Ошибка загрузки. Попробуй снова.</div>
+
+  <!-- List view -->
+  <div id="view-list" class="view">
+    <div class="section">
+      <div class="section-title">Мои шаблоны</div>
+      <div id="tpl-list"></div>
+    </div>
+    <button class="btn-primary" onclick="showCreate()">➕ Новый шаблон</button>
+  </div>
+
+  <!-- Create/Edit view -->
+  <div id="view-form" class="view">
+    <div class="section">
+      <div class="section-title" id="form-title">Новый шаблон</div>
+      <div class="form-group">
+        <label>Название</label>
+        <input type="text" id="f-name" placeholder="Например: Ответ на iPhone">
+      </div>
+      <div class="form-group">
+        <label>Текст шаблона</label>
+        <textarea id="f-text" placeholder="Добрый день! Есть в наличии..."></textarea>
+      </div>
+    </div>
+    <button class="btn-primary" id="form-save-btn" onclick="saveForm()">💾 Сохранить</button>
+    <button class="btn-cancel" onclick="showList()">Отмена</button>
+  </div>
+</div>
+
+</main>
+<script>
+const tg = window.Telegram.WebApp;
+tg.ready();
+tg.expand();
+
+const uid = SB.uid();
+const BASE = location.origin;
+
+let templates = [];
+let editingId = null;
+
+function showView(name) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById('view-' + name).classList.add('active');
+}
+
+function showList() {
+  editingId = null;
+  renderList();
+  showView('list');
+  tg.MainButton.hide();
+}
+
+function showCreate() {
+  editingId = null;
+  document.getElementById('form-title').textContent = 'Новый шаблон';
+  document.getElementById('f-name').value = '';
+  document.getElementById('f-text').value = '';
+  document.getElementById('form-save-btn').textContent = '💾 Сохранить';
+  showView('form');
+}
+
+function showEdit(t) {
+  editingId = t.id;
+  document.getElementById('form-title').textContent = 'Редактировать шаблон';
+  document.getElementById('f-name').value = t.name || '';
+  document.getElementById('f-text').value = t.text || '';
+  document.getElementById('form-save-btn').textContent = '💾 Сохранить изменения';
+  showView('form');
+}
+
+function renderList() {
+  const el = document.getElementById('tpl-list');
+  if (!templates.length) {
+    el.innerHTML = '<div class="empty">Нет шаблонов.<br>Создайте первый!</div>';
+    return;
+  }
+  el.innerHTML = '';
+  [...templates].sort((a, b) => a.name.localeCompare(b.name, 'ru')).forEach(t => {
+    const div = document.createElement('div');
+    div.className = 'tpl-item';
+    div.innerHTML = `
+      <div class="tpl-name">📝 ${escHtml(t.name || t.text.slice(0, 30))}</div>
+      <div class="tpl-text">${escHtml(t.text)}</div>
+      <div class="tpl-actions">
+        <button class="btn-edit" data-id="${t.id}">✏️ Редактировать</button>
+        <button class="btn-del" data-id="${t.id}">🗑</button>
+      </div>`;
+    div.querySelector('.btn-edit').addEventListener('click', () => showEdit(t));
+    div.querySelector('.btn-del').addEventListener('click', () => deleteTpl(t.id));
+    el.appendChild(div);
+  });
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+async function saveForm() {
+  const name = document.getElementById('f-name').value.trim();
+  const text = document.getElementById('f-text').value.trim();
+  if (!text) { tg.showAlert('Введите текст шаблона'); return; }
+  try {
+    if (editingId) {
+      await fetch(`${BASE}/api/templates/update`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ user_id: uid, id: editingId, name: name || text.slice(0,30), text }),
+      });
+      const idx = templates.findIndex(t => t.id === editingId);
+      if (idx >= 0) { templates[idx].name = name || text.slice(0,30); templates[idx].text = text; }
+    } else {
+      const resp = await fetch(`${BASE}/api/templates/add`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ user_id: uid, name: name || text.slice(0,30), text }),
+      });
+      const r = await resp.json();
+      templates.unshift({ id: r.id, name: name || text.slice(0,30), text });
+    }
+    showList();
+  } catch (e) {
+    tg.showAlert('❌ Ошибка сохранения');
+  }
+}
+
+async function deleteTpl(id) {
+  tg.showConfirm('Удалить шаблон?', async (ok) => {
+    if (!ok) return;
+    try {
+      await fetch(`${BASE}/api/templates/${id}?user_id=${uid}`, { method: 'DELETE' });
+      templates = templates.filter(t => t.id !== id);
+      renderList();
+    } catch (e) {
+      tg.showAlert('❌ Ошибка удаления');
+    }
+  });
+}
+
+async function loadData() {
+  try {
+    const res = await fetch(`${BASE}/api/templates/${uid}`);
+    templates = await res.json();
+    document.getElementById('loading').style.display = 'none';
+    showList();
+  } catch (e) {
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('error').style.display = 'block';
+  }
+}
+
+loadData();
+</script>
+</body>
+</html>

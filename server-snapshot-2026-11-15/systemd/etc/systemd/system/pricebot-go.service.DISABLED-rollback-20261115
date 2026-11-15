@@ -1,0 +1,16 @@
+[Unit]
+Description=PriceBot Go (@verandaby_bot)
+After=network.target postgresql.service
+
+[Service]
+EnvironmentFile=/etc/sellbuy/pricebot.env
+EnvironmentFile=/etc/sellbuy/go.env
+Type=simple
+User=ubuntu
+WorkingDirectory=/opt/sellbuy/pricebot
+ExecStart=/opt/sellbuy/pricebot/pricebot
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

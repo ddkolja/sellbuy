@@ -1,0 +1,11 @@
+[Unit]
+Description=Проверка восстановления из бэкапа SellBuyBot (drill)
+Documentation=file:///usr/local/bin/sellbuy-restore-drill.sh
+
+[Service]
+Type=oneshot
+Nice=10
+IOSchedulingClass=idle
+UMask=0077
+EnvironmentFile=-/etc/sellbuy/backup.env
+ExecStart=/usr/local/bin/sellbuy-restore-drill.sh

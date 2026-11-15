@@ -1,0 +1,4879 @@
+{
+ "source": "https://api.appledb.dev/device/main.json",
+ "devices": [
+  {
+   "norm": "airpods",
+   "name": "AirPods (Left, 1st generation)",
+   "type": "AirPods",
+   "released": "2016-12-19",
+   "colors": [
+    "White"
+   ],
+   "models": [
+    "A1523",
+    "A1722",
+    "A2031",
+    "A2032",
+    "A2564",
+    "A2565"
+   ]
+  },
+  {
+   "norm": "airpods 4",
+   "name": "AirPods 4 (Left)",
+   "type": "AirPods",
+   "released": "2024-09-20",
+   "colors": [
+    "White"
+   ],
+   "models": [
+    "A3050",
+    "A3053",
+    "A3054"
+   ]
+  },
+  {
+   "norm": "airpods 4 with active noise cancellation",
+   "name": "AirPods 4 with Active Noise Cancellation (Left)",
+   "type": "AirPods",
+   "released": "2024-09-20",
+   "colors": [
+    "White"
+   ],
+   "models": [
+    "A3055",
+    "A3056",
+    "A3057"
+   ]
+  },
+  {
+   "norm": "airpods max",
+   "name": "AirPods Max",
+   "type": "AirPods",
+   "released": "2020-12-15",
+   "colors": [
+    "Green",
+    "Pink",
+    "Silver",
+    "Sky Blue",
+    "Space Gray"
+   ],
+   "models": [
+    "A2096"
+   ]
+  },
+  {
+   "norm": "airpods max 2",
+   "name": "AirPods Max 2",
+   "type": "AirPods",
+   "released": "2026-04-01",
+   "colors": [
+    "Blue",
+    "Midnight",
+    "Orange",
+    "Purple",
+    "Starlight"
+   ],
+   "models": [
+    "A3454"
+   ]
+  },
+  {
+   "norm": "airpods max with usb-c",
+   "name": "AirPods Max with USB-C",
+   "type": "AirPods",
+   "released": "2024-09-20",
+   "colors": [
+    "Blue",
+    "Midnight",
+    "Orange",
+    "Purple",
+    "Starlight"
+   ],
+   "models": [
+    "A3184"
+   ]
+  },
+  {
+   "norm": "airpods pro",
+   "name": "AirPods Pro (Left, 1st generation)",
+   "type": "AirPods",
+   "released": "2019-10-30",
+   "colors": [
+    "White"
+   ],
+   "models": [
+    "A2083",
+    "A2084",
+    "A2190",
+    "A2618",
+    "A2619",
+    "A2698",
+    "A2699",
+    "A2931",
+    "A3047",
+    "A3048",
+    "A3049"
+   ]
+  },
+  {
+   "norm": "airpods pro 3",
+   "name": "AirPods Pro 3 (Left)",
+   "type": "AirPods",
+   "released": "2025-09-19",
+   "colors": [
+    "White"
+   ],
+   "models": [
+    "A3063",
+    "A3064",
+    "A3065"
+   ]
+  },
+  {
+   "norm": "airtag",
+   "name": "AirTag",
+   "type": "AirTag",
+   "released": "2021-04-30",
+   "colors": [],
+   "models": [
+    "A2187"
+   ]
+  },
+  {
+   "norm": "airtag 2",
+   "name": "AirTag (2nd generation)",
+   "type": "AirTag",
+   "released": "2026-01-28",
+   "colors": [],
+   "models": [
+    "A2937"
+   ]
+  },
+  {
+   "norm": "apple pencil 1",
+   "name": "Apple Pencil (1st generation)",
+   "type": "Apple Pencil",
+   "released": "2015-11-11",
+   "colors": [],
+   "models": [
+    "A1603"
+   ]
+  },
+  {
+   "norm": "apple pencil 2",
+   "name": "Apple Pencil (2nd generation)",
+   "type": "Apple Pencil",
+   "released": "2018-11-07",
+   "colors": [],
+   "models": [
+    "A2051"
+   ]
+  },
+  {
+   "norm": "apple pencil pro",
+   "name": "Apple Pencil Pro",
+   "type": "Apple Pencil",
+   "released": "2024-05-15",
+   "colors": [],
+   "models": [
+    "A2538"
+   ]
+  },
+  {
+   "norm": "apple pencil usb-c",
+   "name": "Apple Pencil (USB-C)",
+   "type": "Apple Pencil",
+   "released": "2023-11-03",
+   "colors": [],
+   "models": [
+    "A3085"
+   ]
+  },
+  {
+   "norm": "apple tv 4k 1",
+   "name": "Apple TV 4K (1st generation)",
+   "type": "Apple TV",
+   "released": "2017-09-22",
+   "colors": [
+    "Black"
+   ],
+   "models": [
+    "A1842"
+   ]
+  },
+  {
+   "norm": "apple tv 4k 2",
+   "name": "Apple TV 4K (2nd generation)",
+   "type": "Apple TV",
+   "released": "2021-05-21",
+   "colors": [
+    "Black"
+   ],
+   "models": [
+    "A2169"
+   ]
+  },
+  {
+   "norm": "apple tv 4k 3",
+   "name": "Apple TV 4K (3rd generation) Wi-Fi",
+   "type": "Apple TV",
+   "released": "2022-11-04",
+   "colors": [
+    "Black"
+   ],
+   "models": [
+    "A2737"
+   ]
+  },
+  {
+   "norm": "apple tv 4k 3 ethernet",
+   "name": "Apple TV 4K (3rd generation) Wi-Fi + Ethernet",
+   "type": "Apple TV",
+   "released": "2022-11-04",
+   "colors": [
+    "Black"
+   ],
+   "models": [
+    "A2843"
+   ]
+  },
+  {
+   "norm": "apple tv hd 4",
+   "name": "Apple TV HD (4th generation)",
+   "type": "Apple TV",
+   "released": "2015-10-30",
+   "colors": [
+    "Black"
+   ],
+   "models": [
+    "A1625"
+   ]
+  },
+  {
+   "norm": "apple watch 1 38mm",
+   "name": "Apple Watch (1st generation) (38mm)",
+   "type": "Apple Watch",
+   "released": "2015-04-24",
+   "colors": [
+    "Gold",
+    "Gold - Rose Gold",
+    "Gold - Yellow Gold",
+    "Rose Gold",
+    "Silver",
+    "Space Gray",
+    "Stainless Steel - Silver",
+    "Stainless Steel - Space Black"
+   ],
+   "models": [
+    "A1553"
+   ]
+  },
+  {
+   "norm": "apple watch 1 42mm",
+   "name": "Apple Watch (1st generation) (42mm)",
+   "type": "Apple Watch",
+   "released": "2015-04-24",
+   "colors": [
+    "Gold",
+    "Gold - Rose Gold",
+    "Gold - Yellow Gold",
+    "Rose Gold",
+    "Silver",
+    "Space Gray",
+    "Stainless Steel - Silver",
+    "Stainless Steel - Space Black"
+   ],
+   "models": [
+    "A1554"
+   ]
+  },
+  {
+   "norm": "apple watch 1 42mm store display model",
+   "name": "Apple Watch (1st generation) (42mm) (Store Display Model)",
+   "type": "Apple Watch",
+   "released": "2015-04-24",
+   "colors": [],
+   "models": [
+    "A1638"
+   ]
+  },
+  {
+   "norm": "apple watch se 1 40mm",
+   "name": "Apple Watch SE (1st generation, GPS, 40mm)",
+   "type": "Apple Watch",
+   "released": "2020-09-18",
+   "colors": [
+    "Gold",
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A2351"
+   ]
+  },
+  {
+   "norm": "apple watch se 1 44mm",
+   "name": "Apple Watch SE (1st generation, GPS, 44mm)",
+   "type": "Apple Watch",
+   "released": "2020-09-18",
+   "colors": [
+    "Gold",
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A2352",
+    "A2353",
+    "A2354",
+    "A2355",
+    "A2356"
+   ]
+  },
+  {
+   "norm": "apple watch se 2 40mm",
+   "name": "Apple Watch SE (2nd generation, GPS, 40mm)",
+   "type": "Apple Watch",
+   "released": "2022-09-16",
+   "colors": [
+    "Midnight",
+    "Silver",
+    "Starlight"
+   ],
+   "models": [
+    "A2722",
+    "A2725",
+    "A2726",
+    "A2855"
+   ]
+  },
+  {
+   "norm": "apple watch se 2 44mm",
+   "name": "Apple Watch SE (2nd generation, GPS, 44mm)",
+   "type": "Apple Watch",
+   "released": "2022-09-16",
+   "colors": [
+    "Midnight",
+    "Silver",
+    "Starlight"
+   ],
+   "models": [
+    "A2723",
+    "A2724",
+    "A2727",
+    "A2856"
+   ]
+  },
+  {
+   "norm": "apple watch se 3 40mm",
+   "name": "Apple Watch SE 3 (GPS, 40mm)",
+   "type": "Apple Watch",
+   "released": "2025-09-19",
+   "colors": [
+    "Midnight",
+    "Starlight"
+   ],
+   "models": [
+    "A3324",
+    "A3326",
+    "A3327",
+    "A3391"
+   ]
+  },
+  {
+   "norm": "apple watch se 3 44mm",
+   "name": "Apple Watch SE 3 (GPS, 44mm)",
+   "type": "Apple Watch",
+   "released": "2025-09-19",
+   "colors": [
+    "Midnight",
+    "Starlight"
+   ],
+   "models": [
+    "A3325",
+    "A3328",
+    "A3329",
+    "A3392"
+   ]
+  },
+  {
+   "norm": "apple watch series 1 38mm",
+   "name": "Apple Watch Series 1 (38mm)",
+   "type": "Apple Watch",
+   "released": "2016-09-16",
+   "colors": [
+    "Gold",
+    "Rose Gold",
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A1802"
+   ]
+  },
+  {
+   "norm": "apple watch series 1 42mm",
+   "name": "Apple Watch Series 1 (42mm)",
+   "type": "Apple Watch",
+   "released": "2016-09-16",
+   "colors": [
+    "Gold",
+    "Rose Gold",
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A1803"
+   ]
+  },
+  {
+   "norm": "apple watch series 10 42mm",
+   "name": "Apple Watch Series 10 (GPS + Cellular, 42mm)",
+   "type": "Apple Watch",
+   "released": "2024-09-20",
+   "colors": [
+    "Jet Black",
+    "Rose Gold",
+    "Silver",
+    "Titanium - Gold",
+    "Titanium - Natural",
+    "Titanium - Slate"
+   ],
+   "models": [
+    "A2997",
+    "A2998",
+    "A3001",
+    "A3002"
+   ]
+  },
+  {
+   "norm": "apple watch series 10 46mm",
+   "name": "Apple Watch Series 10 (GPS + Cellular, 46mm)",
+   "type": "Apple Watch",
+   "released": "2024-09-20",
+   "colors": [
+    "Jet Black",
+    "Rose Gold",
+    "Silver",
+    "Titanium - Gold",
+    "Titanium - Natural",
+    "Titanium - Slate"
+   ],
+   "models": [
+    "A2999",
+    "A3000",
+    "A3003",
+    "A3206"
+   ]
+  },
+  {
+   "norm": "apple watch series 11 42mm",
+   "name": "Apple Watch Series 11 (GPS, 42mm)",
+   "type": "Apple Watch",
+   "released": "2025-09-19",
+   "colors": [
+    "Jet Black",
+    "Rose Gold",
+    "Silver",
+    "Space Gray",
+    "Titanium - Gold",
+    "Titanium - Natural",
+    "Titanium - Silver",
+    "Titanium - Slate"
+   ],
+   "models": [
+    "A3331",
+    "A3335",
+    "A3450",
+    "A3452"
+   ]
+  },
+  {
+   "norm": "apple watch series 11 46mm",
+   "name": "Apple Watch Series 11 (GPS, 46mm)",
+   "type": "Apple Watch",
+   "released": "2025-09-19",
+   "colors": [
+    "Jet Black",
+    "Rose Gold",
+    "Silver",
+    "Space Gray",
+    "Titanium - Gold",
+    "Titanium - Natural",
+    "Titanium - Silver",
+    "Titanium - Slate"
+   ],
+   "models": [
+    "A3333",
+    "A3337",
+    "A3451",
+    "A3453"
+   ]
+  },
+  {
+   "norm": "apple watch series 2 38mm",
+   "name": "Apple Watch Series 2 (38mm)",
+   "type": "Apple Watch",
+   "released": "2016-09-16",
+   "colors": [
+    "Ceramic - White",
+    "Gold",
+    "Rose Gold",
+    "Silver",
+    "Space Gray",
+    "Stainless Steel - Silver",
+    "Stainless Steel - Space Black"
+   ],
+   "models": [
+    "A1757",
+    "A1816"
+   ]
+  },
+  {
+   "norm": "apple watch series 2 42mm",
+   "name": "Apple Watch Series 2 (42mm)",
+   "type": "Apple Watch",
+   "released": "2016-09-16",
+   "colors": [
+    "Ceramic - White",
+    "Gold",
+    "Rose Gold",
+    "Silver",
+    "Space Gray",
+    "Stainless Steel - Silver",
+    "Stainless Steel - Space Black"
+   ],
+   "models": [
+    "A1758",
+    "A1817"
+   ]
+  },
+  {
+   "norm": "apple watch series 3 38mm",
+   "name": "Apple Watch Series 3 (GPS + Cellular, 38mm)",
+   "type": "Apple Watch",
+   "released": "2017-09-22",
+   "colors": [
+    "Ceramic - Gray",
+    "Ceramic - White",
+    "Gold",
+    "Silver",
+    "Space Gray",
+    "Stainless Steel - Silver",
+    "Stainless Steel - Space Black"
+   ],
+   "models": [
+    "A1858",
+    "A1860",
+    "A1889",
+    "A1890",
+    "A1957",
+    "A1959",
+    "A1969",
+    "A1970"
+   ]
+  },
+  {
+   "norm": "apple watch series 3 42mm",
+   "name": "Apple Watch Series 3 (GPS + Cellular, 42mm)",
+   "type": "Apple Watch",
+   "released": "2017-09-22",
+   "colors": [
+    "Ceramic - Gray",
+    "Ceramic - White",
+    "Gold",
+    "Silver",
+    "Space Gray",
+    "Stainless Steel - Silver",
+    "Stainless Steel - Space Black"
+   ],
+   "models": [
+    "A1859",
+    "A1861",
+    "A1891",
+    "A1892",
+    "A1958",
+    "A1960",
+    "A1972",
+    "A1973"
+   ]
+  },
+  {
+   "norm": "apple watch series 4 40mm",
+   "name": "Apple Watch Series 4 (GPS, 40mm)",
+   "type": "Apple Watch",
+   "released": "2018-09-21",
+   "colors": [
+    "Gold",
+    "Silver",
+    "Space Gray",
+    "Stainless Steel - Gold",
+    "Stainless Steel - Silver",
+    "Stainless Steel - Space Black"
+   ],
+   "models": [
+    "A1975",
+    "A1977",
+    "A2007"
+   ]
+  },
+  {
+   "norm": "apple watch series 4 44mm",
+   "name": "Apple Watch Series 4 (GPS, 44mm)",
+   "type": "Apple Watch",
+   "released": "2018-09-21",
+   "colors": [
+    "Gold",
+    "Silver",
+    "Space Gray",
+    "Stainless Steel - Gold",
+    "Stainless Steel - Silver",
+    "Stainless Steel - Space Black"
+   ],
+   "models": [
+    "A1976",
+    "A1978",
+    "A2008"
+   ]
+  },
+  {
+   "norm": "apple watch series 5 40mm",
+   "name": "Apple Watch Series 5 (GPS, 40mm)",
+   "type": "Apple Watch",
+   "released": "2019-09-20",
+   "colors": [
+    "Ceramic - White",
+    "Gold",
+    "Silver",
+    "Space Gray",
+    "Stainless Steel - Gold",
+    "Stainless Steel - Silver",
+    "Stainless Steel - Space Black",
+    "Titanium",
+    "Titanium - Space Black"
+   ],
+   "models": [
+    "A2092",
+    "A2094",
+    "A2156"
+   ]
+  },
+  {
+   "norm": "apple watch series 5 44mm",
+   "name": "Apple Watch Series 5 (GPS, 44mm)",
+   "type": "Apple Watch",
+   "released": "2019-09-20",
+   "colors": [
+    "Ceramic - White",
+    "Gold",
+    "Silver",
+    "Space Gray",
+    "Stainless Steel - Gold",
+    "Stainless Steel - Silver",
+    "Stainless Steel - Space Black",
+    "Titanium",
+    "Titanium - Space Black"
+   ],
+   "models": [
+    "A2093",
+    "A2095",
+    "A2157"
+   ]
+  },
+  {
+   "norm": "apple watch series 6 40mm",
+   "name": "Apple Watch Series 6 (GPS, 40mm)",
+   "type": "Apple Watch",
+   "released": "2020-09-18",
+   "colors": [
+    "(PRODUCT)RED",
+    "Blue",
+    "Gold",
+    "Silver",
+    "Space Gray",
+    "Stainless Steel - Gold",
+    "Stainless Steel - Graphite",
+    "Stainless Steel - Silver",
+    "Stainless Steel - Space Black",
+    "Titanium",
+    "Titanium - Space Black"
+   ],
+   "models": [
+    "A2291",
+    "A2293",
+    "A2375"
+   ]
+  },
+  {
+   "norm": "apple watch series 6 44mm",
+   "name": "Apple Watch Series 6 (GPS, 44mm)",
+   "type": "Apple Watch",
+   "released": "2020-09-18",
+   "colors": [
+    "(PRODUCT)RED",
+    "Blue",
+    "Gold",
+    "Silver",
+    "Space Gray",
+    "Stainless Steel - Gold",
+    "Stainless Steel - Graphite",
+    "Stainless Steel - Silver",
+    "Stainless Steel - Space Black",
+    "Titanium",
+    "Titanium - Space Black"
+   ],
+   "models": [
+    "A2292",
+    "A2294",
+    "A2376"
+   ]
+  },
+  {
+   "norm": "apple watch series 7 41mm",
+   "name": "Apple Watch Series 7 (GPS, 41mm)",
+   "type": "Apple Watch",
+   "released": "2021-10-15",
+   "colors": [
+    "(PRODUCT)RED",
+    "Blue",
+    "Green",
+    "Midnight",
+    "Stainless Steel - Gold",
+    "Stainless Steel - Graphite",
+    "Stainless Steel - Silver",
+    "Stainless Steel - Space Black",
+    "Starlight",
+    "Titanium",
+    "Titanium - Space Black"
+   ],
+   "models": [
+    "A2473",
+    "A2475",
+    "A2476"
+   ]
+  },
+  {
+   "norm": "apple watch series 7 45mm",
+   "name": "Apple Watch Series 7 (GPS, 45mm)",
+   "type": "Apple Watch",
+   "released": "2021-10-15",
+   "colors": [
+    "(PRODUCT)RED",
+    "Blue",
+    "Green",
+    "Midnight",
+    "Stainless Steel - Gold",
+    "Stainless Steel - Graphite",
+    "Stainless Steel - Silver",
+    "Stainless Steel - Space Black",
+    "Starlight",
+    "Titanium",
+    "Titanium - Space Black"
+   ],
+   "models": [
+    "A2474",
+    "A2477",
+    "A2478"
+   ]
+  },
+  {
+   "norm": "apple watch series 8 41mm",
+   "name": "Apple Watch Series 8 (GPS, 41mm)",
+   "type": "Apple Watch",
+   "released": "2022-09-16",
+   "colors": [
+    "(PRODUCT)RED",
+    "Midnight",
+    "Silver",
+    "Stainless Steel - Gold",
+    "Stainless Steel - Graphite",
+    "Stainless Steel - Silver",
+    "Stainless Steel - Space Black",
+    "Starlight"
+   ],
+   "models": [
+    "A2770",
+    "A2772",
+    "A2773",
+    "A2857"
+   ]
+  },
+  {
+   "norm": "apple watch series 8 45mm",
+   "name": "Apple Watch Series 8 (GPS, 45mm)",
+   "type": "Apple Watch",
+   "released": "2022-09-16",
+   "colors": [
+    "(PRODUCT)RED",
+    "Midnight",
+    "Silver",
+    "Stainless Steel - Gold",
+    "Stainless Steel - Graphite",
+    "Stainless Steel - Silver",
+    "Stainless Steel - Space Black",
+    "Starlight"
+   ],
+   "models": [
+    "A2771",
+    "A2774",
+    "A2775",
+    "A2858"
+   ]
+  },
+  {
+   "norm": "apple watch series 9 41mm",
+   "name": "Apple Watch Series 9 (GPS, 41mm)",
+   "type": "Apple Watch",
+   "released": "2023-09-22",
+   "colors": [
+    "(PRODUCT)RED",
+    "Midnight",
+    "Pink",
+    "Silver",
+    "Stainless Steel - Gold",
+    "Stainless Steel - Graphite",
+    "Stainless Steel - Silver",
+    "Starlight"
+   ],
+   "models": [
+    "A2978",
+    "A2982",
+    "A2983"
+   ]
+  },
+  {
+   "norm": "apple watch series 9 45mm",
+   "name": "Apple Watch Series 9 (GPS, 45mm)",
+   "type": "Apple Watch",
+   "released": "2023-09-22",
+   "colors": [
+    "(PRODUCT)RED",
+    "Midnight",
+    "Pink",
+    "Silver",
+    "Stainless Steel - Gold",
+    "Stainless Steel - Graphite",
+    "Stainless Steel - Silver",
+    "Starlight"
+   ],
+   "models": [
+    "A2980",
+    "A2984",
+    "A2985"
+   ]
+  },
+  {
+   "norm": "apple watch ultra",
+   "name": "Apple Watch Ultra",
+   "type": "Apple Watch",
+   "released": "2022-09-23",
+   "colors": [
+    "Titanium - Natural"
+   ],
+   "models": [
+    "A2622",
+    "A2684",
+    "A2859"
+   ]
+  },
+  {
+   "norm": "apple watch ultra 2",
+   "name": "Apple Watch Ultra 2",
+   "type": "Apple Watch",
+   "released": "2023-09-22",
+   "colors": [
+    "Titanium - Black",
+    "Titanium - Natural"
+   ],
+   "models": [
+    "A2986",
+    "A2987"
+   ]
+  },
+  {
+   "norm": "apple watch ultra 3",
+   "name": "Apple Watch Ultra 3",
+   "type": "Apple Watch",
+   "released": "2025-09-19",
+   "colors": [
+    "Titanium - Black",
+    "Titanium - Natural"
+   ],
+   "models": [
+    "A3281",
+    "A3282"
+   ]
+  },
+  {
+   "norm": "beatbox portable 2",
+   "name": "Beatbox Portable (2nd generation)",
+   "type": "Beats Speakers",
+   "released": "",
+   "colors": [],
+   "models": []
+  },
+  {
+   "norm": "beatbox portable 3",
+   "name": "Beatbox Portable (3rd generation)",
+   "type": "Beats Speakers",
+   "released": "",
+   "colors": [],
+   "models": []
+  },
+  {
+   "norm": "beats ep",
+   "name": "Beats EP",
+   "type": "Beats Headphones",
+   "released": "2016-09-07",
+   "colors": [],
+   "models": [
+    "A1746"
+   ]
+  },
+  {
+   "norm": "beats fit pro",
+   "name": "Beats Fit Pro Charging Case",
+   "type": "Beats Earbuds",
+   "released": "2021-11-05",
+   "colors": [
+    "Alo Edition - Reflective Black",
+    "Beats Black",
+    "Beats White",
+    "Coral Pink",
+    "Kim K Edition - Dune",
+    "Kim K Edition - Earth",
+    "Kim K Edition - Moon",
+    "Sage Gray",
+    "Stone Purple",
+    "Tidal Blue",
+    "Volt Yellow",
+    "fragment design Edition - Ink Black",
+    "fragment design Edition - Pure White"
+   ],
+   "models": [
+    "A2576",
+    "A2577",
+    "A2578"
+   ]
+  },
+  {
+   "norm": "beats flex",
+   "name": "Beats Flex",
+   "type": "Beats Earbuds",
+   "released": "2020-10-21",
+   "colors": [
+    "Black",
+    "Flame Blue",
+    "Girls Don't Cry Edition",
+    "Smoke Gray",
+    "Wacko Maria Edition - Leopard",
+    "Yuzu Yellow",
+    "fragment design Edition - fragment design Black"
+   ],
+   "models": [
+    "A2295"
+   ]
+  },
+  {
+   "norm": "beats pill",
+   "name": "Beats Pill+",
+   "type": "Beats Speakers",
+   "released": "2015-10-26",
+   "colors": [],
+   "models": [
+    "A1680"
+   ]
+  },
+  {
+   "norm": "beats pill 2 barry mcgee edition",
+   "name": "Beats Pill (2nd generation) Barry McGee",
+   "type": "Beats Speakers",
+   "released": "2015-02-13",
+   "colors": [],
+   "models": [
+    "B0513"
+   ]
+  },
+  {
+   "norm": "beats pill 2 gloss gold edition",
+   "name": "Beats Pill (2nd generation) Gloss Gold",
+   "type": "Beats Speakers",
+   "released": "2015-01-13",
+   "colors": [],
+   "models": [
+    "B0513"
+   ]
+  },
+  {
+   "norm": "beats pill 2 mcm edition",
+   "name": "Beats Pill (2nd generation) MCM",
+   "type": "Beats Speakers",
+   "released": "2015-06-01",
+   "colors": [],
+   "models": [
+    "B0513"
+   ]
+  },
+  {
+   "norm": "beats pill 3",
+   "name": "Beats Pill (3rd generation)",
+   "type": "Beats Speakers",
+   "released": "2024-06-27",
+   "colors": [
+    "Blush Pink",
+    "Blush Pink - Madhappy Edition",
+    "Champagne Gold",
+    "Kiko Kostadinov Edition",
+    "Kim K Edition - Dark Gray",
+    "Kim K Edition - Light Gray",
+    "Matte Black",
+    "Navy Blue",
+    "Navy Blue - Madhappy Edition",
+    "Statement Red"
+   ],
+   "models": [
+    "A3211"
+   ]
+  },
+  {
+   "norm": "beats pill devin booker edition",
+   "name": "Beats Pill+ Devin Booker",
+   "type": "Beats Speakers",
+   "released": "2022-08-01",
+   "colors": [],
+   "models": [
+    "A1680"
+   ]
+  },
+  {
+   "norm": "beats pill faze clan edition",
+   "name": "Beats Pill+ FaZe Clan",
+   "type": "Beats Speakers",
+   "released": "2020-05-31",
+   "colors": [],
+   "models": [
+    "A1680"
+   ]
+  },
+  {
+   "norm": "beats pill field trip recordings edition",
+   "name": "Beats Pill+ Field Trip Recordings",
+   "type": "Beats Speakers",
+   "released": "2022-06-09",
+   "colors": [],
+   "models": [
+    "A1680"
+   ]
+  },
+  {
+   "norm": "beats pill kar audio system edition",
+   "name": "Beats Pill+ KAR AUDIO SYSTEM",
+   "type": "Beats Speakers",
+   "released": "2021-06-26",
+   "colors": [],
+   "models": [
+    "A1680"
+   ]
+  },
+  {
+   "norm": "beats pill kith edition",
+   "name": "Beats Pill+ KITH",
+   "type": "Beats Speakers",
+   "released": "2016-06-12",
+   "colors": [],
+   "models": [
+    "A1680"
+   ]
+  },
+  {
+   "norm": "beats pill madhappy edition",
+   "name": "Beats Pill+ Madhappy",
+   "type": "Beats Speakers",
+   "released": "2022-06-20",
+   "colors": [],
+   "models": [
+    "A1680"
+   ]
+  },
+  {
+   "norm": "beats pill quai 54 edition",
+   "name": "Beats Pill+ Quai 54",
+   "type": "Beats Speakers",
+   "released": "2019-06-23",
+   "colors": [],
+   "models": [
+    "A1680"
+   ]
+  },
+  {
+   "norm": "beats pill se",
+   "name": "Beats Pill SE",
+   "type": "Beats Speakers",
+   "released": "",
+   "colors": [],
+   "models": []
+  },
+  {
+   "norm": "beats pill stüssy edition",
+   "name": "Beats Pill+ Stüssy",
+   "type": "Beats Speakers",
+   "released": "2022-03-04",
+   "colors": [],
+   "models": [
+    "A1680"
+   ]
+  },
+  {
+   "norm": "beats pill the malbons edition",
+   "name": "Beats Pill+ The Malbons",
+   "type": "Beats Speakers",
+   "released": "2020-11-12",
+   "colors": [],
+   "models": [
+    "A1680"
+   ]
+  },
+  {
+   "norm": "beats pill undefeated edition",
+   "name": "Beats Pill+ UNDEFEATED",
+   "type": "Beats Speakers",
+   "released": "2018-09-19",
+   "colors": [],
+   "models": [
+    "A1680"
+   ]
+  },
+  {
+   "norm": "beats solo 4",
+   "name": "Beats Solo 4",
+   "type": "Beats Headphones",
+   "released": "2024-05-02",
+   "colors": [],
+   "models": [
+    "A3140"
+   ]
+  },
+  {
+   "norm": "beats solo 4 - jennie",
+   "name": "Beats Solo 4 - JENNIE",
+   "type": "Beats Headphones",
+   "released": "2025-09-05",
+   "colors": [
+    "Onyx Black",
+    "Ruby Red"
+   ],
+   "models": [
+    "A3140"
+   ]
+  },
+  {
+   "norm": "beats solo 4 minecraft edition",
+   "name": "Beats Solo 4 Minecraft",
+   "type": "Beats Headphones",
+   "released": "2024-07-18",
+   "colors": [],
+   "models": [
+    "A3140"
+   ]
+  },
+  {
+   "norm": "beats solo 4 sandy liang edition",
+   "name": "Beats Solo 4 Sandy Liang",
+   "type": "Beats Headphones",
+   "released": "2025-03-04",
+   "colors": [],
+   "models": [
+    "A3140"
+   ]
+  },
+  {
+   "norm": "beats solo buds",
+   "name": "Beats Solo Buds Charging Case",
+   "type": "Beats Earbuds",
+   "released": "2024-06-20",
+   "colors": [
+    "Arctic Purple",
+    "Festive Special Edition",
+    "Matte Black",
+    "Orange",
+    "Storm Gray",
+    "Transparent Red"
+   ],
+   "models": [
+    "A3150",
+    "A3151",
+    "A3152",
+    "A3153"
+   ]
+  },
+  {
+   "norm": "beats solo pro",
+   "name": "Beats Solo Pro",
+   "type": "Beats Headphones",
+   "released": "2019-10-15",
+   "colors": [],
+   "models": [
+    "A1881"
+   ]
+  },
+  {
+   "norm": "beats solo pro eastside golf edition",
+   "name": "Beats Solo Pro Eastside Golf",
+   "type": "Beats Headphones",
+   "released": "2022-02-28",
+   "colors": [],
+   "models": [
+    "A1881"
+   ]
+  },
+  {
+   "norm": "beats solo pro verdy edition",
+   "name": "Beats Solo Pro Verdy",
+   "type": "Beats Headphones",
+   "released": "2020-12-19",
+   "colors": [],
+   "models": [
+    "A1881"
+   ]
+  },
+  {
+   "norm": "beats solo² wireless mlb all-star edition",
+   "name": "Beats Solo² Wireless MLB All-Star",
+   "type": "Beats Headphones",
+   "released": "2016-06-27",
+   "colors": [],
+   "models": [
+    "B0534"
+   ]
+  },
+  {
+   "norm": "beats solo² wireless year of the monkey edition",
+   "name": "Beats Solo² Wireless Year of the Monkey",
+   "type": "Beats Headphones",
+   "released": "2015-12-30",
+   "colors": [],
+   "models": [
+    "B0534"
+   ]
+  },
+  {
+   "norm": "beats solo³ nayva club collection",
+   "name": "Beats Solo³ NAYVA Club Collection",
+   "type": "Beats Headphones",
+   "released": "2019-06-12",
+   "colors": [],
+   "models": [
+    "A1796"
+   ]
+  },
+  {
+   "norm": "beats solo³ wireless",
+   "name": "Beats Solo³ Wireless",
+   "type": "Beats Headphones",
+   "released": "2016-09-07",
+   "colors": [],
+   "models": [
+    "A1796"
+   ]
+  },
+  {
+   "norm": "beats solo³ wireless line friends edition",
+   "name": "Beats Solo³ Wireless LINE Friends",
+   "type": "Beats Headphones",
+   "released": "2017-08-03",
+   "colors": [],
+   "models": [
+    "A1796"
+   ]
+  },
+  {
+   "norm": "beats solo³ wireless mickey's 90 anniversary edition",
+   "name": "Beats Solo³ Wireless Mickey's 90th Anniversary",
+   "type": "Beats Headphones",
+   "released": "2018-11-11",
+   "colors": [],
+   "models": [
+    "A1796"
+   ]
+  },
+  {
+   "norm": "beats solo³ wireless mowalola edition",
+   "name": "Beats Solo³ Wireless Mowalola",
+   "type": "Beats Headphones",
+   "released": "2023-09-21",
+   "colors": [],
+   "models": [
+    "A1796"
+   ]
+  },
+  {
+   "norm": "beats solo³ wireless new year special edition",
+   "name": "Beats Solo³ Wireless New Year Special",
+   "type": "Beats Headphones",
+   "released": "2019-01-04",
+   "colors": [],
+   "models": [
+    "A1796"
+   ]
+  },
+  {
+   "norm": "beats solo³ wireless third man records edition",
+   "name": "Beats Solo³ Wireless Third Man Records",
+   "type": "Beats Headphones",
+   "released": "2017-11-24",
+   "colors": [],
+   "models": [
+    "A1796"
+   ]
+  },
+  {
+   "norm": "beats studio 1 pigalle edition",
+   "name": "Beats Studio (1st generation) Pigalle",
+   "type": "Beats Headphones",
+   "released": "2015-12-11",
+   "colors": [],
+   "models": []
+  },
+  {
+   "norm": "beats studio 1 red sox edition",
+   "name": "Beats Studio (1st generation) Red Sox",
+   "type": "Beats Headphones",
+   "released": "",
+   "colors": [],
+   "models": []
+  },
+  {
+   "norm": "beats studio buds",
+   "name": "Beats Studio Buds Charging Case",
+   "type": "Beats Earbuds",
+   "released": "2021-06-24",
+   "colors": [
+    "Beats Red",
+    "Black",
+    "Black / Gold",
+    "Daily Paper Edition",
+    "FUTURA Edition",
+    "Ivory",
+    "Moon Grey",
+    "NICKMERCS Edition",
+    "Ocean Blue",
+    "Olive & June Edition - Cosmic Pink",
+    "Olive & June Edition - Cosmic Silver",
+    "Sunset Pink",
+    "Transparent",
+    "Union Edition",
+    "White",
+    "Year Of The Tiger Edition"
+   ],
+   "models": [
+    "A2512",
+    "A2513",
+    "A2514",
+    "A2870",
+    "A2871",
+    "A2872",
+    "A2952"
+   ]
+  },
+  {
+   "norm": "beats studio pro",
+   "name": "Beats Studio Pro",
+   "type": "Beats Headphones",
+   "released": "2023-07-20",
+   "colors": [],
+   "models": [
+    "A2924"
+   ]
+  },
+  {
+   "norm": "beats studio pro atlanta united fc edition",
+   "name": "Beats Studio Pro Atlanta United FC",
+   "type": "Beats Headphones",
+   "released": "2024-02-19",
+   "colors": [],
+   "models": [
+    "A2924"
+   ]
+  },
+  {
+   "norm": "beats studio pro columbus crew edition",
+   "name": "Beats Studio Pro Columbus Crew",
+   "type": "Beats Headphones",
+   "released": "2024-02-19",
+   "colors": [],
+   "models": [
+    "A2924"
+   ]
+  },
+  {
+   "norm": "beats studio pro fragment design edition",
+   "name": "Beats Studio Pro fragment design",
+   "type": "Beats Headphones",
+   "released": "2024",
+   "colors": [],
+   "models": [
+    "A2924"
+   ]
+  },
+  {
+   "norm": "beats studio pro inter miami cf edition",
+   "name": "Beats Studio Pro Inter Miami CF",
+   "type": "Beats Headphones",
+   "released": "2024-02-19",
+   "colors": [],
+   "models": [
+    "A2924"
+   ]
+  },
+  {
+   "norm": "beats studio pro kim k edition",
+   "name": "Beats Studio Pro Kim K",
+   "type": "Beats Headphones",
+   "released": "2024-08-15",
+   "colors": [],
+   "models": [
+    "A2924"
+   ]
+  },
+  {
+   "norm": "beats studio pro los angeles fc edition",
+   "name": "Beats Studio Pro Los Angeles FC",
+   "type": "Beats Headphones",
+   "released": "2024-02-19",
+   "colors": [],
+   "models": [
+    "A2924"
+   ]
+  },
+  {
+   "norm": "beats studio pro nashville sc edition",
+   "name": "Beats Studio Pro Nashville SC",
+   "type": "Beats Headphones",
+   "released": "2024-02-19",
+   "colors": [],
+   "models": [
+    "A2924"
+   ]
+  },
+  {
+   "norm": "beats studio pro new york city fc edition",
+   "name": "Beats Studio Pro New York City FC",
+   "type": "Beats Headphones",
+   "released": "2024-02-19",
+   "colors": [],
+   "models": [
+    "A2924"
+   ]
+  },
+  {
+   "norm": "beats studio pro st. louis city sc edition",
+   "name": "Beats Studio Pro St. Louis City SC",
+   "type": "Beats Headphones",
+   "released": "2024-02-19",
+   "colors": [],
+   "models": [
+    "A2924"
+   ]
+  },
+  {
+   "norm": "beats studio pro stüssy edition",
+   "name": "Beats Studio Pro Stüssy",
+   "type": "Beats Headphones",
+   "released": "2023-12-15",
+   "colors": [],
+   "models": [
+    "A2924"
+   ]
+  },
+  {
+   "norm": "beats studio pro toronto fc edition",
+   "name": "Beats Studio Pro Toronto FC",
+   "type": "Beats Headphones",
+   "released": "2024-02-19",
+   "colors": [],
+   "models": [
+    "A2924"
+   ]
+  },
+  {
+   "norm": "beats studio pro windowsen edition",
+   "name": "Beats Studio Pro WINDOWSEN",
+   "type": "Beats Headphones",
+   "released": "2024-03-03",
+   "colors": [],
+   "models": [
+    "A2924"
+   ]
+  },
+  {
+   "norm": "beats studio wireless balmain edition",
+   "name": "Beats Studio Wireless Balmain",
+   "type": "Beats Headphones",
+   "released": "2017-07-19",
+   "colors": [],
+   "models": [
+    "B0501"
+   ]
+  },
+  {
+   "norm": "beats studio wireless gloss gold edition",
+   "name": "Beats Studio Wireless Gloss Gold",
+   "type": "Beats Headphones",
+   "released": "2015-01-13",
+   "colors": [],
+   "models": [
+    "B0501"
+   ]
+  },
+  {
+   "norm": "beats studio wireless kith edition",
+   "name": "Beats Studio Wireless KITH",
+   "type": "Beats Headphones",
+   "released": "2015-11-27",
+   "colors": [],
+   "models": [
+    "B0501"
+   ]
+  },
+  {
+   "norm": "beats studio wireless mcm edition",
+   "name": "Beats Studio Wireless MCM",
+   "type": "Beats Headphones",
+   "released": "2015-06-01",
+   "colors": [],
+   "models": [
+    "B0501"
+   ]
+  },
+  {
+   "norm": "beats studio wireless pigalle edition",
+   "name": "Beats Studio Wireless Pigalle",
+   "type": "Beats Headphones",
+   "released": "2015-12-11",
+   "colors": [],
+   "models": [
+    "B0501"
+   ]
+  },
+  {
+   "norm": "beats studio wireless unity edition",
+   "name": "Beats Studio Wireless Unity",
+   "type": "Beats Headphones",
+   "released": "2016-08-03",
+   "colors": [],
+   "models": [
+    "B0501"
+   ]
+  },
+  {
+   "norm": "beats studio³ wireless",
+   "name": "Beats Studio³ Wireless",
+   "type": "Beats Headphones",
+   "released": "2017-09-04",
+   "colors": [],
+   "models": [
+    "A1914"
+   ]
+  },
+  {
+   "norm": "beats studio³ wireless acw* edition",
+   "name": "Beats Studio³ Wireless ACW*",
+   "type": "Beats Headphones",
+   "released": "2021-10-18",
+   "colors": [],
+   "models": [
+    "A1914"
+   ]
+  },
+  {
+   "norm": "beats studio³ wireless connor mcgregor edition",
+   "name": "Beats Studio³ Wireless Connor McGregor",
+   "type": "Beats Headphones",
+   "released": "",
+   "colors": [],
+   "models": [
+    "A1914"
+   ]
+  },
+  {
+   "norm": "beats studio³ wireless cosmophone",
+   "name": "Beats Studio³ Wireless Cosmophone",
+   "type": "Beats Headphones",
+   "released": "2022-04-01",
+   "colors": [],
+   "models": [
+    "A1914"
+   ]
+  },
+  {
+   "norm": "beats studio³ wireless dj khaled edition",
+   "name": "Beats Studio³ Wireless DJ Khaled",
+   "type": "Beats Headphones",
+   "released": "2018-11-16",
+   "colors": [],
+   "models": [
+    "A1914"
+   ]
+  },
+  {
+   "norm": "beats studio³ wireless faze clan edition",
+   "name": "Beats Studio³ Wireless FaZe Clan",
+   "type": "Beats Headphones",
+   "released": "2020-11-30",
+   "colors": [],
+   "models": [
+    "A1914"
+   ]
+  },
+  {
+   "norm": "beats studio³ wireless ghetto gastro edition",
+   "name": "Beats Studio³ Wireless Ghetto Gastro",
+   "type": "Beats Headphones",
+   "released": "2021-08-27",
+   "colors": [],
+   "models": [
+    "A1914"
+   ]
+  },
+  {
+   "norm": "beats studio³ wireless highground edition",
+   "name": "Beats Studio³ Wireless Highground",
+   "type": "Beats Headphones",
+   "released": "2021-10-01",
+   "colors": [],
+   "models": [
+    "A1914"
+   ]
+  },
+  {
+   "norm": "beats studio³ wireless madhappy edition",
+   "name": "Beats Studio³ Wireless Madhappy",
+   "type": "Beats Headphones",
+   "released": "2021-12-09",
+   "colors": [],
+   "models": [
+    "A1914"
+   ]
+  },
+  {
+   "norm": "beats studio³ wireless nba collection",
+   "name": "Beats Studio³ Wireless NBA Collection",
+   "type": "Beats Headphones",
+   "released": "2019-02-14",
+   "colors": [],
+   "models": [
+    "A1914"
+   ]
+  },
+  {
+   "norm": "beats studio³ wireless neymar jr. custom edition",
+   "name": "Beats Studio³ Wireless Neymar Jr. Custom",
+   "type": "Beats Headphones",
+   "released": "2019-02-06",
+   "colors": [],
+   "models": [
+    "A1914"
+   ]
+  },
+  {
+   "norm": "beats studio³ wireless psychworld edition",
+   "name": "Beats Studio³ Wireless Psychworld",
+   "type": "Beats Headphones",
+   "released": "2021-04-22",
+   "colors": [],
+   "models": [
+    "A1914"
+   ]
+  },
+  {
+   "norm": "beats studio³ wireless violet grey edition",
+   "name": "Beats Studio³ Wireless Violet Grey",
+   "type": "Beats Headphones",
+   "released": "2018-07-12",
+   "colors": [],
+   "models": [
+    "A1914"
+   ]
+  },
+  {
+   "norm": "beats tour 2.5",
+   "name": "Beats Tour 2.5",
+   "type": "Beats Earbuds",
+   "released": "",
+   "colors": [],
+   "models": [
+    "A1677"
+   ]
+  },
+  {
+   "norm": "beats tour² mcm edition",
+   "name": "Beats Tour² MCM",
+   "type": "Beats Earbuds",
+   "released": "2015-06-01",
+   "colors": [],
+   "models": [
+    "A1677"
+   ]
+  },
+  {
+   "norm": "beats wireless",
+   "name": "Beats Wireless",
+   "type": "Beats Headphones",
+   "released": "",
+   "colors": [],
+   "models": []
+  },
+  {
+   "norm": "beats wireless 1.5",
+   "name": "Beats Wireless 1.5",
+   "type": "Beats Headphones",
+   "released": "",
+   "colors": [],
+   "models": []
+  },
+  {
+   "norm": "beatsˣ",
+   "name": "Beatsˣ",
+   "type": "Beats Earbuds",
+   "released": "2017-02-10",
+   "colors": [],
+   "models": [
+    "A1763"
+   ]
+  },
+  {
+   "norm": "beatsˣ sacai edition",
+   "name": "Beatsˣ sacai",
+   "type": "Beats Earbuds",
+   "released": "2019-03-04",
+   "colors": [],
+   "models": [
+    "A1763"
+   ]
+  },
+  {
+   "norm": "beatsˣ undefeated edition",
+   "name": "Beatsˣ UNDEFEATED",
+   "type": "Beats Earbuds",
+   "released": "2018-09-19",
+   "colors": [],
+   "models": [
+    "A1763"
+   ]
+  },
+  {
+   "norm": "developer transition kit",
+   "name": "Developer Transition Kit",
+   "type": "Mac mini",
+   "released": "2020-06-22",
+   "colors": [
+    "Space Gray"
+   ],
+   "models": [
+    "A2330"
+   ]
+  },
+  {
+   "norm": "for airpods 4",
+   "name": "Charging Case for AirPods 4",
+   "type": "AirPods",
+   "released": "2024-09-20",
+   "colors": [
+    "White"
+   ],
+   "models": [
+    "A3058"
+   ]
+  },
+  {
+   "norm": "homepod 1",
+   "name": "HomePod (1st generation)",
+   "type": "HomePod",
+   "released": "2018-02-09",
+   "colors": [
+    "Space Gray",
+    "White"
+   ],
+   "models": [
+    "A1639"
+   ]
+  },
+  {
+   "norm": "homepod 1 unknown model",
+   "name": "HomePod (1st generation, Unknown Model)",
+   "type": "HomePod",
+   "released": "2018-02-09",
+   "colors": [
+    "Space Gray",
+    "White"
+   ],
+   "models": []
+  },
+  {
+   "norm": "homepod 2",
+   "name": "HomePod (2nd generation)",
+   "type": "HomePod",
+   "released": "2023-02-03",
+   "colors": [
+    "Midnight",
+    "White"
+   ],
+   "models": [
+    "A2825"
+   ]
+  },
+  {
+   "norm": "homepod 2 china mainland",
+   "name": "HomePod (2nd generation) (China Mainland)",
+   "type": "HomePod",
+   "released": "2023-02-03",
+   "colors": [
+    "Midnight",
+    "White"
+   ],
+   "models": [
+    "A2878"
+   ]
+  },
+  {
+   "norm": "homepod mini",
+   "name": "HomePod mini",
+   "type": "HomePod",
+   "released": "2020-11-16",
+   "colors": [
+    "Blue",
+    "Midnight",
+    "Orange",
+    "Space Gray",
+    "White",
+    "Yellow"
+   ],
+   "models": [
+    "A2374"
+   ]
+  },
+  {
+   "norm": "homepod mini china mainland",
+   "name": "HomePod mini (China Mainland)",
+   "type": "HomePod",
+   "released": "2020-12-11",
+   "colors": [
+    "Blue",
+    "Midnight",
+    "Orange",
+    "Space Gray",
+    "White",
+    "Yellow"
+   ],
+   "models": [
+    "A2531"
+   ]
+  },
+  {
+   "norm": "imac 21.5",
+   "name": "iMac (21.5-inch, 2017)",
+   "type": "iMac",
+   "released": "2017-06-07",
+   "colors": [
+    "Silver"
+   ],
+   "models": [
+    "A1418"
+   ]
+  },
+  {
+   "norm": "imac 21.5 late",
+   "name": "iMac (21.5-inch, Late 2015)",
+   "type": "iMac",
+   "released": "2015-10-13",
+   "colors": [
+    "Silver"
+   ],
+   "models": [
+    "A1418"
+   ]
+  },
+  {
+   "norm": "imac 24 m1 four ports",
+   "name": "iMac (24-inch, M1, 2021, Four Ports)",
+   "type": "iMac",
+   "released": "2021-05-21",
+   "colors": [
+    "Blue",
+    "Green",
+    "Orange",
+    "Pink",
+    "Purple",
+    "Silver",
+    "Yellow"
+   ],
+   "models": [
+    "A2438"
+   ]
+  },
+  {
+   "norm": "imac 24 m1 two ports",
+   "name": "iMac (24-inch, M1, 2021, Two Ports)",
+   "type": "iMac",
+   "released": "2021-05-21",
+   "colors": [
+    "Blue",
+    "Green",
+    "Pink",
+    "Silver"
+   ],
+   "models": [
+    "A2439"
+   ]
+  },
+  {
+   "norm": "imac 24 m3 four ports",
+   "name": "iMac (24-inch, M3, 2023, Four Ports)",
+   "type": "iMac",
+   "released": "2023-11-07",
+   "colors": [
+    "Blue",
+    "Green",
+    "Orange",
+    "Pink",
+    "Purple",
+    "Silver",
+    "Yellow"
+   ],
+   "models": [
+    "A2874"
+   ]
+  },
+  {
+   "norm": "imac 24 m3 two ports",
+   "name": "iMac (24-inch, M3, 2023, Two Ports)",
+   "type": "iMac",
+   "released": "2023-11-07",
+   "colors": [
+    "Blue",
+    "Green",
+    "Pink",
+    "Silver"
+   ],
+   "models": [
+    "A2873"
+   ]
+  },
+  {
+   "norm": "imac 24 m4 four ports",
+   "name": "iMac (24-inch, M4, 2024, Four Ports)",
+   "type": "iMac",
+   "released": "2024-11-08",
+   "colors": [
+    "Blue",
+    "Green",
+    "Orange",
+    "Pink",
+    "Purple",
+    "Silver",
+    "Yellow"
+   ],
+   "models": [
+    "A3137"
+   ]
+  },
+  {
+   "norm": "imac 24 m4 two ports",
+   "name": "iMac (24-inch, M4, 2024, Two Ports)",
+   "type": "iMac",
+   "released": "2024-11-08",
+   "colors": [
+    "Blue",
+    "Green",
+    "Orange",
+    "Pink",
+    "Purple",
+    "Silver",
+    "Yellow"
+   ],
+   "models": [
+    "A3247"
+   ]
+  },
+  {
+   "norm": "imac pro retina 5k 27 late",
+   "name": "iMac Pro (Retina 5K, 27-inch, Late 2017)",
+   "type": "iMac",
+   "released": "2017-12-14",
+   "colors": [
+    "Space Gray"
+   ],
+   "models": [
+    "A1862"
+   ]
+  },
+  {
+   "norm": "imac retina 4k 21.5",
+   "name": "iMac (Retina 4K, 21.5-inch, 2017)",
+   "type": "iMac",
+   "released": "2017-06-07",
+   "colors": [
+    "Silver"
+   ],
+   "models": [
+    "A1418",
+    "A2116"
+   ]
+  },
+  {
+   "norm": "imac retina 4k 21.5 late",
+   "name": "iMac (Retina 4K, 21.5-inch, Late 2015)",
+   "type": "iMac",
+   "released": "2015-10-13",
+   "colors": [
+    "Silver"
+   ],
+   "models": [
+    "A1418"
+   ]
+  },
+  {
+   "norm": "imac retina 5k 27",
+   "name": "iMac (Retina 5K, 27-inch, 2017)",
+   "type": "iMac",
+   "released": "2017-06-07",
+   "colors": [
+    "Silver"
+   ],
+   "models": [
+    "A1419",
+    "A2115"
+   ]
+  },
+  {
+   "norm": "imac retina 5k 27 late",
+   "name": "iMac (Retina 5K, 27-inch, Late 2015)",
+   "type": "iMac",
+   "released": "2015-10-13",
+   "colors": [
+    "Silver"
+   ],
+   "models": [
+    "A1419"
+   ]
+  },
+  {
+   "norm": "imac retina 5k 27 mid",
+   "name": "iMac (Retina 5K, 27-inch, Mid 2015)",
+   "type": "iMac",
+   "released": "2015-05-19",
+   "colors": [
+    "Silver"
+   ],
+   "models": [
+    "A1419"
+   ]
+  },
+  {
+   "norm": "imac retina 5k 27 rx 5700/xt",
+   "name": "iMac (Retina 5K, 27-inch, 2020, RX 5700/XT)",
+   "type": "iMac",
+   "released": "2020-08-04",
+   "colors": [
+    "Silver"
+   ],
+   "models": [
+    "A2115"
+   ]
+  },
+  {
+   "norm": "ipad 10",
+   "name": "iPad (10th generation) Wi-Fi",
+   "type": "iPad",
+   "released": "2022-10-26",
+   "colors": [
+    "Blue",
+    "Pink",
+    "Silver",
+    "Yellow"
+   ],
+   "models": [
+    "A2696",
+    "A2757",
+    "A2777",
+    "A3162"
+   ]
+  },
+  {
+   "norm": "ipad 11",
+   "name": "iPad (A16) Wi-Fi",
+   "type": "iPad",
+   "released": "2025-03-12",
+   "colors": [
+    "Blue",
+    "Pink",
+    "Silver",
+    "Yellow"
+   ],
+   "models": [
+    "A3354",
+    "A3355",
+    "A3356"
+   ]
+  },
+  {
+   "norm": "ipad 5",
+   "name": "iPad (5th generation) Wi-Fi",
+   "type": "iPad",
+   "released": "2017-03-24",
+   "colors": [
+    "Gold",
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A1822",
+    "A1823"
+   ]
+  },
+  {
+   "norm": "ipad 6",
+   "name": "iPad (6th generation) Wi-Fi",
+   "type": "iPad",
+   "released": "2018-03-30",
+   "colors": [
+    "Gold",
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A1893",
+    "A1954"
+   ]
+  },
+  {
+   "norm": "ipad 7",
+   "name": "iPad (7th generation) Wi-Fi",
+   "type": "iPad",
+   "released": "2019-09-25",
+   "colors": [
+    "Gold",
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A2197",
+    "A2198",
+    "A2199",
+    "A2200"
+   ]
+  },
+  {
+   "norm": "ipad 8",
+   "name": "iPad (8th generation) Wi-Fi",
+   "type": "iPad",
+   "released": "2020-09-18",
+   "colors": [
+    "Gold",
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A2270",
+    "A2428",
+    "A2429",
+    "A2430"
+   ]
+  },
+  {
+   "norm": "ipad 9",
+   "name": "iPad (9th generation) Wi-Fi",
+   "type": "iPad",
+   "released": "2021-09-24",
+   "colors": [
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A2602",
+    "A2603",
+    "A2604",
+    "A2605"
+   ]
+  },
+  {
+   "norm": "ipad a16",
+   "name": "iPad (A16) Wi-Fi",
+   "type": "iPad",
+   "released": "2025-03-12",
+   "colors": [
+    "Blue",
+    "Pink",
+    "Silver",
+    "Yellow"
+   ],
+   "models": [
+    "A3354",
+    "A3355",
+    "A3356"
+   ]
+  },
+  {
+   "norm": "ipad air 11 m2",
+   "name": "iPad Air 11-inch (M2) Wi-Fi",
+   "type": "iPad Air",
+   "released": "2024-05-15",
+   "colors": [
+    "Blue",
+    "Purple",
+    "Space Gray",
+    "Starlight"
+   ],
+   "models": [
+    "A2902",
+    "A2903",
+    "A2904"
+   ]
+  },
+  {
+   "norm": "ipad air 11 m3",
+   "name": "iPad Air 11-inch (M3) Wi-Fi",
+   "type": "iPad Air",
+   "released": "2025-03-12",
+   "colors": [
+    "Blue",
+    "Purple",
+    "Space Gray",
+    "Starlight"
+   ],
+   "models": [
+    "A3266",
+    "A3267",
+    "A3270"
+   ]
+  },
+  {
+   "norm": "ipad air 11 m4",
+   "name": "iPad Air 11-inch (M4) Wi-Fi",
+   "type": "iPad Air",
+   "released": "2026-03-11",
+   "colors": [
+    "Blue",
+    "Purple",
+    "Space Gray",
+    "Starlight"
+   ],
+   "models": [
+    "A3459",
+    "A3460",
+    "A3463"
+   ]
+  },
+  {
+   "norm": "ipad air 13 m2",
+   "name": "iPad Air 13-inch (M2) Wi-Fi",
+   "type": "iPad Air",
+   "released": "2024-05-15",
+   "colors": [
+    "Blue",
+    "Purple",
+    "Space Gray",
+    "Starlight"
+   ],
+   "models": [
+    "A2898",
+    "A2899",
+    "A2900"
+   ]
+  },
+  {
+   "norm": "ipad air 13 m3",
+   "name": "iPad Air 13-inch (M3) Wi-Fi",
+   "type": "iPad Air",
+   "released": "2025-03-12",
+   "colors": [
+    "Blue",
+    "Purple",
+    "Space Gray",
+    "Starlight"
+   ],
+   "models": [
+    "A3268",
+    "A3269",
+    "A3271"
+   ]
+  },
+  {
+   "norm": "ipad air 13 m4",
+   "name": "iPad Air 13-inch (M4) Wi-Fi",
+   "type": "iPad Air",
+   "released": "2026-03-11",
+   "colors": [
+    "Blue",
+    "Purple",
+    "Space Gray",
+    "Starlight"
+   ],
+   "models": [
+    "A3461",
+    "A3462",
+    "A3464"
+   ]
+  },
+  {
+   "norm": "ipad air 3",
+   "name": "iPad Air (3rd generation) Wi-Fi",
+   "type": "iPad Air",
+   "released": "2019-03-18",
+   "colors": [
+    "Gold",
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A2123",
+    "A2152",
+    "A2153",
+    "A2154"
+   ]
+  },
+  {
+   "norm": "ipad air 4",
+   "name": "iPad Air (4th generation) Wi-Fi",
+   "type": "iPad Air",
+   "released": "2020-10-23",
+   "colors": [
+    "Green",
+    "Rose Gold",
+    "Silver",
+    "Sky Blue",
+    "Space Gray"
+   ],
+   "models": [
+    "A2072",
+    "A2316",
+    "A2324",
+    "A2325"
+   ]
+  },
+  {
+   "norm": "ipad air 5",
+   "name": "iPad Air (5th generation) Wi-Fi",
+   "type": "iPad Air",
+   "released": "2022-03-18",
+   "colors": [
+    "Blue",
+    "Pink",
+    "Purple",
+    "Space Gray",
+    "Starlight"
+   ],
+   "models": [
+    "A2588",
+    "A2589",
+    "A2591"
+   ]
+  },
+  {
+   "norm": "ipad mini 4",
+   "name": "iPad mini 4 Wi-Fi",
+   "type": "iPad mini",
+   "released": "2015-09-09",
+   "colors": [
+    "Gold",
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A1538",
+    "A1550"
+   ]
+  },
+  {
+   "norm": "ipad mini 5",
+   "name": "iPad mini (5th generation) Wi-Fi",
+   "type": "iPad mini",
+   "released": "2019-03-18",
+   "colors": [
+    "Gold",
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A2124",
+    "A2125",
+    "A2126",
+    "A2133"
+   ]
+  },
+  {
+   "norm": "ipad mini 6",
+   "name": "iPad mini (6th generation) Wi-Fi",
+   "type": "iPad mini",
+   "released": "2021-09-24",
+   "colors": [
+    "Pink",
+    "Purple",
+    "Space Gray",
+    "Starlight"
+   ],
+   "models": [
+    "A2567",
+    "A2568",
+    "A2569"
+   ]
+  },
+  {
+   "norm": "ipad mini 7",
+   "name": "iPad mini (A17 Pro) Wi-Fi",
+   "type": "iPad mini",
+   "released": "2024-10-23",
+   "colors": [
+    "Blue",
+    "Purple",
+    "Space Gray",
+    "Starlight"
+   ],
+   "models": [
+    "A2993",
+    "A2995",
+    "A2996"
+   ]
+  },
+  {
+   "norm": "ipad mini a17 pro",
+   "name": "iPad mini (A17 Pro) Wi-Fi",
+   "type": "iPad mini",
+   "released": "2024-10-23",
+   "colors": [
+    "Blue",
+    "Purple",
+    "Space Gray",
+    "Starlight"
+   ],
+   "models": [
+    "A2993",
+    "A2995",
+    "A2996"
+   ]
+  },
+  {
+   "norm": "ipad pro 10.5",
+   "name": "iPad Pro (10.5-inch) Wi-Fi",
+   "type": "iPad Pro",
+   "released": "2017-06-13",
+   "colors": [
+    "Gold",
+    "Rose Gold",
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A1701",
+    "A1709",
+    "A1852"
+   ]
+  },
+  {
+   "norm": "ipad pro 11 1",
+   "name": "iPad Pro 11-inch (1st generation) Wi-Fi",
+   "type": "iPad Pro",
+   "released": "2018-11-07",
+   "colors": [
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A1934",
+    "A1979",
+    "A1980",
+    "A2013"
+   ]
+  },
+  {
+   "norm": "ipad pro 11 1 1tb",
+   "name": "iPad Pro 11-inch (1st generation) Wi-Fi (1TB)",
+   "type": "iPad Pro",
+   "released": "2018-11-07",
+   "colors": [
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A1934",
+    "A1979",
+    "A1980",
+    "A2013"
+   ]
+  },
+  {
+   "norm": "ipad pro 11 2",
+   "name": "iPad Pro 11-inch (2nd generation) Wi-Fi + Cellular",
+   "type": "iPad Pro",
+   "released": "2020-03-25",
+   "colors": [
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A2068",
+    "A2228",
+    "A2230",
+    "A2231"
+   ]
+  },
+  {
+   "norm": "ipad pro 11 3",
+   "name": "iPad Pro 11-inch (3rd generation) Wi-Fi",
+   "type": "iPad Pro",
+   "released": "2021-05-21",
+   "colors": [
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A2301",
+    "A2377",
+    "A2459",
+    "A2460"
+   ]
+  },
+  {
+   "norm": "ipad pro 11 3 1 or 2 tb",
+   "name": "iPad Pro 11-inch (3rd generation) Wi-Fi (1 or 2 TB)",
+   "type": "iPad Pro",
+   "released": "2021-05-21",
+   "colors": [
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A2301",
+    "A2377",
+    "A2459",
+    "A2460"
+   ]
+  },
+  {
+   "norm": "ipad pro 11 4",
+   "name": "iPad Pro 11-inch (4th generation) Wi-Fi",
+   "type": "iPad Pro",
+   "released": "2022-10-26",
+   "colors": [
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A2435",
+    "A2759",
+    "A2761",
+    "A2762"
+   ]
+  },
+  {
+   "norm": "ipad pro 11 m4",
+   "name": "iPad Pro 11-inch (M4) Wi-Fi",
+   "type": "iPad Pro",
+   "released": "2024-05-15",
+   "colors": [
+    "Silver",
+    "Space Black"
+   ],
+   "models": [
+    "A2836",
+    "A2837",
+    "A3006"
+   ]
+  },
+  {
+   "norm": "ipad pro 11 m5",
+   "name": "iPad Pro 11-inch Wi-Fi (M5)",
+   "type": "iPad Pro",
+   "released": "2025-10-22",
+   "colors": [
+    "Silver",
+    "Space Black"
+   ],
+   "models": [
+    "A3357",
+    "A3358",
+    "A3359"
+   ]
+  },
+  {
+   "norm": "ipad pro 12.9 1",
+   "name": "iPad Pro (12.9-inch) (1st generation) Wi-Fi",
+   "type": "iPad Pro",
+   "released": "2015-11-11",
+   "colors": [
+    "Gold",
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A1584",
+    "A1652"
+   ]
+  },
+  {
+   "norm": "ipad pro 12.9 2",
+   "name": "iPad Pro (12.9-inch) (2nd generation) Wi-Fi",
+   "type": "iPad Pro",
+   "released": "2017-06-13",
+   "colors": [
+    "Gold",
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A1670",
+    "A1671",
+    "A1821"
+   ]
+  },
+  {
+   "norm": "ipad pro 12.9 3",
+   "name": "iPad Pro 12.9-inch (3rd generation) Wi-Fi",
+   "type": "iPad Pro",
+   "released": "2018-11-07",
+   "colors": [
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A1876",
+    "A1895",
+    "A1983",
+    "A2014"
+   ]
+  },
+  {
+   "norm": "ipad pro 12.9 3 1tb",
+   "name": "iPad Pro 12.9-inch (3rd generation) Wi-Fi (1TB)",
+   "type": "iPad Pro",
+   "released": "2018-11-07",
+   "colors": [
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A1876",
+    "A1895",
+    "A1983",
+    "A2014"
+   ]
+  },
+  {
+   "norm": "ipad pro 12.9 4",
+   "name": "iPad Pro 12.9-inch (4th generation) Wi-Fi",
+   "type": "iPad Pro",
+   "released": "2020-03-25",
+   "colors": [
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A2069",
+    "A2229",
+    "A2232",
+    "A2233"
+   ]
+  },
+  {
+   "norm": "ipad pro 12.9 5",
+   "name": "iPad Pro 12.9-inch (5th generation) Wi-Fi + Cellular",
+   "type": "iPad Pro",
+   "released": "2021-05-21",
+   "colors": [
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A2378",
+    "A2379",
+    "A2461",
+    "A2462"
+   ]
+  },
+  {
+   "norm": "ipad pro 12.9 5 1 or 2 tb",
+   "name": "iPad Pro 12.9-inch (5th generation) Wi-Fi + Cellular (1 or 2 TB)",
+   "type": "iPad Pro",
+   "released": "2021-05-21",
+   "colors": [
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A2378",
+    "A2379",
+    "A2461",
+    "A2462"
+   ]
+  },
+  {
+   "norm": "ipad pro 12.9 6",
+   "name": "iPad Pro 12.9-inch (6th generation) Wi-Fi",
+   "type": "iPad Pro",
+   "released": "2022-10-26",
+   "colors": [
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A2436",
+    "A2437",
+    "A2764",
+    "A2766"
+   ]
+  },
+  {
+   "norm": "ipad pro 13 m4",
+   "name": "iPad Pro 13-inch (M4) Wi-Fi",
+   "type": "iPad Pro",
+   "released": "2024-05-15",
+   "colors": [
+    "Silver",
+    "Space Black"
+   ],
+   "models": [
+    "A2925",
+    "A2926",
+    "A3007"
+   ]
+  },
+  {
+   "norm": "ipad pro 13 m5",
+   "name": "iPad Pro 13-inch Wi-Fi (M5)",
+   "type": "iPad Pro",
+   "released": "2025-10-22",
+   "colors": [
+    "Silver",
+    "Space Black"
+   ],
+   "models": [
+    "A3360",
+    "A3361",
+    "A3362"
+   ]
+  },
+  {
+   "norm": "ipad pro 9.7",
+   "name": "iPad Pro (9.7-inch) Wi-Fi",
+   "type": "iPad Pro",
+   "released": "2016-03-31",
+   "colors": [
+    "Gold",
+    "Rose Gold",
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A1673",
+    "A1674",
+    "A1675"
+   ]
+  },
+  {
+   "norm": "iphone 11",
+   "name": "iPhone 11",
+   "type": "iPhone",
+   "released": "2019-09-20",
+   "colors": [
+    "(PRODUCT)RED",
+    "Black",
+    "Green",
+    "Purple",
+    "White",
+    "Yellow"
+   ],
+   "models": [
+    "A2111",
+    "A2221",
+    "A2222",
+    "A2223"
+   ]
+  },
+  {
+   "norm": "iphone 11 pro",
+   "name": "iPhone 11 Pro",
+   "type": "iPhone",
+   "released": "2019-09-20",
+   "colors": [
+    "Gold",
+    "Midnight Green",
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A2160",
+    "A2215",
+    "A2216",
+    "A2217"
+   ]
+  },
+  {
+   "norm": "iphone 11 pro max",
+   "name": "iPhone 11 Pro Max",
+   "type": "iPhone",
+   "released": "2019-09-20",
+   "colors": [
+    "Gold",
+    "Midnight Green",
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A2161",
+    "A2218",
+    "A2219",
+    "A2220"
+   ]
+  },
+  {
+   "norm": "iphone 12",
+   "name": "iPhone 12",
+   "type": "iPhone",
+   "released": "2020-10-23",
+   "colors": [
+    "(PRODUCT)RED",
+    "Black",
+    "Blue",
+    "Green",
+    "Purple",
+    "White"
+   ],
+   "models": [
+    "A2172",
+    "A2402",
+    "A2403",
+    "A2404",
+    "A2405"
+   ]
+  },
+  {
+   "norm": "iphone 12 mini",
+   "name": "iPhone 12 mini",
+   "type": "iPhone",
+   "released": "2020-11-13",
+   "colors": [
+    "(PRODUCT)RED",
+    "Black",
+    "Blue",
+    "Green",
+    "Purple",
+    "White"
+   ],
+   "models": [
+    "A2176",
+    "A2398",
+    "A2399",
+    "A2400",
+    "A2401"
+   ]
+  },
+  {
+   "norm": "iphone 12 pro",
+   "name": "iPhone 12 Pro",
+   "type": "iPhone",
+   "released": "2020-10-23",
+   "colors": [
+    "Gold",
+    "Graphite",
+    "Pacific Blue",
+    "Silver"
+   ],
+   "models": [
+    "A2341",
+    "A2406",
+    "A2407",
+    "A2408",
+    "A2409"
+   ]
+  },
+  {
+   "norm": "iphone 12 pro max",
+   "name": "iPhone 12 Pro Max",
+   "type": "iPhone",
+   "released": "2020-11-13",
+   "colors": [
+    "Gold",
+    "Graphite",
+    "Pacific Blue",
+    "Silver"
+   ],
+   "models": [
+    "A2342",
+    "A2410",
+    "A2411",
+    "A2412",
+    "A2413"
+   ]
+  },
+  {
+   "norm": "iphone 13",
+   "name": "iPhone 13",
+   "type": "iPhone",
+   "released": "2021-09-24",
+   "colors": [
+    "(PRODUCT)RED",
+    "Blue",
+    "Green",
+    "Midnight",
+    "Pink",
+    "Starlight"
+   ],
+   "models": [
+    "A2482",
+    "A2631",
+    "A2633",
+    "A2634",
+    "A2635"
+   ]
+  },
+  {
+   "norm": "iphone 13 mini",
+   "name": "iPhone 13 mini",
+   "type": "iPhone",
+   "released": "2021-09-24",
+   "colors": [
+    "(PRODUCT)RED",
+    "Blue",
+    "Green",
+    "Midnight",
+    "Pink",
+    "Starlight"
+   ],
+   "models": [
+    "A2481",
+    "A2626",
+    "A2628",
+    "A2629",
+    "A2630"
+   ]
+  },
+  {
+   "norm": "iphone 13 pro",
+   "name": "iPhone 13 Pro",
+   "type": "iPhone",
+   "released": "2021-09-24",
+   "colors": [
+    "Alpine Green",
+    "Gold",
+    "Graphite",
+    "Sierra Blue",
+    "Silver"
+   ],
+   "models": [
+    "A2483",
+    "A2636",
+    "A2638",
+    "A2639",
+    "A2640"
+   ]
+  },
+  {
+   "norm": "iphone 13 pro max",
+   "name": "iPhone 13 Pro Max",
+   "type": "iPhone",
+   "released": "2021-09-24",
+   "colors": [
+    "Alpine Green",
+    "Gold",
+    "Graphite",
+    "Sierra Blue",
+    "Silver"
+   ],
+   "models": [
+    "A2484",
+    "A2641",
+    "A2643",
+    "A2644",
+    "A2645"
+   ]
+  },
+  {
+   "norm": "iphone 14",
+   "name": "iPhone 14",
+   "type": "iPhone",
+   "released": "2022-09-16",
+   "colors": [
+    "(PRODUCT)RED",
+    "Blue",
+    "Midnight",
+    "Purple",
+    "Starlight",
+    "Yellow"
+   ],
+   "models": [
+    "A2649",
+    "A2881",
+    "A2882",
+    "A2883",
+    "A2884"
+   ]
+  },
+  {
+   "norm": "iphone 14 plus",
+   "name": "iPhone 14 Plus",
+   "type": "iPhone",
+   "released": "2022-10-07",
+   "colors": [
+    "(PRODUCT)RED",
+    "Blue",
+    "Midnight",
+    "Purple",
+    "Starlight",
+    "Yellow"
+   ],
+   "models": [
+    "A2632",
+    "A2885",
+    "A2886",
+    "A2887",
+    "A2888"
+   ]
+  },
+  {
+   "norm": "iphone 14 pro",
+   "name": "iPhone 14 Pro",
+   "type": "iPhone",
+   "released": "2022-09-16",
+   "colors": [
+    "Deep Purple",
+    "Gold",
+    "Silver",
+    "Space Black"
+   ],
+   "models": [
+    "A2650",
+    "A2889",
+    "A2890",
+    "A2891",
+    "A2892"
+   ]
+  },
+  {
+   "norm": "iphone 14 pro max",
+   "name": "iPhone 14 Pro Max",
+   "type": "iPhone",
+   "released": "2022-09-16",
+   "colors": [
+    "Deep Purple",
+    "Gold",
+    "Silver",
+    "Space Black"
+   ],
+   "models": [
+    "A2651",
+    "A2893",
+    "A2894",
+    "A2895",
+    "A2896"
+   ]
+  },
+  {
+   "norm": "iphone 15",
+   "name": "iPhone 15",
+   "type": "iPhone",
+   "released": "2023-09-22",
+   "colors": [
+    "Black",
+    "Blue",
+    "Green",
+    "Pink",
+    "Yellow"
+   ],
+   "models": [
+    "A2846",
+    "A3089",
+    "A3090",
+    "A3092"
+   ]
+  },
+  {
+   "norm": "iphone 15 plus",
+   "name": "iPhone 15 Plus",
+   "type": "iPhone",
+   "released": "2023-09-22",
+   "colors": [
+    "Black",
+    "Blue",
+    "Green",
+    "Pink",
+    "Yellow"
+   ],
+   "models": [
+    "A2847",
+    "A3093",
+    "A3094",
+    "A3096"
+   ]
+  },
+  {
+   "norm": "iphone 15 pro",
+   "name": "iPhone 15 Pro",
+   "type": "iPhone",
+   "released": "2023-09-22",
+   "colors": [
+    "Black Titanium",
+    "Blue Titanium",
+    "Natural Titanium",
+    "White Titanium"
+   ],
+   "models": [
+    "A2848",
+    "A3101",
+    "A3102",
+    "A3104"
+   ]
+  },
+  {
+   "norm": "iphone 15 pro max",
+   "name": "iPhone 15 Pro Max",
+   "type": "iPhone",
+   "released": "2023-09-22",
+   "colors": [
+    "Black Titanium",
+    "Blue Titanium",
+    "Natural Titanium",
+    "White Titanium"
+   ],
+   "models": [
+    "A2849",
+    "A3105",
+    "A3106",
+    "A3108"
+   ]
+  },
+  {
+   "norm": "iphone 16",
+   "name": "iPhone 16",
+   "type": "iPhone",
+   "released": "2024-09-20",
+   "colors": [
+    "Black",
+    "Pink",
+    "Teal",
+    "Ultramarine",
+    "White"
+   ],
+   "models": [
+    "A3081",
+    "A3286",
+    "A3287",
+    "A3288"
+   ]
+  },
+  {
+   "norm": "iphone 16 plus",
+   "name": "iPhone 16 Plus",
+   "type": "iPhone",
+   "released": "2024-09-20",
+   "colors": [
+    "Black",
+    "Pink",
+    "Teal",
+    "Ultramarine",
+    "White"
+   ],
+   "models": [
+    "A3082",
+    "A3289",
+    "A3290",
+    "A3291"
+   ]
+  },
+  {
+   "norm": "iphone 16 pro",
+   "name": "iPhone 16 Pro",
+   "type": "iPhone",
+   "released": "2024-09-20",
+   "colors": [
+    "Black Titanium",
+    "Desert Titanium",
+    "Natural Titanium",
+    "White Titanium"
+   ],
+   "models": [
+    "A3083",
+    "A3292",
+    "A3293",
+    "A3294"
+   ]
+  },
+  {
+   "norm": "iphone 16 pro max",
+   "name": "iPhone 16 Pro Max",
+   "type": "iPhone",
+   "released": "2024-09-20",
+   "colors": [
+    "Black Titanium",
+    "Desert Titanium",
+    "Natural Titanium",
+    "White Titanium"
+   ],
+   "models": [
+    "A3084",
+    "A3295",
+    "A3296",
+    "A3297"
+   ]
+  },
+  {
+   "norm": "iphone 16e",
+   "name": "iPhone 16e",
+   "type": "iPhone",
+   "released": "2025-02-28",
+   "colors": [
+    "Black",
+    "White"
+   ],
+   "models": [
+    "A3212",
+    "A3408",
+    "A3409",
+    "A3410"
+   ]
+  },
+  {
+   "norm": "iphone 17",
+   "name": "iPhone 17",
+   "type": "iPhone",
+   "released": "2025-09-19",
+   "colors": [
+    "Black",
+    "Lavender",
+    "Mist Blue",
+    "Sage",
+    "White"
+   ],
+   "models": [
+    "A3258",
+    "A3519",
+    "A3520",
+    "A3521"
+   ]
+  },
+  {
+   "norm": "iphone 17 pro",
+   "name": "iPhone 17 Pro",
+   "type": "iPhone",
+   "released": "2025-09-19",
+   "colors": [
+    "Cosmic Orange",
+    "Deep Blue",
+    "Silver"
+   ],
+   "models": [
+    "A3256",
+    "A3522",
+    "A3523",
+    "A3524"
+   ]
+  },
+  {
+   "norm": "iphone 17 pro max",
+   "name": "iPhone 17 Pro Max",
+   "type": "iPhone",
+   "released": "2025-09-19",
+   "colors": [
+    "Cosmic Orange",
+    "Deep Blue",
+    "Silver"
+   ],
+   "models": [
+    "A3257",
+    "A3525",
+    "A3526",
+    "A3527"
+   ]
+  },
+  {
+   "norm": "iphone 17e",
+   "name": "iPhone 17e",
+   "type": "iPhone",
+   "released": "2026-03-11",
+   "colors": [
+    "Black",
+    "Soft Pink",
+    "White"
+   ],
+   "models": [
+    "A3575",
+    "A3634",
+    "A3635"
+   ]
+  },
+  {
+   "norm": "iphone 6s",
+   "name": "iPhone 6s",
+   "type": "iPhone",
+   "released": "2015-09-25",
+   "colors": [
+    "Gold",
+    "Rose Gold",
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A1633",
+    "A1688",
+    "A1691",
+    "A1700"
+   ]
+  },
+  {
+   "norm": "iphone 6s plus",
+   "name": "iPhone 6s Plus",
+   "type": "iPhone",
+   "released": "2015-09-25",
+   "colors": [
+    "Gold",
+    "Rose Gold",
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A1634",
+    "A1687",
+    "A1690",
+    "A1699"
+   ]
+  },
+  {
+   "norm": "iphone 7 cdma",
+   "name": "iPhone 7 (CDMA)",
+   "type": "iPhone",
+   "released": "2016-09-16",
+   "colors": [
+    "(PRODUCT)RED",
+    "Black",
+    "Gold",
+    "Jet Black",
+    "Rose Gold",
+    "Silver"
+   ],
+   "models": [
+    "A1660",
+    "A1779",
+    "A1780"
+   ]
+  },
+  {
+   "norm": "iphone 7 gsm",
+   "name": "iPhone 7 (GSM)",
+   "type": "iPhone",
+   "released": "2016-09-16",
+   "colors": [
+    "(PRODUCT)RED",
+    "Black",
+    "Gold",
+    "Jet Black",
+    "Rose Gold",
+    "Silver"
+   ],
+   "models": [
+    "A1778"
+   ]
+  },
+  {
+   "norm": "iphone 7 plus cdma",
+   "name": "iPhone 7 Plus (CDMA)",
+   "type": "iPhone",
+   "released": "2016-09-16",
+   "colors": [
+    "(PRODUCT)RED",
+    "Black",
+    "Gold",
+    "Jet Black",
+    "Rose Gold",
+    "Silver"
+   ],
+   "models": [
+    "A1661",
+    "A1785",
+    "A1786"
+   ]
+  },
+  {
+   "norm": "iphone 7 plus gsm",
+   "name": "iPhone 7 Plus (GSM)",
+   "type": "iPhone",
+   "released": "2016-09-16",
+   "colors": [
+    "(PRODUCT)RED",
+    "Black",
+    "Gold",
+    "Jet Black",
+    "Rose Gold",
+    "Silver"
+   ],
+   "models": [
+    "A1784"
+   ]
+  },
+  {
+   "norm": "iphone 8 cdma",
+   "name": "iPhone 8 (CDMA)",
+   "type": "iPhone",
+   "released": "2017-09-22",
+   "colors": [
+    "(PRODUCT)RED",
+    "Gold",
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A1863",
+    "A1906",
+    "A1907"
+   ]
+  },
+  {
+   "norm": "iphone 8 gsm",
+   "name": "iPhone 8 (GSM)",
+   "type": "iPhone",
+   "released": "2017-09-22",
+   "colors": [
+    "(PRODUCT)RED",
+    "Gold",
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A1905"
+   ]
+  },
+  {
+   "norm": "iphone 8 plus cdma",
+   "name": "iPhone 8 Plus (CDMA)",
+   "type": "iPhone",
+   "released": "2017-09-22",
+   "colors": [
+    "(PRODUCT)RED",
+    "Gold",
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A1864",
+    "A1898",
+    "A1899"
+   ]
+  },
+  {
+   "norm": "iphone 8 plus gsm",
+   "name": "iPhone 8 Plus (GSM)",
+   "type": "iPhone",
+   "released": "2017-09-22",
+   "colors": [
+    "(PRODUCT)RED",
+    "Gold",
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A1897"
+   ]
+  },
+  {
+   "norm": "iphone air",
+   "name": "iPhone Air",
+   "type": "iPhone",
+   "released": "2025-09-19",
+   "colors": [
+    "Cloud White",
+    "Light Gold",
+    "Sky Blue",
+    "Space Black"
+   ],
+   "models": [
+    "A3260",
+    "A3516",
+    "A3517",
+    "A3518"
+   ]
+  },
+  {
+   "norm": "iphone se 1",
+   "name": "iPhone SE (1st generation)",
+   "type": "iPhone",
+   "released": "2016-03-31",
+   "colors": [
+    "Gold",
+    "Rose Gold",
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A1662",
+    "A1723",
+    "A1724"
+   ]
+  },
+  {
+   "norm": "iphone se 2",
+   "name": "iPhone SE (2nd generation)",
+   "type": "iPhone",
+   "released": "2020-04-24",
+   "colors": [
+    "(PRODUCT)RED",
+    "Black",
+    "White"
+   ],
+   "models": [
+    "A2275",
+    "A2296",
+    "A2297",
+    "A2298"
+   ]
+  },
+  {
+   "norm": "iphone se 3",
+   "name": "iPhone SE (3rd generation)",
+   "type": "iPhone",
+   "released": "2022-03-18",
+   "colors": [
+    "(PRODUCT)RED",
+    "Midnight",
+    "Starlight"
+   ],
+   "models": [
+    "A2595",
+    "A2782",
+    "A2783",
+    "A2784",
+    "A2785"
+   ]
+  },
+  {
+   "norm": "iphone x cdma",
+   "name": "iPhone X (CDMA)",
+   "type": "iPhone",
+   "released": "2017-11-03",
+   "colors": [
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A1865",
+    "A1902",
+    "A1903"
+   ]
+  },
+  {
+   "norm": "iphone x gsm",
+   "name": "iPhone X (GSM)",
+   "type": "iPhone",
+   "released": "2017-11-03",
+   "colors": [
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A1901"
+   ]
+  },
+  {
+   "norm": "iphone xr",
+   "name": "iPhone XR",
+   "type": "iPhone",
+   "released": "2018-10-26",
+   "colors": [
+    "(PRODUCT)RED",
+    "Black",
+    "Blue",
+    "Coral",
+    "White",
+    "Yellow"
+   ],
+   "models": [
+    "A1984",
+    "A2105",
+    "A2106",
+    "A2107",
+    "A2108"
+   ]
+  },
+  {
+   "norm": "iphone xs",
+   "name": "iPhone XS",
+   "type": "iPhone",
+   "released": "2018-09-21",
+   "colors": [
+    "Gold",
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A1920",
+    "A2097",
+    "A2098",
+    "A2099",
+    "A2100"
+   ]
+  },
+  {
+   "norm": "iphone xs max",
+   "name": "iPhone XS Max",
+   "type": "iPhone",
+   "released": "2018-09-21",
+   "colors": [
+    "Gold",
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A1921",
+    "A2101",
+    "A2102",
+    "A2104"
+   ]
+  },
+  {
+   "norm": "iphone xs max china mainland",
+   "name": "iPhone XS Max (China mainland)",
+   "type": "iPhone",
+   "released": "2018-09-21",
+   "colors": [
+    "Gold",
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A2103"
+   ]
+  },
+  {
+   "norm": "lightning",
+   "name": "Lightning Charging Case",
+   "type": "AirPods",
+   "released": "2016-12-19",
+   "colors": [
+    "White"
+   ],
+   "models": [
+    "A1602"
+   ]
+  },
+  {
+   "norm": "lightning for airpods 3",
+   "name": "Lightning Charging Case for AirPods (3rd generation)",
+   "type": "AirPods",
+   "released": "2022-09-07",
+   "colors": [
+    "White"
+   ],
+   "models": [
+    "A2897"
+   ]
+  },
+  {
+   "norm": "mac mini late",
+   "name": "Mac mini (Late 2018)",
+   "type": "Mac mini",
+   "released": "2018-11-07",
+   "colors": [
+    "Space Gray"
+   ],
+   "models": [
+    "A1993"
+   ]
+  },
+  {
+   "norm": "mac mini m1 late",
+   "name": "Mac mini (M1, Late 2020)",
+   "type": "Mac mini",
+   "released": "2020-11-17",
+   "colors": [
+    "Silver"
+   ],
+   "models": [
+    "A2348"
+   ]
+  },
+  {
+   "norm": "mac mini m2",
+   "name": "Mac mini (M2, 2023)",
+   "type": "Mac mini",
+   "released": "2023-01-24",
+   "colors": [
+    "Silver"
+   ],
+   "models": [
+    "A2686"
+   ]
+  },
+  {
+   "norm": "mac mini m2 pro",
+   "name": "Mac mini (M2 Pro, 2023)",
+   "type": "Mac mini",
+   "released": "2023-01-24",
+   "colors": [
+    "Silver"
+   ],
+   "models": [
+    "A2816"
+   ]
+  },
+  {
+   "norm": "mac mini m4",
+   "name": "Mac mini (M4, 2024)",
+   "type": "Mac mini",
+   "released": "2024-11-08",
+   "colors": [
+    "Silver"
+   ],
+   "models": [
+    "A3238"
+   ]
+  },
+  {
+   "norm": "mac mini m4 pro",
+   "name": "Mac mini (M4 Pro, 2024)",
+   "type": "Mac mini",
+   "released": "2024-11-08",
+   "colors": [
+    "Silver"
+   ],
+   "models": [
+    "A3239"
+   ]
+  },
+  {
+   "norm": "mac pro",
+   "name": "Mac Pro (2023)",
+   "type": "Mac Pro",
+   "released": "2019-12-10",
+   "colors": [
+    "Silver"
+   ],
+   "models": [
+    "A1991",
+    "A2786"
+   ]
+  },
+  {
+   "norm": "mac pro rack",
+   "name": "Mac Pro (Rack, 2023)",
+   "type": "Mac Pro",
+   "released": "2020-01-23",
+   "colors": [
+    "Silver"
+   ],
+   "models": [
+    "A2304",
+    "A2787"
+   ]
+  },
+  {
+   "norm": "mac studio m1 max",
+   "name": "Mac Studio (M1 Max)",
+   "type": "Mac Studio",
+   "released": "2022-03-18",
+   "colors": [
+    "Silver"
+   ],
+   "models": [
+    "A2615"
+   ]
+  },
+  {
+   "norm": "mac studio m1 ultra",
+   "name": "Mac Studio (M1 Ultra)",
+   "type": "Mac Studio",
+   "released": "2022-03-18",
+   "colors": [
+    "Silver"
+   ],
+   "models": [
+    "A2615"
+   ]
+  },
+  {
+   "norm": "mac studio m2 max",
+   "name": "Mac Studio (M2 Max, 2023)",
+   "type": "Mac Studio",
+   "released": "2023-06-13",
+   "colors": [
+    "Silver"
+   ],
+   "models": [
+    "A2901"
+   ]
+  },
+  {
+   "norm": "mac studio m2 ultra",
+   "name": "Mac Studio (M2 Ultra, 2023)",
+   "type": "Mac Studio",
+   "released": "2023-06-13",
+   "colors": [
+    "Silver"
+   ],
+   "models": [
+    "A2901"
+   ]
+  },
+  {
+   "norm": "mac studio m3 ultra",
+   "name": "Mac Studio (M3 Ultra, 2025)",
+   "type": "Mac Studio",
+   "released": "2025-03-12",
+   "colors": [
+    "Silver"
+   ],
+   "models": [
+    "A3389"
+   ]
+  },
+  {
+   "norm": "mac studio m4 max",
+   "name": "Mac Studio (M4 Max, 2025)",
+   "type": "Mac Studio",
+   "released": "2025-03-12",
+   "colors": [
+    "Silver"
+   ],
+   "models": [
+    "A3143"
+   ]
+  },
+  {
+   "norm": "macbook air 11 early",
+   "name": "MacBook Air (11-inch, Early 2015)",
+   "type": "MacBook Air",
+   "released": "2015-03-09",
+   "colors": [
+    "Silver"
+   ],
+   "models": [
+    "A1465"
+   ]
+  },
+  {
+   "norm": "macbook air 13",
+   "name": "MacBook Air (13-inch, 2017)",
+   "type": "MacBook Air",
+   "released": "2017-06-07",
+   "colors": [
+    "Silver"
+   ],
+   "models": [
+    "A1466"
+   ]
+  },
+  {
+   "norm": "macbook air 13 early",
+   "name": "MacBook Air (13-inch, Early 2015)",
+   "type": "MacBook Air",
+   "released": "2015-03-09",
+   "colors": [
+    "Silver"
+   ],
+   "models": [
+    "A1466"
+   ]
+  },
+  {
+   "norm": "macbook air 13 m1",
+   "name": "MacBook Air (M1, 2020)",
+   "type": "MacBook Air",
+   "released": "2020-11-17",
+   "colors": [
+    "Gold",
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A2337"
+   ]
+  },
+  {
+   "norm": "macbook air 13 m3",
+   "name": "MacBook Air (13-inch, M3, 2024)",
+   "type": "MacBook Air",
+   "released": "2024-03-08",
+   "colors": [
+    "Midnight",
+    "Silver",
+    "Space Gray",
+    "Starlight"
+   ],
+   "models": [
+    "A3113"
+   ]
+  },
+  {
+   "norm": "macbook air 13 m4",
+   "name": "MacBook Air (13-inch, M4, 2025)",
+   "type": "MacBook Air",
+   "released": "2025-03-12",
+   "colors": [
+    "Midnight",
+    "Silver",
+    "Sky Blue",
+    "Starlight"
+   ],
+   "models": [
+    "A3240"
+   ]
+  },
+  {
+   "norm": "macbook air 13 m5",
+   "name": "MacBook Air (13-inch, M5)",
+   "type": "MacBook Air",
+   "released": "2026-03-11",
+   "colors": [
+    "Midnight",
+    "Silver",
+    "Sky Blue",
+    "Starlight"
+   ],
+   "models": [
+    "A3449"
+   ]
+  },
+  {
+   "norm": "macbook air 15 m2",
+   "name": "MacBook Air (15-inch, M2, 2023)",
+   "type": "MacBook Air",
+   "released": "2023-06-13",
+   "colors": [
+    "Midnight",
+    "Silver",
+    "Space Gray",
+    "Starlight"
+   ],
+   "models": [
+    "A2941"
+   ]
+  },
+  {
+   "norm": "macbook air 15 m3",
+   "name": "MacBook Air (15-inch, M3, 2024)",
+   "type": "MacBook Air",
+   "released": "2024-03-08",
+   "colors": [
+    "Midnight",
+    "Silver",
+    "Space Gray",
+    "Starlight"
+   ],
+   "models": [
+    "A3114"
+   ]
+  },
+  {
+   "norm": "macbook air 15 m4",
+   "name": "MacBook Air (15-inch, M4, 2025)",
+   "type": "MacBook Air",
+   "released": "2025-03-12",
+   "colors": [
+    "Midnight",
+    "Silver",
+    "Sky Blue",
+    "Starlight"
+   ],
+   "models": [
+    "A3241"
+   ]
+  },
+  {
+   "norm": "macbook air 15 m5",
+   "name": "MacBook Air (15-inch, M5)",
+   "type": "MacBook Air",
+   "released": "2026-03-11",
+   "colors": [
+    "Midnight",
+    "Silver",
+    "Sky Blue",
+    "Starlight"
+   ],
+   "models": [
+    "A3448"
+   ]
+  },
+  {
+   "norm": "macbook air m1",
+   "name": "MacBook Air (M1, 2020)",
+   "type": "MacBook Air",
+   "released": "2020-11-17",
+   "colors": [
+    "Gold",
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A2337"
+   ]
+  },
+  {
+   "norm": "macbook air m2",
+   "name": "MacBook Air (M2, 2022)",
+   "type": "MacBook Air",
+   "released": "2022-07-15",
+   "colors": [
+    "Midnight",
+    "Silver",
+    "Space Gray",
+    "Starlight"
+   ],
+   "models": [
+    "A2681"
+   ]
+  },
+  {
+   "norm": "macbook air retina 13",
+   "name": "MacBook Air (Retina, 13-inch, 2018)",
+   "type": "MacBook Air",
+   "released": "2018-11-07",
+   "colors": [
+    "Gold",
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A1932",
+    "A2179"
+   ]
+  },
+  {
+   "norm": "macbook pro 13",
+   "name": "MacBook Pro (13-inch, 2018)",
+   "type": "MacBook Pro",
+   "released": "2018-07-12",
+   "colors": [
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A1989"
+   ]
+  },
+  {
+   "norm": "macbook pro 13 four thunderbolt 3 ports",
+   "name": "MacBook Pro (13-inch, 2016, Four Thunderbolt 3 ports)",
+   "type": "MacBook Pro",
+   "released": "2016-10-27",
+   "colors": [
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A1706",
+    "A1989",
+    "A2251"
+   ]
+  },
+  {
+   "norm": "macbook pro 13 m1",
+   "name": "MacBook Pro (13-inch, M1, 2020)",
+   "type": "MacBook Pro",
+   "released": "2020-11-17",
+   "colors": [
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A2338"
+   ]
+  },
+  {
+   "norm": "macbook pro 13 m2",
+   "name": "MacBook Pro (13-inch, M2, 2022)",
+   "type": "MacBook Pro",
+   "released": "2022-06-24",
+   "colors": [
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A2338"
+   ]
+  },
+  {
+   "norm": "macbook pro 13 two thunderbolt 3 ports",
+   "name": "MacBook Pro (13-inch, 2016, Two Thunderbolt 3 ports)",
+   "type": "MacBook Pro",
+   "released": "2016-10-27",
+   "colors": [
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A1708",
+    "A2159",
+    "A2289"
+   ]
+  },
+  {
+   "norm": "macbook pro 14 m1 max",
+   "name": "MacBook Pro (14-inch, M1 Max, 2021)",
+   "type": "MacBook Pro",
+   "released": "2021-10-18",
+   "colors": [
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A2442"
+   ]
+  },
+  {
+   "norm": "macbook pro 14 m1 pro",
+   "name": "MacBook Pro (14-inch, M1 Pro, 2021)",
+   "type": "MacBook Pro",
+   "released": "2021-10-18",
+   "colors": [
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A2442"
+   ]
+  },
+  {
+   "norm": "macbook pro 14 m2 max",
+   "name": "MacBook Pro (14-inch, M2 Max, 2023)",
+   "type": "MacBook Pro",
+   "released": "2023-01-24",
+   "colors": [
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A2779"
+   ]
+  },
+  {
+   "norm": "macbook pro 14 m2 pro",
+   "name": "MacBook Pro (14-inch, M2 Pro, 2023)",
+   "type": "MacBook Pro",
+   "released": "2023-01-24",
+   "colors": [
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A2779"
+   ]
+  },
+  {
+   "norm": "macbook pro 14 m3",
+   "name": "MacBook Pro (14-inch, M3, Nov 2023)",
+   "type": "MacBook Pro",
+   "released": "2023-11-07",
+   "colors": [
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A2918"
+   ]
+  },
+  {
+   "norm": "macbook pro 14 m3 max",
+   "name": "MacBook Pro (14-inch, 14-core M3 Max, Nov 2023)",
+   "type": "MacBook Pro",
+   "released": "2023-11-09",
+   "colors": [
+    "Silver",
+    "Space Black"
+   ],
+   "models": [
+    "A2992"
+   ]
+  },
+  {
+   "norm": "macbook pro 14 m3 pro",
+   "name": "MacBook Pro (14-inch, M3 Pro, Nov 2023)",
+   "type": "MacBook Pro",
+   "released": "2023-11-07",
+   "colors": [
+    "Silver",
+    "Space Black"
+   ],
+   "models": [
+    "A2992"
+   ]
+  },
+  {
+   "norm": "macbook pro 14 m4",
+   "name": "MacBook Pro (14-inch, M4, Nov 2024)",
+   "type": "MacBook Pro",
+   "released": "2024-11-08",
+   "colors": [
+    "Silver",
+    "Space Black"
+   ],
+   "models": [
+    "A3112"
+   ]
+  },
+  {
+   "norm": "macbook pro 14 m4 max",
+   "name": "MacBook Pro (14-inch, M4 Max, Nov 2024)",
+   "type": "MacBook Pro",
+   "released": "2024-11-08",
+   "colors": [
+    "Silver",
+    "Space Black"
+   ],
+   "models": [
+    "A3185"
+   ]
+  },
+  {
+   "norm": "macbook pro 14 m4 pro",
+   "name": "MacBook Pro (14-inch, M4 Pro, Nov 2024)",
+   "type": "MacBook Pro",
+   "released": "2024-11-08",
+   "colors": [
+    "Silver",
+    "Space Black"
+   ],
+   "models": [
+    "A3401"
+   ]
+  },
+  {
+   "norm": "macbook pro 14 m5",
+   "name": "MacBook Pro 14-inch (M5)",
+   "type": "MacBook Pro",
+   "released": "2025-10-22",
+   "colors": [
+    "Silver",
+    "Space Black"
+   ],
+   "models": [
+    "A3434"
+   ]
+  },
+  {
+   "norm": "macbook pro 14 m5 max",
+   "name": "MacBook Pro (14-inch, M5 Max)",
+   "type": "MacBook Pro",
+   "released": "2026-03-11",
+   "colors": [
+    "Silver",
+    "Space Black"
+   ],
+   "models": [
+    "A3427"
+   ]
+  },
+  {
+   "norm": "macbook pro 14 m5 pro",
+   "name": "MacBook Pro (14-inch, M5 Pro)",
+   "type": "MacBook Pro",
+   "released": "2026-03-11",
+   "colors": [
+    "Silver",
+    "Space Black"
+   ],
+   "models": [
+    "A3426"
+   ]
+  },
+  {
+   "norm": "macbook pro 15",
+   "name": "MacBook Pro (15-inch, 2016)",
+   "type": "MacBook Pro",
+   "released": "2016-10-27",
+   "colors": [
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A1707",
+    "A1990"
+   ]
+  },
+  {
+   "norm": "macbook pro 15 late radeon pro vega graphics",
+   "name": "MacBook Pro (15-inch, Late 2018, Radeon Pro Vega Graphics)",
+   "type": "MacBook Pro",
+   "released": "2018-11-14",
+   "colors": [
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A1990"
+   ]
+  },
+  {
+   "norm": "macbook pro 15 mid",
+   "name": "MacBook Pro (15-inch, Mid 2018)",
+   "type": "MacBook Pro",
+   "released": "2018-07-12",
+   "colors": [
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A1990"
+   ]
+  },
+  {
+   "norm": "macbook pro 15 radeon pro vega graphics",
+   "name": "MacBook Pro (15-inch, 2019, Radeon Pro Vega Graphics)",
+   "type": "MacBook Pro",
+   "released": "2019-05-21",
+   "colors": [
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A1990"
+   ]
+  },
+  {
+   "norm": "macbook pro 16",
+   "name": "MacBook Pro (16-inch, 2019)",
+   "type": "MacBook Pro",
+   "released": "2019-11-13",
+   "colors": [
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A2141"
+   ]
+  },
+  {
+   "norm": "macbook pro 16 m1 max",
+   "name": "MacBook Pro (16-inch, M1 Max, 2021)",
+   "type": "MacBook Pro",
+   "released": "2021-10-18",
+   "colors": [
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A2485"
+   ]
+  },
+  {
+   "norm": "macbook pro 16 m1 pro",
+   "name": "MacBook Pro (16-inch, M1 Pro, 2021)",
+   "type": "MacBook Pro",
+   "released": "2021-10-18",
+   "colors": [
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A2485"
+   ]
+  },
+  {
+   "norm": "macbook pro 16 m2 max",
+   "name": "MacBook Pro (16-inch, M2 Max, 2023)",
+   "type": "MacBook Pro",
+   "released": "2023-01-24",
+   "colors": [
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A2780"
+   ]
+  },
+  {
+   "norm": "macbook pro 16 m2 pro",
+   "name": "MacBook Pro (16-inch, M2 Pro, 2023)",
+   "type": "MacBook Pro",
+   "released": "2023-01-24",
+   "colors": [
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A2780"
+   ]
+  },
+  {
+   "norm": "macbook pro 16 m3 max",
+   "name": "MacBook Pro (16-inch, 14-core M3 Max, Nov 2023)",
+   "type": "MacBook Pro",
+   "released": "2023-11-09",
+   "colors": [
+    "Silver",
+    "Space Black"
+   ],
+   "models": [
+    "A2991"
+   ]
+  },
+  {
+   "norm": "macbook pro 16 m3 pro",
+   "name": "MacBook Pro (16-inch, M3 Pro, Nov 2023)",
+   "type": "MacBook Pro",
+   "released": "2023-11-07",
+   "colors": [
+    "Silver",
+    "Space Black"
+   ],
+   "models": [
+    "A2991"
+   ]
+  },
+  {
+   "norm": "macbook pro 16 m4 max",
+   "name": "MacBook Pro (16-inch, M4 Max, Nov 2024)",
+   "type": "MacBook Pro",
+   "released": "2024-11-08",
+   "colors": [
+    "Silver",
+    "Space Black"
+   ],
+   "models": [
+    "A3186"
+   ]
+  },
+  {
+   "norm": "macbook pro 16 m4 pro",
+   "name": "MacBook Pro (16-inch, M4 Pro, Nov 2024)",
+   "type": "MacBook Pro",
+   "released": "2024-11-08",
+   "colors": [
+    "Silver",
+    "Space Black"
+   ],
+   "models": [
+    "A3403"
+   ]
+  },
+  {
+   "norm": "macbook pro 16 m5 max",
+   "name": "MacBook Pro (16-inch, M5 Max)",
+   "type": "MacBook Pro",
+   "released": "2026-03-11",
+   "colors": [
+    "Silver",
+    "Space Black"
+   ],
+   "models": [
+    "A3429"
+   ]
+  },
+  {
+   "norm": "macbook pro 16 m5 pro",
+   "name": "MacBook Pro (16-inch, M5 Pro)",
+   "type": "MacBook Pro",
+   "released": "2026-03-11",
+   "colors": [
+    "Silver",
+    "Space Black"
+   ],
+   "models": [
+    "A3428"
+   ]
+  },
+  {
+   "norm": "macbook pro 16 radeon pro 5600m graphics",
+   "name": "MacBook Pro (16-inch, 2019, Radeon Pro 5600M Graphics)",
+   "type": "MacBook Pro",
+   "released": "2020-06-15",
+   "colors": [
+    "Silver",
+    "Space Gray"
+   ],
+   "models": [
+    "A2141"
+   ]
+  },
+  {
+   "norm": "macbook pro retina 13 early",
+   "name": "MacBook Pro (Retina, 13-inch, Early 2015)",
+   "type": "MacBook Pro",
+   "released": "2015-03-09",
+   "colors": [
+    "Silver"
+   ],
+   "models": [
+    "A1502"
+   ]
+  },
+  {
+   "norm": "macbook pro retina 15 mid dedicated graphics",
+   "name": "MacBook Pro (Retina, 15-inch, Mid 2015, Dedicated graphics)",
+   "type": "MacBook Pro",
+   "released": "2015-05-19",
+   "colors": [
+    "Silver"
+   ],
+   "models": [
+    "A1398"
+   ]
+  },
+  {
+   "norm": "macbook pro retina 15 mid integrated graphics",
+   "name": "MacBook Pro (Retina, 15-inch, Mid 2015, Integrated graphics)",
+   "type": "MacBook Pro",
+   "released": "2015-05-19",
+   "colors": [
+    "Silver"
+   ],
+   "models": [
+    "A1398"
+   ]
+  },
+  {
+   "norm": "magsafe for airpods 3",
+   "name": "MagSafe Charging Case for AirPods (3rd generation)",
+   "type": "AirPods",
+   "released": "2021-10-26",
+   "colors": [
+    "White"
+   ],
+   "models": [
+    "A2566"
+   ]
+  },
+  {
+   "norm": "magsafe for airpods pro",
+   "name": "MagSafe Charging Case for AirPods Pro",
+   "type": "AirPods",
+   "released": "2021-10-18",
+   "colors": [
+    "White"
+   ],
+   "models": [
+    "A2190"
+   ]
+  },
+  {
+   "norm": "magsafe for airpods pro 2",
+   "name": "MagSafe Charging Case for AirPods Pro (2nd generation)",
+   "type": "AirPods",
+   "released": "2022-09-23",
+   "colors": [
+    "White"
+   ],
+   "models": [
+    "A2617",
+    "A2700"
+   ]
+  },
+  {
+   "norm": "magsafe for airpods pro 3",
+   "name": "MagSafe Charging Case for AirPods Pro 3",
+   "type": "AirPods",
+   "released": "2025-09-19",
+   "colors": [
+    "White"
+   ],
+   "models": [
+    "A3122"
+   ]
+  },
+  {
+   "norm": "magsafe usb-c for airpods pro 2",
+   "name": "MagSafe Charging Case (USB-C) for AirPods Pro (2nd generation)",
+   "type": "AirPods",
+   "released": "2023-09-22",
+   "colors": [
+    "White"
+   ],
+   "models": [
+    "A2968"
+   ]
+  },
+  {
+   "norm": "powerbeats 4",
+   "name": "Powerbeats (4th generation)",
+   "type": "Beats Earbuds",
+   "released": "2020-03-16",
+   "colors": [
+    "AMBUSH Glow Edition",
+    "Black",
+    "Red",
+    "White"
+   ],
+   "models": [
+    "A2015"
+   ]
+  },
+  {
+   "norm": "powerbeats fit",
+   "name": "Powerbeats Fit Charging Case",
+   "type": "Beats Earbuds",
+   "released": "2025-10-02",
+   "colors": [],
+   "models": [
+    "A3476",
+    "A3477",
+    "A3479"
+   ]
+  },
+  {
+   "norm": "powerbeats pro",
+   "name": "Powerbeats Pro Charging Case",
+   "type": "Beats Earbuds",
+   "released": "2019-05-10",
+   "colors": [
+    "Black",
+    "Cloud Pink",
+    "FaZe Clan Edition - Red Tiger",
+    "Glacier Blue",
+    "Ivory",
+    "Lava Red",
+    "Melody Ehsani Edition - Blue/Yellow",
+    "Melody Ehsani Edition - Pink/Red",
+    "Melody Ehsani Edition - Royal Purple",
+    "Moss",
+    "NBA x Better Edition - NBA75 Ivory",
+    "Navy",
+    "Samuel Ross SR_A Edition",
+    "Spring Yellow",
+    "Yellow Paria Farzaneh Edition - Yellow/Purple",
+    "fragment design Edition"
+   ],
+   "models": [
+    "A2047",
+    "A2048",
+    "A2078",
+    "A2453",
+    "A2454"
+   ]
+  },
+  {
+   "norm": "powerbeats pro 2",
+   "name": "Powerbeats Pro 2 Charging Case",
+   "type": "Beats Earbuds",
+   "released": "2025-02-13",
+   "colors": [
+    "Electric Orange",
+    "Hyper Purple",
+    "Jet Black",
+    "Nike Edition",
+    "Quick Sand"
+   ],
+   "models": [
+    "A3157",
+    "A3158",
+    "A3159",
+    "A3160"
+   ]
+  },
+  {
+   "norm": "powerbeats²",
+   "name": "Powerbeats²",
+   "type": "Beats Earbuds",
+   "released": "2015-01-06",
+   "colors": [],
+   "models": [
+    "B0520",
+    "B0548"
+   ]
+  },
+  {
+   "norm": "powerbeats² wireless kith edition",
+   "name": "Powerbeats² Wireless KITH",
+   "type": "Beats Earbuds",
+   "released": "2016-06-12",
+   "colors": [],
+   "models": [
+    "B0516"
+   ]
+  },
+  {
+   "norm": "powerbeats² wireless undercover edition",
+   "name": "Powerbeats² Wireless UNDERCOVER",
+   "type": "Beats Earbuds",
+   "released": "2015-07",
+   "colors": [],
+   "models": [
+    "B0516"
+   ]
+  },
+  {
+   "norm": "powerbeats³ wireless",
+   "name": "Powerbeats³ Wireless",
+   "type": "Beats Earbuds",
+   "released": "2016-10-26",
+   "colors": [],
+   "models": [
+    "A1747"
+   ]
+  },
+  {
+   "norm": "powerbeats³ wireless balmain edition",
+   "name": "Powerbeats³ Wireless Balmain",
+   "type": "Beats Earbuds",
+   "released": "2017-07-19",
+   "colors": [],
+   "models": [
+    "A1747"
+   ]
+  },
+  {
+   "norm": "pretty sweet pill",
+   "name": "Pretty Sweet Pill",
+   "type": "Beats Speakers",
+   "released": "",
+   "colors": [],
+   "models": []
+  },
+  {
+   "norm": "unreleased apple tv",
+   "name": "Unreleased Apple TV",
+   "type": "Apple TV",
+   "released": "",
+   "colors": [],
+   "models": []
+  },
+  {
+   "norm": "unreleased apple watch series 2 38mm",
+   "name": "Unreleased Apple Watch Series 2 (Cellular, 38mm)",
+   "type": "Apple Watch",
+   "released": "",
+   "colors": [],
+   "models": []
+  },
+  {
+   "norm": "unreleased apple watch series 2 42mm",
+   "name": "Unreleased Apple Watch Series 2 (Cellular, 42mm)",
+   "type": "Apple Watch",
+   "released": "",
+   "colors": [],
+   "models": []
+  },
+  {
+   "norm": "unreleased ipad",
+   "name": "Unreleased iPad",
+   "type": "iPad",
+   "released": "",
+   "colors": [],
+   "models": []
+  },
+  {
+   "norm": "unreleased ipad mini",
+   "name": "Unreleased iPad mini",
+   "type": "iPad mini",
+   "released": "",
+   "colors": [],
+   "models": []
+  },
+  {
+   "norm": "unreleased ipad pro",
+   "name": "Unreleased iPad Pro",
+   "type": "iPad Pro",
+   "released": "",
+   "colors": [],
+   "models": []
+  },
+  {
+   "norm": "unreleased mac mini",
+   "name": "Unreleased Mac mini",
+   "type": "Mac mini",
+   "released": "",
+   "colors": [],
+   "models": []
+  },
+  {
+   "norm": "unreleased mac mini m1 max",
+   "name": "Unreleased Mac mini (M1 Max)",
+   "type": "Mac mini",
+   "released": "",
+   "colors": [],
+   "models": []
+  },
+  {
+   "norm": "unreleased mac mini m1 pro",
+   "name": "Unreleased Mac mini (M1 Pro)",
+   "type": "Mac mini",
+   "released": "",
+   "colors": [],
+   "models": []
+  },
+  {
+   "norm": "unreleased macbook air",
+   "name": "Unreleased MacBook Air",
+   "type": "MacBook Air",
+   "released": "",
+   "colors": [],
+   "models": []
+  },
+  {
+   "norm": "unreleased macbook pro",
+   "name": "Unreleased MacBook Pro",
+   "type": "MacBook Pro",
+   "released": "",
+   "colors": [],
+   "models": [
+    "A2147",
+    "A2158",
+    "A2182"
+   ]
+  },
+  {
+   "norm": "urbeats²",
+   "name": "urBeats²",
+   "type": "Beats Earbuds",
+   "released": "2016-03-16",
+   "colors": [],
+   "models": [
+    "B0547"
+   ]
+  },
+  {
+   "norm": "urbeats³",
+   "name": "urBeats³",
+   "type": "Beats Earbuds",
+   "released": "2017-09-13",
+   "colors": [
+    "Black",
+    "Blue",
+    "Defiant Black/Red",
+    "Gray",
+    "White"
+   ],
+   "models": [
+    "A1750"
+   ]
+  },
+  {
+   "norm": "urbeats³ lightning connector",
+   "name": "urBeats³ (Lightning Connector)",
+   "type": "Beats Earbuds",
+   "released": "2017-09-13",
+   "colors": [
+    "Black",
+    "Blue",
+    "Coral",
+    "Defiant Black/Red",
+    "Matte Gold",
+    "Matte Silver",
+    "Satin Gold",
+    "Satin Silver",
+    "Yellow"
+   ],
+   "models": [
+    "A1942"
+   ]
+  },
+  {
+   "norm": "wireless",
+   "name": "Wireless Charging Case",
+   "type": "AirPods",
+   "released": "2019-03-20",
+   "colors": [
+    "White"
+   ],
+   "models": [
+    "A1938"
+   ]
+  },
+  {
+   "norm": "wireless for airpods 4 anc",
+   "name": "Wireless Charging Case for AirPods 4 (ANC)",
+   "type": "AirPods",
+   "released": "2024-09-20",
+   "colors": [
+    "White"
+   ],
+   "models": [
+    "A3059"
+   ]
+  }
+ ]
+}

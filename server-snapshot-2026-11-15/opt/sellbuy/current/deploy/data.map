@@ -1,0 +1,12 @@
+# Где живут данные, которые не входят в релиз, а подставляются ссылками.
+#
+# формат: <каталог в релизе>|<каталог с данными>|<имена через пробел>
+#
+# При сборке релиза в каталоге приложения создаются символические ссылки на
+# эти данные. Удаление старого релиза данные не затрагивает.
+
+bots/sellbuy|/root/sellbuybot|database.db database.db-wal database.db-shm bot.db bot_old.db data.db parser_data.db sessions product_photos sellbuy_session.session sellbuy_session.session-journal userbot.session bot_output.log
+bots/price|/root/pricebot|cart.sqlite3 usage.sqlite3 shared_requests.sqlite3 user_lang.json backups service_account.json
+api/catalog|/opt/veranda-api|airpods-price-rejected-20261102.json cutout-report.json demand-sent.json demand.json dropped-report.json highlights-sent.json highlights.json market-pulse-sent.json market-pulse.json price-rank.json price-sources.json
+parser/shadow-go|/opt/sellbuy-go-parser|
+api/catalog-go|/opt/sellbuy-go-catalog|

@@ -1,0 +1,12 @@
+[Unit]
+Description=SellBuyBot daily backup (databases, photos, sessions, configs) to restic
+Documentation=file:///usr/local/bin/sellbuy-backup.sh
+
+[Service]
+Type=oneshot
+Nice=10
+IOSchedulingClass=idle
+UMask=0077
+EnvironmentFile=-/etc/sellbuy/backup.env
+MemoryMax=6G
+ExecStart=/usr/local/bin/sellbuy-backup.sh

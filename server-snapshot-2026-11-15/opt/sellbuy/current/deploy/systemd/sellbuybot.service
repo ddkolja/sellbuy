@@ -1,0 +1,14 @@
+[Unit]
+Description=SellBuy Telegram Bot
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/root/sellbuybot
+ExecStart=/root/sellbuybot/venv/bin/python3 /root/sellbuybot/main.py
+Restart=always
+RestartSec=5
+User=root
+
+[Install]
+WantedBy=multi-user.target

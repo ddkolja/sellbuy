@@ -1,0 +1,16 @@
+# Службы: каталог в релизе|юнит systemd|короткое имя|адрес проверки здоровья|зависимости
+#
+# Адрес проверки пустой — значит достаточно, что служба active.
+# «any:» — годится любой HTTP-ответ: проверяем, что процесс жив и слушает.
+# Порядок строк — порядок перезапуска: сначала тень и вспомогательные,
+# основной бот последним.
+#
+# Зависимости — каталоги, код которых служба импортирует вместе со своим.
+# Их отпечаток входит в отпечаток службы: изменился код зависимости —
+# служба перезапускается, иначе она осталась бы на старом коде.
+
+parser/shadow-go|sellbuy-go-shadow.service|shadow-go||
+api/catalog-go|sellbuy-go-catalog.service|catalog-go|any:http://127.0.0.1:8148/|
+bots/price|pricebot.service|price||
+api/catalog|veranda-api.service|catalog|http://127.0.0.1:9502/api/v1/health|bots/price
+bots/sellbuy|sellbuybot.service|sellbuy|http://127.0.0.1:9443/|bots/price

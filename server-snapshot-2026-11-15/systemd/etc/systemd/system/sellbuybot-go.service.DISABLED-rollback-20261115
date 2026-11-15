@@ -1,0 +1,18 @@
+[Unit]
+Description=SellBuy Bot Go
+After=network.target postgresql.service
+
+[Service]
+EnvironmentFile=/etc/sellbuy/sellbuybot.env
+EnvironmentFile=/etc/sellbuy/go.env
+Environment=WEBAPP_ADDR=:9443
+Type=simple
+User=ubuntu
+WorkingDirectory=/opt/sellbuy/go
+Environment=API_ADDR=:9090
+ExecStart=/opt/sellbuy/go/sellbuybot-go
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

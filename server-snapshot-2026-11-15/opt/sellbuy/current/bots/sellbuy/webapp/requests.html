@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Запросы</title>
+<script src="/static/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: var(--tg-theme-bg-color, #ffffff);
+    --text: var(--tg-theme-text-color, #000000);
+    --hint: var(--tg-theme-hint-color, #707579);
+    --link: var(--tg-theme-link-color, #2481cc);
+    --btn: var(--tg-theme-button-color, #2481cc);
+    --btn-text: var(--tg-theme-button-text-color, #ffffff);
+    --secondary: var(--tg-theme-secondary-bg-color, #f1f1f1);
+    --border: rgba(0,0,0,0.1);
+    --danger: #e53935;
+    --success: #43a047;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 15px; }
+  .container { padding: 16px; max-width: 480px; margin: 0 auto; padding-bottom: 90px; }
+
+  /* Tabs */
+  .tabs { display: flex; background: var(--secondary); border-radius: 10px; padding: 3px; margin-bottom: 16px; gap: 2px; }
+  .tab { flex: 1; text-align: center; padding: 8px 4px; border-radius: 8px; font-size: 13px; font-weight: 500; cursor: pointer; color: var(--hint); transition: all 0.2s; }
+  .tab.active { background: var(--bg); color: var(--text); box-shadow: 0 1px 4px rgba(0,0,0,0.12); }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  .section { background: var(--secondary); border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+  .section-title { font-size: 12px; font-weight: 600; color: var(--hint); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px; }
+  .section-title-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .section-title-row .section-title { margin-bottom: 0; }
+
+  select, input[type=text], textarea {
+    width: 100%; background: var(--bg); color: var(--text);
+    border: 1px solid var(--border); border-radius: 8px;
+    padding: 10px 12px; font-size: 15px; outline: none;
+    font-family: inherit; appearance: none;
+  }
+  select:focus, input[type=text]:focus, textarea:focus { border-color: var(--btn); }
+  textarea { resize: none; min-height: 110px; line-height: 1.5; }
+  .select-wrap { position: relative; margin-bottom: 8px; }
+  .select-wrap::after {
+    content: '▾'; position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+    color: var(--hint); pointer-events: none; font-size: 13px;
+  }
+
+  .btn { border: none; cursor: pointer; border-radius: 10px; padding: 12px 16px; font-size: 15px; font-weight: 500; font-family: inherit; display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; transition: opacity 0.15s; }
+  .btn:active { opacity: 0.75; }
+  .btn-primary { background: var(--btn); color: var(--btn-text); }
+  .btn-secondary { background: var(--secondary); color: var(--text); border: 1px solid var(--border); }
+  .btn-danger { background: rgba(229,57,53,0.12); color: var(--danger); }
+  .btn-success { background: rgba(67,160,71,0.12); color: var(--success); }
+  .btn-sm { padding: 7px 12px; font-size: 13px; border-radius: 8px; width: auto; }
+  .btn-icon { padding: 7px 10px; font-size: 14px; border-radius: 8px; width: auto; }
+  .btn-row { display: flex; gap: 8px; margin-top: 10px; }
+
+  /* Chips */
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; min-height: 0; margin-top: 8px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: var(--btn); color: var(--btn-text);
+    border-radius: 20px; padding: 5px 10px; font-size: 13px;
+    max-width: 100%;
+  }
+  .chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
+  .chip-del { cursor: pointer; opacity: 0.8; font-size: 15px; line-height: 1; flex-shrink: 0; }
+  .chip-del:hover { opacity: 1; }
+
+  /* Chat list */
+  .chat-item { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .chat-item:last-child { border-bottom: none; }
+  .chat-item input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--btn); cursor: pointer; flex-shrink: 0; }
+  .chat-item label { cursor: pointer; flex: 1; font-size: 14px; line-height: 1.3; }
+  .chat-hint { font-size: 12px; color: var(--hint); }
+  .chat-tag { font-size: 10px; background: rgba(36,129,204,0.12); color: var(--btn); border-radius: 4px; padding: 2px 5px; margin-left: 4px; }
+  .chat-item-actions { display: flex; gap: 4px; flex-shrink: 0; }
+
+  /* User chats list */
+  .user-chat-row { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .user-chat-row:last-child { border-bottom: none; }
+  .user-chat-info { flex: 1; }
+  .user-chat-title { font-size: 14px; font-weight: 500; }
+  .user-chat-username { font-size: 12px; color: var(--hint); }
+
+  /* Saved list */
+  .saved-item { background: var(--secondary); border-radius: 12px; padding: 14px; margin-bottom: 10px; }
+  .saved-header { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 6px; }
+  .saved-name { font-weight: 600; font-size: 15px; flex: 1; }
+  .saved-meta { font-size: 12px; color: var(--hint); margin-bottom: 8px; }
+  .saved-text { font-size: 13px; color: var(--hint); margin-bottom: 10px; white-space: pre-wrap; word-break: break-word; max-height: 60px; overflow: hidden; text-overflow: ellipsis; }
+  .saved-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+  /* Add chat form */
+  .add-chat-form { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-top: 12px; }
+  .add-chat-form input { margin-bottom: 8px; }
+  .add-chat-form input:last-of-type { margin-bottom: 0; }
+
+  /* Toast */
+  #toast { position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.8); color: #fff; padding: 10px 18px; border-radius: 20px; font-size: 14px; opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 1000; white-space: nowrap; }
+  #toast.show { opacity: 1; }
+
+  /* Storage input */
+  .storage-row { display: flex; gap: 8px; margin-bottom: 8px; }
+  .storage-row input { flex: 1; }
+
+  /* Auth warning */
+  .auth-warn { background: rgba(229,57,53,0.1); border: 1px solid rgba(229,57,53,0.3); border-radius: 8px; padding: 10px 12px; font-size: 13px; color: var(--danger); margin-bottom: 14px; display: none; }
+
+  /* History autocomplete */
+  .history-section { margin-bottom: 10px; }
+  .history-title { font-size: 12px; color: var(--hint); margin-bottom: 6px; }
+  .history-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+  .history-chip { background: var(--secondary); border: 1px solid var(--border); border-radius: 16px; padding: 4px 10px; font-size: 12px; cursor: pointer; color: var(--text); transition: background 0.15s; }
+  .history-chip:hover { background: var(--btn); color: var(--btn-text); border-color: var(--btn); }
+
+  #loading { text-align: center; padding: 40px; color: var(--hint); }
+  .empty { text-align: center; color: var(--hint); font-size: 14px; padding: 24px 0; }
+
+  /* Bottom action bar */
+  .bottom-bar { position: fixed; bottom: 0; left: 0; right: 0; background: var(--bg); border-top: 1px solid var(--border); padding: 10px 16px; display: flex; gap: 8px; z-index: 100; }
+  .bottom-bar .btn { flex: 1; }
+
+  /* Divider */
+  .divider { height: 1px; background: var(--border); margin: 8px 0; }
+</style>
+<link rel="stylesheet" href="/static/ui.css">
+<script src="/static/app.js"></script>
+</head>
+<body data-page="requests" data-title="Запросы">
+<main class="app-main">
+<div id="loading">Загружаю...</div>
+<div id="content" style="display:none">
+  <div class="container">
+
+    <div class="tabs">
+      <div class="tab active" id="tab-btn-constructor" onclick="switchTab('constructor')">📝 Запрос</div>
+      <div class="tab" id="tab-btn-saved" onclick="switchTab('saved')">💾 Сохранённые</div>
+      <div class="tab" id="tab-btn-chats" onclick="switchTab('chats')">💬 Мои чаты</div>
+    </div>
+
+    <!-- ═══════════════ TAB: CONSTRUCTOR ═══════════════ -->
+    <div id="tab-constructor" class="tab-content active">
+
+      <div id="authWarn" class="auth-warn">
+        ⚠️ Аккаунт не подключён. Для отправки от своего имени авторизуйтесь через /auth в боте.
+      </div>
+
+      <!-- History autocomplete -->
+      <div id="historySection" class="history-section" style="display:none">
+        <div class="history-title">Недавние запросы (нажмите для добавления):</div>
+        <div class="history-chips" id="historyChips"></div>
+      </div>
+
+      <!-- Item selector -->
+      <div class="section">
+        <div class="section-title">Добавить позицию</div>
+
+        <div class="select-wrap">
+          <select id="selBrand" onchange="onBrandChange()">
+            <option value="">— Бренд —</option>
+          </select>
+        </div>
+        <div class="select-wrap">
+          <select id="selProduct" onchange="onProductChange()" disabled>
+            <option value="">— Товар —</option>
+          </select>
+        </div>
+        <div class="select-wrap">
+          <select id="selModel" disabled>
+            <option value="">— Модель / версия —</option>
+          </select>
+        </div>
+        <div class="storage-row">
+          <input type="text" id="inpStorage" placeholder="Объём / цвет (необязательно)" maxlength="40">
+        </div>
+        <div class="select-wrap">
+          <input type="text" id="inpCustom" placeholder="Доп. условие: HK, OEM, новый, б/у..." maxlength="60">
+        </div>
+
+        <button class="btn btn-primary" onclick="addItem()" style="margin-top:8px">+ Добавить позицию</button>
+
+        <div id="chips" class="chips" style="margin-top:10px"></div>
+      </div>
+
+      <!-- Text area -->
+      <div class="section">
+        <div class="section-title-row">
+          <div class="section-title">Текст запроса</div>
+          <button class="btn btn-secondary btn-sm" onclick="regenerateText()">↻ Авто</button>
+        </div>
+        <div style="display:flex;gap:12px;margin-bottom:10px;font-size:13px;flex-wrap:wrap">
+          <label style="display:flex;align-items:center;gap:4px;cursor:pointer">
+            <input type="checkbox" id="cbIncludeBrand" checked onchange="regenerateText()"> Бренд
+          </label>
+          <label style="display:flex;align-items:center;gap:4px;cursor:pointer">
+            <input type="checkbox" id="cbAddBuy" onchange="regenerateText()"> «Куплю»
+          </label>
+          <label style="display:flex;align-items:center;gap:4px;cursor:pointer">
+            <input type="checkbox" id="cbAddSuggest" onchange="regenerateText()"> «Предложите»
+          </label>
+        </div>
+        <textarea id="txtRequest" placeholder="Текст вашего запроса..."></textarea>
+      </div>
+
+      <!-- Chat selector -->
+      <div class="section">
+        <div class="section-title-row">
+          <div class="section-title">Чаты для отправки</div>
+          <button class="btn btn-secondary btn-sm" onclick="toggleAllChats()">☑️ Все</button>
+        </div>
+        <div id="chatList"></div>
+      </div>
+
+    </div><!-- /tab-constructor -->
+
+    <!-- ═══════════════ TAB: SAVED ═══════════════ -->
+    <div id="tab-saved" class="tab-content">
+      <div id="savedList"></div>
+      <div id="savedEmpty" class="empty" style="display:none">Нет сохранённых запросов</div>
+    </div>
+
+    <!-- ═══════════════ TAB: MY CHATS ═══════════════ -->
+    <div id="tab-chats" class="tab-content">
+      <div class="section">
+        <div class="section-title-row">
+          <div class="section-title">Мои чаты</div>
+          <button class="btn btn-primary btn-sm" onclick="showAddChatForm()">+ Добавить</button>
+        </div>
+
+        <!-- Add / Edit form -->
+        <div id="chatForm" class="add-chat-form" style="display:none">
+          <input type="text" id="inpChatTitle" placeholder="Название чата *" maxlength="80">
+          <input type="text" id="inpChatLink" placeholder="@username или t.me/... (если открытый)" maxlength="120" style="margin-top:8px">
+          <input type="text" id="inpChatId" placeholder="ID чата: -100... (если закрытый)" maxlength="30" style="margin-top:8px">
+          <div class="btn-row" style="margin-top:10px">
+            <button class="btn btn-primary btn-sm" onclick="submitChatForm()">💾 Сохранить</button>
+            <button class="btn btn-secondary btn-sm" onclick="cancelChatForm()">Отмена</button>
+          </div>
+        </div>
+
+        <div id="userChatList" style="margin-top:8px"></div>
+        <div id="userChatEmpty" class="empty" style="display:none">Нет добавленных чатов.<br>Нажмите «+ Добавить» чтобы добавить свой чат.</div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Предустановленные чаты</div>
+        <div id="predefinedList"></div>
+      </div>
+    </div>
+
+  </div><!-- /container -->
+</div><!-- /content -->
+
+<!-- Bottom action bar -->
+<div class="bottom-bar" id="bottomBar" style="display:none">
+  <button class="btn btn-secondary" onclick="saveRequest()">💾 Сохранить</button>
+  <button class="btn btn-primary" onclick="sendRequest()" id="btnSend">📤 Отправить</button>
+</div>
+
+<div id="toast"></div>
+
+</main>
+<script>
+const tg = window.Telegram.WebApp;
+tg.expand();
+const uid = SB.uid();
+const BASE = location.origin;
+
+let catalog = {};
+let items = [];
+let predefinedChats = [];   // [{username, title}] from config
+let userChats = [];          // [{id, username, title}] from DB
+let historyData = [];
+let editingId = null;       // editing saved request
+let editingChatId = null;   // editing user chat
+
+// Key used for checkbox IDs — must be consistent everywhere
+function chatKey(username) {
+  return 'chat_' + String(username || '').replace(/[^a-zA-Z0-9]/g, '_');
+}
+
+// ── Init ─────────────────────────────────────────────────────
+async function init() {
+  try {
+    const [catRes, predRes, histRes, authRes, userChatRes, radarRes] = await Promise.all([
+      fetch(`${BASE}/api/requests/catalog`),
+      fetch(`${BASE}/api/predefined_chats`),
+      fetch(`${BASE}/api/requests/history/${uid}`),
+      fetch(`${BASE}/api/auth/status/${uid}`),
+      fetch(`${BASE}/api/my_chats/${uid}`),
+      fetch(`${BASE}/api/radar/${uid}`)
+    ]);
+
+    catalog = await catRes.json();
+    predefinedChats = predRes.ok ? await predRes.json() : [];
+    historyData = histRes.ok ? await histRes.json() : [];
+    if (userChatRes.ok) {
+        const rawChats = await userChatRes.json();
+        userChats = rawChats.map(c => ({
+            id: c.id,
+            username: c.chat_username || String(c.chat_id || ''),
+            title: c.chat_title || 'Без названия'
+        }));
+    } else {
+        userChats = [];
+    }
+    
+    if (radarRes.ok) {
+        const radarData = await radarRes.json();
+        const monitorChats = radarData.monitor_chats || [];
+        monitorChats.forEach(uname => {
+            uname = uname.toLowerCase().replace('@', '');
+            if (!predefinedChats.find(x => x.username.toLowerCase() === uname) && 
+                !userChats.find(x => String(x.username).toLowerCase() === uname)) {
+                userChats.push({
+                    id: 'temp_' + uname,
+                    username: uname,
+                    title: 'Другой источник'
+                });
+            }
+        });
+    }
+    const authStatus = authRes.ok ? await authRes.json() : {};
+
+    if (!authStatus.authorised && !authStatus.fallback) {
+      document.getElementById('authWarn').style.display = 'block';
+    }
+
+    fillBrandSelect();
+    renderChatList();
+    renderHistory();
+    renderUserChatList();
+    renderPredefinedList();
+    await renderSaved();
+
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('content').style.display = 'block';
+    document.getElementById('bottomBar').style.display = 'flex';
+  } catch (e) {
+    document.getElementById('loading').textContent = 'Ошибка загрузки: ' + e.message;
+  }
+}
+
+// ── Brand/Product/Model selects ──────────────────────────────
+function fillBrandSelect() {
+  const sel = document.getElementById('selBrand');
+  sel.innerHTML = '<option value="">— Бренд —</option>';
+  Object.keys(catalog).forEach(b => {
+    const o = document.createElement('option');
+    o.value = b; o.textContent = b;
+    sel.appendChild(o);
+  });
+}
+
+function onBrandChange() {
+  const brand = document.getElementById('selBrand').value;
+  const selProd = document.getElementById('selProduct');
+  const selModel = document.getElementById('selModel');
+  selProd.innerHTML = '<option value="">— Товар —</option>';
+  selModel.innerHTML = '<option value="">— Модель / версия —</option>';
+  selModel.disabled = true;
+  if (!brand) { selProd.disabled = true; return; }
+  selProd.disabled = false;
+  const products = catalog[brand] || {};
+  Object.keys(products).forEach(p => {
+    const o = document.createElement('option');
+    o.value = p; o.textContent = p;
+    selProd.appendChild(o);
+  });
+}
+
+function onProductChange() {
+  const brand = document.getElementById('selBrand').value;
+  const product = document.getElementById('selProduct').value;
+  const selModel = document.getElementById('selModel');
+  selModel.innerHTML = '<option value="">— Модель / версия —</option>';
+  if (!brand || !product) { selModel.disabled = true; return; }
+  const models = (catalog[brand]?.[product]?.models) || [];
+  selModel.disabled = models.length === 0;
+  models.forEach(m => {
+    const o = document.createElement('option');
+    o.value = m; o.textContent = m;
+    selModel.appendChild(o);
+  });
+}
+
+// ── Items management ─────────────────────────────────────────
+function addItem() {
+  const brand = document.getElementById('selBrand').value;
+  const product = document.getElementById('selProduct').value;
+  const model = document.getElementById('selModel').value;
+  const storage = document.getElementById('inpStorage').value.trim();
+  const custom = document.getElementById('inpCustom').value.trim();
+
+  if (!brand && !product && !custom) {
+    showToast('Выберите бренд или введите доп. условие');
+    return;
+  }
+
+  items.push({ brand, product, model, storage, custom });
+  resetSelectors();
+  renderChips();
+  regenerateText();
+}
+
+function removeItem(idx) {
+  items.splice(idx, 1);
+  renderChips();
+  regenerateText();
+}
+
+function resetSelectors() {
+  document.getElementById('selBrand').value = '';
+  document.getElementById('selProduct').innerHTML = '<option value="">— Товар —</option>';
+  document.getElementById('selProduct').disabled = true;
+  document.getElementById('selModel').innerHTML = '<option value="">— Модель / версия —</option>';
+  document.getElementById('selModel').disabled = true;
+  document.getElementById('inpStorage').value = '';
+  document.getElementById('inpCustom').value = '';
+}
+
+function chipLabel(item) {
+  const parts = [item.brand, item.product, item.model, item.storage, item.custom].filter(Boolean);
+  return parts.join(' ') || '?';
+}
+
+function renderChips() {
+  const el = document.getElementById('chips');
+  if (items.length === 0) { el.innerHTML = ''; return; }
+  el.innerHTML = items.map((item, i) =>
+    `<div class="chip">
+      <span>${escHtml(chipLabel(item))}</span>
+      <span class="chip-del" onclick="removeItem(${i})">✕</span>
+    </div>`
+  ).join('');
+}
+
+// ── Text auto-generation ─────────────────────────────────────
+function regenerateText() {
+  if (items.length === 0) {
+    document.getElementById('txtRequest').value = '';
+    return;
+  }
+  const incBrand = document.getElementById('cbIncludeBrand')?.checked;
+  const incBuy = document.getElementById('cbAddBuy')?.checked;
+  const incSuggest = document.getElementById('cbAddSuggest')?.checked;
+
+  const lines = items.map(item => {
+    const parts = [
+      incBrand ? item.brand : null, 
+      item.product, 
+      item.model, 
+      item.storage, 
+      item.custom
+    ].filter(Boolean);
+    return parts.join(' ');
+  });
+
+  let prefix = '';
+  if (incBuy && incSuggest) prefix = 'Куплю / Предложите:\n';
+  else if (incBuy) prefix = 'Куплю:\n';
+  else if (incSuggest) prefix = 'Предложите:\n';
+
+  const text = prefix + lines.join('\n');
+  document.getElementById('txtRequest').value = text;
+}
+
+// ── Chat list (constructor tab) ───────────────────────────────
+function allChats() {
+  // Merge predefined + user chats; user chats tagged
+  const pred = predefinedChats.map(c => ({ ...c, isUser: false }));
+  const user = userChats.map(c => ({ username: c.username, title: c.title, isUser: true, id: c.id }));
+  return [...pred, ...user];
+}
+
+function renderChatList() {
+  const el = document.getElementById('chatList');
+  const chats = allChats();
+  if (!chats.length) {
+    el.innerHTML = '<div class="empty">Нет доступных чатов.<br>Добавьте чаты во вкладке «Мои чаты».</div>';
+    return;
+  }
+  el.innerHTML = chats.map(c => {
+    const key = chatKey(c.username);
+    const tag = c.isUser ? '<span class="chat-tag">мой</span>' : '';
+    return `<div class="chat-item">
+      <input type="checkbox" id="${key}" value="${escAttr(c.username)}">
+      <label for="${key}">${escHtml(c.title)}${tag}<br><span class="chat-hint">@${escHtml(c.username)}</span></label>
+    </div>`;
+  }).join('');
+}
+
+function getSelectedChats() {
+  return allChats()
+    .filter(c => {
+      const el = document.getElementById(chatKey(c.username));
+      return el && el.checked;
+    })
+    .map(c => c.username);
+}
+
+function toggleAllChats() {
+  const chats = allChats();
+  const els = chats.map(c => document.getElementById(chatKey(c.username)));
+  const anyUnchecked = els.some(el => el && !el.checked);
+  els.forEach(el => { if (el) el.checked = anyUnchecked; });
+}
+
+function restoreCheckedChats(savedChatUsernames) {
+  allChats().forEach(c => {
+    const el = document.getElementById(chatKey(c.username));
+    if (el) el.checked = (savedChatUsernames || []).includes(c.username);
+  });
+}
+
+// ── User chats tab ─────────────────────────────────────────
+function renderUserChatList() {
+  const el = document.getElementById('userChatList');
+  const empty = document.getElementById('userChatEmpty');
+  if (!userChats.length) {
+    el.innerHTML = '';
+    empty.style.display = 'block';
+    return;
+  }
+  empty.style.display = 'none';
+  el.innerHTML = userChats.map(c =>
+    `<div class="user-chat-row">
+      <div class="user-chat-info">
+        <div class="user-chat-title">${escHtml(c.title)}</div>
+        <div class="user-chat-username">@${escHtml(c.username)}</div>
+      </div>
+      <div class="chat-item-actions">
+        <button class="btn btn-secondary btn-icon" onclick="editUserChat('${c.id}')" title="Редактировать">✏️</button>
+        <button class="btn btn-danger btn-icon" onclick="deleteUserChat('${c.id}')" title="Удалить">🗑</button>
+      </div>
+    </div>`
+  ).join('');
+}
+
+function renderPredefinedList() {
+  const el = document.getElementById('predefinedList');
+  if (!predefinedChats.length) {
+    el.innerHTML = '<div class="empty">Нет предустановленных чатов</div>';
+    return;
+  }
+  el.innerHTML = predefinedChats.map(c =>
+    `<div class="user-chat-row">
+      <div class="user-chat-info">
+        <div class="user-chat-title">${escHtml(c.title)}</div>
+        <div class="user-chat-username">@${escHtml(c.username)}</div>
+      </div>
+    </div>`
+  ).join('');
+}
+
+function showAddChatForm() {
+  editingChatId = null;
+  document.getElementById('inpChatTitle').value = '';
+  document.getElementById('inpChatLink').value = '';
+  document.getElementById('inpChatId').value = '';
+  document.getElementById('chatForm').style.display = 'block';
+  document.getElementById('inpChatTitle').focus();
+}
+
+function editUserChat(id) {
+  if (typeof id === 'string') {
+      const numId = parseInt(id);
+      if (!isNaN(numId) && !id.startsWith('temp_')) id = numId;
+  }
+  const chat = userChats.find(c => c.id === id);
+  if (!chat) return;
+  
+  if (typeof id === 'string' && id.startsWith('temp_')) {
+      editingChatId = null;
+  } else {
+      editingChatId = id;
+  }
+  
+  document.getElementById('inpChatTitle').value = (chat.title === 'Другой источник') ? '' : chat.title;
+  
+  const uname = String(chat.username || '');
+  if (uname && !uname.startsWith('-') && !/^\d+$/.test(uname)) {
+      document.getElementById('inpChatLink').value = uname ? `https://t.me/${uname}` : '';
+      document.getElementById('inpChatId').value = '';
+  } else if (uname) {
+      document.getElementById('inpChatLink').value = '';
+      document.getElementById('inpChatId').value = uname;
+  } else {
+      document.getElementById('inpChatLink').value = '';
+      document.getElementById('inpChatId').value = chat.chat_id ? String(chat.chat_id) : '';
+  }
+  
+  document.getElementById('chatForm').style.display = 'block';
+  document.getElementById('inpChatTitle').focus();
+}
+
+function cancelChatForm() {
+  editingChatId = null;
+  document.getElementById('inpChatTitle').value = '';
+  document.getElementById('inpChatLink').value = '';
+  document.getElementById('inpChatId').value = '';
+  document.getElementById('chatForm').style.display = 'none';
+}
+
+async function submitChatForm() {
+  const title = document.getElementById('inpChatTitle').value.trim();
+  const linkRaw = document.getElementById('inpChatLink').value.trim();
+  const chatIdRaw = document.getElementById('inpChatId').value.trim();
+
+  if (!title) { showToast('Укажите название чата'); return; }
+  if (!linkRaw && !chatIdRaw) { showToast('Укажите ссылку или ID чата'); return; }
+
+  const link = linkRaw.replace(/^@/, '').replace(/^.*t\.me\//, '');
+  const chatId = chatIdRaw;
+
+  try {
+    let res;
+    if (editingChatId) {
+      res = await fetch(`${BASE}/api/my_chats/update`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ uid, id: editingChatId, link, chat_id: chatId, title }),
+      });
+    } else {
+      res = await fetch(`${BASE}/api/my_chats/add`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ uid, link, chat_id: chatId, title }),
+      });
+    }
+    const data = await res.json();
+    if (data.success) {
+      showToast(editingChatId ? '✅ Чат обновлён' : '✅ Чат добавлен');
+      cancelChatForm();
+      // Reload user chats
+      const r = await fetch(`${BASE}/api/my_chats/${uid}`);
+      if (r.ok) {
+        const rawChats = await r.json();
+        userChats = rawChats.map(c => ({
+            id: c.id,
+            username: c.chat_username || String(c.chat_id || ''),
+            title: c.chat_title || 'Без названия'
+        }));
+      }
+      
+      const radarRes = await fetch(`${BASE}/api/radar/${uid}`);
+      if (radarRes.ok) {
+          const radarData = await radarRes.json();
+          const monitorChats = radarData.monitor_chats || [];
+          monitorChats.forEach(uname => {
+              uname = uname.toLowerCase().replace('@', '');
+              if (!predefinedChats.find(x => x.username.toLowerCase() === uname) && 
+                  !userChats.find(x => String(x.username).toLowerCase() === uname)) {
+                  userChats.push({
+                      id: 'temp_' + uname,
+                      username: uname,
+                      title: 'Другой источник'
+                  });
+              }
+          });
+      }
+      renderUserChatList();
+      renderChatList(); // update constructor tab too
+    } else {
+      showToast('❌ ' + (data.error || 'Ошибка'));
+    }
+  } catch (e) {
+    showToast('❌ ' + e.message);
+  }
+}
+
+async function deleteUserChat(id) {
+  if (typeof id === 'string') {
+      const numId = parseInt(id);
+      if (!isNaN(numId) && !id.startsWith('temp_')) id = numId;
+  }
+  if (typeof id === 'string' && id.startsWith('temp_')) {
+      showToast('Этот чат был добавлен в Перехвате. Удалите его там.');
+      return;
+  }
+  tg.showConfirm('Удалить этот чат из списка?', async (ok) => {
+    if (!ok) return;
+    await fetch(`${BASE}/api/my_chats/delete`, { 
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: id })
+    });
+    const r = await fetch(`${BASE}/api/my_chats/${uid}`);
+    if (r.ok) {
+        const rawChats = await r.json();
+        userChats = rawChats.map(c => ({
+            id: c.id,
+            username: c.chat_username || String(c.chat_id || ''),
+            title: c.chat_title || 'Без названия'
+        }));
+    }
+    renderUserChatList();
+    renderChatList();
+    showToast('Чат удалён');
+  });
+}
+
+// ── History autocomplete ──────────────────────────────────────
+function renderHistory() {
+  if (!historyData.length) return;
+  const el = document.getElementById('historyChips');
+  document.getElementById('historySection').style.display = 'block';
+  el.innerHTML = historyData.slice(0, 20).map((h, i) => {
+    const label = [h.brand, h.product, h.model, h.storage].filter(Boolean).join(' ');
+    return `<div class="history-chip" onclick="addFromHistory(${i})">${escHtml(label)}</div>`;
+  }).join('');
+}
+
+function addFromHistory(i) {
+  const h = historyData[i];
+  items.push({ brand: h.brand || '', product: h.product || '', model: h.model || '', storage: h.storage || '', custom: '' });
+  renderChips();
+  regenerateText();
+  showToast('Добавлено: ' + [h.brand, h.product, h.model].filter(Boolean).join(' '));
+}
+
+// ── Send ──────────────────────────────────────────────────────
+async function sendRequest() {
+  const text = document.getElementById('txtRequest').value.trim();
+  const selectedChats = getSelectedChats();
+  const name = items.length ? chipLabel(items[0]) : text.substring(0, 40);
+
+  if (!text) { showToast('Введите текст запроса'); return; }
+  if (!selectedChats.length) { showToast('Выберите хотя бы один чат'); return; }
+
+  const btn = document.getElementById('btnSend');
+  btn.disabled = true;
+  btn.textContent = '⏳ Отправляю...';
+
+  try {
+    const res = await fetch(`${BASE}/api/requests/send`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ user_id: uid, text, chats: selectedChats, items, name }),
+    });
+    const data = await res.json();
+    if (data.ok) {
+      const sentCount = (data.sent || []).length;
+      const notMember = data.not_member || [];
+      const failed = (data.failed || []).filter(f => !notMember.includes(f.chat));
+
+      let msg = `✅ Запрос отправлен в ${sentCount} чат${sentCount === 1 ? '' : 'а/ов'}`;
+      if (data.monitoring) msg += '\n👁 Жду ответов 10 минут — приходите в бот';
+      showToast(msg);
+
+      // Если были чаты в которых не состоим — показываем отдельно
+      if (notMember.length) {
+        const notMemberList = notMember.map(c => '@' + c).join(', ');
+        setTimeout(() => {
+          showToast(`⚠️ Не отправлено (не состоите): ${notMemberList}`);
+        }, 3000);
+      }
+      if (failed.length) {
+        setTimeout(() => {
+          showToast(`❌ Ошибка в ${failed.length} чатах`);
+        }, notMember.length ? 6000 : 3000);
+      }
+
+      resetForm();
+    } else {
+      showToast('❌ ' + (data.error || 'Ошибка отправки'));
+    }
+  } catch (e) {
+    showToast('❌ Ошибка: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '📤 Отправить';
+  }
+}
+
+// ── Save ──────────────────────────────────────────────────────
+async function saveRequest() {
+  const text = document.getElementById('txtRequest').value.trim();
+  if (!text && items.length === 0) { showToast('Нечего сохранять'); return; }
+
+  const selectedChats = getSelectedChats();
+  const defaultName = items.length ? chipLabel(items[0]) : text.substring(0, 30);
+
+  const name = prompt('Название шаблона:', defaultName);
+  if (name === null) return; // canceled
+  const finalName = (name || defaultName).trim();
+
+  try {
+    let res;
+    if (editingId) {
+      res = await fetch(`${BASE}/api/requests/saved/${editingId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ user_id: uid, name: finalName, items, text, chats: selectedChats }),
+      });
+    } else {
+      res = await fetch(`${BASE}/api/requests/save`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ user_id: uid, name: finalName, items, text, chats: selectedChats }),
+      });
+    }
+    const data = await res.json();
+    if (data.ok) {
+      showToast(editingId ? '✅ Шаблон обновлён' : '✅ Шаблон сохранён');
+      editingId = null;
+      await renderSaved();
+    }
+  } catch (e) {
+    showToast('Ошибка: ' + e.message);
+  }
+}
+
+function resetForm() {
+  items = [];
+  editingId = null;
+  resetSelectors();
+  renderChips();
+  document.getElementById('txtRequest').value = '';
+  allChats().forEach(c => {
+    const el = document.getElementById(chatKey(c.username));
+    if (el) el.checked = false;
+  });
+}
+
+// ── Saved tab ─────────────────────────────────────────────────
+async function renderSaved() {
+  try {
+    const res = await fetch(`${BASE}/api/requests/saved/${uid}`);
+    const saved = res.ok ? await res.json() : [];
+    const el = document.getElementById('savedList');
+    const empty = document.getElementById('savedEmpty');
+    if (!saved.length) {
+      el.innerHTML = '';
+      empty.style.display = 'block';
+      return;
+    }
+    empty.style.display = 'none';
+    el.innerHTML = saved.map(r => {
+      const chatCount = (r.chats || []).length;
+      const preview = (r.text || '').substring(0, 120);
+      const chatLabel = chatCount ? `${chatCount} чат${chatCount === 1 ? '' : 'а/ов'}` : 'нет чатов';
+      return `<div class="saved-item">
+        <div class="saved-header">
+          <div class="saved-name">${escHtml(r.name || 'Без названия')}</div>
+          <button class="btn btn-secondary btn-icon" onclick="renameSaved(${r.id}, '${escAttr(r.name || '')}' )" title="Переименовать">✏️</button>
+        </div>
+        <div class="saved-meta">📨 ${chatLabel}</div>
+        <div class="saved-text">${escHtml(preview)}${r.text && r.text.length > 120 ? '...' : ''}</div>
+        <div class="saved-actions">
+          <button class="btn btn-secondary btn-sm" onclick="loadSaved(${r.id})">✏️ Изменить</button>
+          <button class="btn btn-success btn-sm" onclick="sendSaved(${r.id})">📤 Отправить</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteSaved(${r.id})">🗑</button>
+        </div>
+      </div>`;
+    }).join('');
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+function loadSaved(id) {
+  fetch(`${BASE}/api/requests/saved/${uid}`)
+    .then(r => r.json())
+    .then(saved => {
+      const req = saved.find(r => r.id === id);
+      if (!req) return;
+      items = req.items || [];
+      editingId = id;
+      renderChips();
+      document.getElementById('txtRequest').value = req.text || '';
+      restoreCheckedChats(req.chats || []);
+      switchTab('constructor');
+      showToast('Шаблон загружен — отредактируйте и сохраните');
+    });
+}
+
+async function renameSaved(id, currentName) {
+  const decoded = currentName.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"');
+  const newName = prompt('Новое название:', decoded);
+  if (!newName || !newName.trim()) return;
+  try {
+    const res = await fetch(`${BASE}/api/requests/saved/${id}/rename`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ user_id: uid, name: newName.trim() }),
+    });
+    const data = await res.json();
+    if (data.ok) {
+      showToast('✅ Переименовано');
+      await renderSaved();
+    }
+  } catch (e) {
+    showToast('❌ ' + e.message);
+  }
+}
+
+async function sendSaved(id) {
+  const res = await fetch(`${BASE}/api/requests/saved/${uid}`);
+  const saved = res.ok ? await res.json() : [];
+  const req = saved.find(r => r.id === id);
+  if (!req) return;
+  if (!req.text) { showToast('Пустой текст'); return; }
+  if (!req.chats || !req.chats.length) { showToast('Нет чатов в шаблоне'); return; }
+
+  tg.showConfirm(`Отправить «${req.name || 'запрос'}» в ${req.chats.length} чат(а/ов)?`, async (ok) => {
+    if (!ok) return;
+    try {
+      const r = await fetch(`${BASE}/api/requests/send`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ user_id: uid, text: req.text, chats: req.chats, items: req.items || [] }),
+      });
+      const data = await r.json();
+      if (data.ok) {
+        const sentCount = (data.sent || []).length;
+        showToast(`✅ Отправлено в ${sentCount} чат(а/ов)`);
+      } else {
+        showToast('❌ ' + (data.error || 'Ошибка'));
+      }
+    } catch (e) {
+      showToast('❌ ' + e.message);
+    }
+  });
+}
+
+async function deleteSaved(id) {
+  tg.showConfirm('Удалить шаблон?', async (ok) => {
+    if (!ok) return;
+    await fetch(`${BASE}/api/requests/saved/${id}?user_id=${uid}`, { method: 'DELETE' });
+    showToast('Удалено');
+    renderSaved();
+  });
+}
+
+// ── Tabs ──────────────────────────────────────────────────────
+function switchTab(name) {
+  ['constructor', 'saved', 'chats'].forEach(t => {
+    document.getElementById(`tab-${t}`).classList.toggle('active', t === name);
+    document.getElementById(`tab-btn-${t}`).classList.toggle('active', t === name);
+  });
+  document.getElementById('bottomBar').style.display = name === 'constructor' ? 'flex' : 'none';
+  if (name === 'saved') renderSaved();
+}
+
+// ── Utils ─────────────────────────────────────────────────────
+function escHtml(s) {
+  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function escAttr(s) {
+  return String(s || '').replace(/[^a-zA-Z0-9_\-]/g, '_');
+}
+
+let toastTimer;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+}
+
+
+init();
+</script>
+</body>
+</html>

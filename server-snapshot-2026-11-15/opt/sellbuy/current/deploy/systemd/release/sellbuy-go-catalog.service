@@ -1,0 +1,22 @@
+[Unit]
+Description=SellBuy Go catalog API (private shadow endpoint)
+Documentation=file:///opt/sellbuy/current/README.md
+After=network.target postgresql.service
+Requires=postgresql.service
+
+[Service]
+Type=simple
+User=sellbuy-shadow
+Group=sellbuy-shadow
+WorkingDirectory=/opt/sellbuy/current/api/catalog-go
+ExecStart=/opt/sellbuy/current/api/catalog-go/catalogapi -listen 127.0.0.1:8148
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+MemoryMax=256M
+
+[Install]
+WantedBy=multi-user.target

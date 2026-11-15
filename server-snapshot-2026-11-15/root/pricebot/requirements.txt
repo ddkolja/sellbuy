@@ -1,0 +1,15 @@
+# Pricebot Veranda BY — зависимости
+# Python 3.10+
+
+# Telegram Bot Framework (polling, без webhook!)
+aiogram==3.13.1
+
+# Google Sheets API
+gspread==6.1.4
+google-auth==2.36.0
+
+# HTTP-клиент для Gemini API
+aiohttp==3.10.0
+
+# Парсинг Excel файлов
+openpyxl==3.1.5

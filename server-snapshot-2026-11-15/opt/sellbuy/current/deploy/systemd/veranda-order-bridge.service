@@ -1,0 +1,16 @@
+[Unit]
+Description=Veranda WooCommerce to Telegram order bridge
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/root/pricebot
+ExecStart=/root/pricebot/venv/bin/python /opt/veranda-shop/order_bridge.py
+Restart=always
+RestartSec=3
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,10 @@
+[Unit]
+Description=Weekly check that the SellBuyBot backup can be restored
+
+[Timer]
+OnCalendar=Sun *-*-* 05:10:00
+RandomizedDelaySec=20m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

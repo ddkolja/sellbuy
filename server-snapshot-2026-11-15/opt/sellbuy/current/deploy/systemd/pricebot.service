@@ -1,0 +1,26 @@
+[Unit]
+Description=Pricebot Veranda BY — Telegram Price Bot
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/root/pricebot
+ExecStart=/root/pricebot/venv/bin/python bot.py
+Restart=always
+RestartSec=5
+
+# Авто-рестарт при OOM
+MemoryMax=256M
+MemoryHigh=200M
+
+# Логирование
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=pricebot
+
+# Переменные окружения
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target

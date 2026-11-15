@@ -1,0 +1,34 @@
+venv
+venv*/
+__pycache__/
+*.pyc
+.env
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.sql
+*.bak
+*.bak-*
+*.bak2-*
+*.before-*
+*.before_*
+debug*.py
+test_*.py
+.venv-mac/
+.idea/
+*.log
+*.exp
+
+# Секреты и сессии Telegram — живут только на сервере и в restic, не в git
+service_account.json
+*.session
+*.session-journal
+
+# Данные и резервные копии
+product_photos/
+backups/
+
+# Claude Code agent tooling
+.claude/

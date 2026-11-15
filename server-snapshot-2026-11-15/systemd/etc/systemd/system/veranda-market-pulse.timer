@@ -1,0 +1,10 @@
+[Unit]
+Description=Считать спрос рынка дважды в день
+
+[Timer]
+OnCalendar=11:40
+OnCalendar=18:40
+Persistent=true
+
+[Install]
+WantedBy=timers.target

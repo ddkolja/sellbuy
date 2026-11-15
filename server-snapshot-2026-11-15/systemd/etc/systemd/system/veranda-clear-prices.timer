@@ -1,0 +1,9 @@
+[Unit]
+Description=Стирать цены каждое утро в 9:00 по Москве
+
+[Timer]
+OnCalendar=*-*-* 09:00:00
+Persistent=false
+
+[Install]
+WantedBy=timers.target

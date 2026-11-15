@@ -1,0 +1,9 @@
+[Unit]
+Description=Снимать цены и считать подсказки каждый час
+
+[Timer]
+OnCalendar=*:25
+Persistent=true
+
+[Install]
+WantedBy=timers.target

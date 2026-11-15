@@ -1,0 +1,6 @@
+tag: v2026.11.17
+built: 2026-11-15T11:43:11+03:00
+commit: a0cef49
+sellbuy_venv: /opt/sellbuy/venvs/bots-sellbuy-47faecfa8508-5caac07f
+price_venv: /opt/sellbuy/venvs/bots-price-c08bf0a91a4b-5caac07f
+go: go version go1.26.8 linux/amd64

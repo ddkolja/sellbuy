@@ -1,0 +1,29 @@
+[Unit]
+Description=SellBuy Telegram Bot
+Documentation=file:///opt/sellbuy/current/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+# Рабочий каталог — каталог данных, а не релиз: бот открывает database.db
+# по относительному пути, и файлы SQLite (-wal, -shm) должны появляться
+# рядом с базой, иначе бэкап не увидит свежие записи. Код берётся из релиза
+# по абсолютному пути, импорты идут из каталога main.py.
+WorkingDirectory=/root/sellbuybot
+EnvironmentFile=/etc/sellbuy/sellbuybot.env
+Environment=SELLBUY_PRICE_DIR=/root/pricebot
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/root/sellbuybot/venv314/bin/python /root/sellbuybot/main.py
+Restart=always
+RestartSec=5
+MemoryMax=1500M
+ProtectSystem=strict
+NoNewPrivileges=true
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=sellbuybot
+
+[Install]
+WantedBy=multi-user.target

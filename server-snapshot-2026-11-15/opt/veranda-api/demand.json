@@ -1,0 +1,248 @@
+{
+ "at": "2026-11-01T21:27:15",
+ "days": 3,
+ "have": [
+  {
+   "name": "Apple AirPods Pro 3",
+   "requests": 137,
+   "variant": "AirPods Pro 3 полный комплект",
+   "price": 18000
+  }
+ ],
+ "missing": [
+  {
+   "name": "Apple iPhone 18 Pro Max 256GB Black eSIM",
+   "requests": 243,
+   "variant": "iPhone 18 Pro Max 256GB Black eSIM",
+   "price": null
+  },
+  {
+   "name": "Apple iPhone 18 Pro Max 256GB Burgundy eSIM",
+   "requests": 234,
+   "variant": "iPhone 18 Pro Max 256GB Burgundy eSIM",
+   "price": null
+  },
+  {
+   "name": "Apple iPhone 18 Pro Max 512GB Burgundy eSIM",
+   "requests": 198,
+   "variant": "iPhone 18 Pro Max 512GB Burgundy eSIM",
+   "price": null
+  },
+  {
+   "name": "Apple iPhone 18 Pro 256GB Burgundy eSIM",
+   "requests": 190,
+   "variant": "iPhone 18 Pro 256GB Burgundy eSIM",
+   "price": null
+  },
+  {
+   "name": "Apple iPhone 18 Pro 256GB Black eSIM",
+   "requests": 142,
+   "variant": "iPhone 18 Pro 256GB Black eSIM",
+   "price": null
+  },
+  {
+   "name": "Apple iPhone 17 Pro Max 256GB Blue eSIM",
+   "requests": 117,
+   "variant": "iPhone 17 Pro Max 256GB Deep Blue eSIM",
+   "price": null
+  },
+  {
+   "name": "Apple iPhone 18 Pro 512GB Burgundy eSIM",
+   "requests": 108,
+   "variant": "iPhone 18 Pro 512GB Burgundy eSIM",
+   "price": null
+  },
+  {
+   "name": "Apple iPhone 18 Pro Max 512GB Burgundy 1 SIM",
+   "requests": 107,
+   "variant": null,
+   "price": null
+  },
+  {
+   "name": "Apple AirPods 5",
+   "requests": 103,
+   "variant": null,
+   "price": null
+  },
+  {
+   "name": "Apple iPhone 18 Pro Max 256GB Black",
+   "requests": 95,
+   "variant": null,
+   "price": null
+  },
+  {
+   "name": "Apple iPhone 18 Pro Max 512GB Black eSIM",
+   "requests": 95,
+   "variant": "iPhone 18 Pro Max 512GB Black eSIM",
+   "price": null
+  },
+  {
+   "name": "Apple iPhone 17 Pro Max 256GB Silver eSIM",
+   "requests": 93,
+   "variant": "iPhone 17 Pro Max 256GB Silver eSIM",
+   "price": null
+  },
+  {
+   "name": "Apple iPhone 18 Pro Max 256GB Silver eSIM",
+   "requests": 93,
+   "variant": "iPhone 18 Pro Max 256GB Silver eSIM",
+   "price": null
+  },
+  {
+   "name": "Apple iPhone 18 Pro 256GB Glacier eSIM",
+   "requests": 90,
+   "variant": "iPhone 18 Pro 256GB Glacier eSIM",
+   "price": null
+  },
+  {
+   "name": "Apple iPhone 18 Pro Max 512GB Burgundy",
+   "requests": 88,
+   "variant": null,
+   "price": null
+  },
+  {
+   "name": "Apple iPhone 18 Pro Max 256GB Burgundy",
+   "requests": 85,
+   "variant": null,
+   "price": null
+  },
+  {
+   "name": "Apple iPhone 17 Pro 256GB Silver eSIM",
+   "requests": 84,
+   "variant": "iPhone 17 Pro 256GB Silver eSIM",
+   "price": null
+  },
+  {
+   "name": "Apple iPhone 18 Pro 256GB Silver eSIM",
+   "requests": 83,
+   "variant": "iPhone 18 Pro 256GB Silver eSIM",
+   "price": null
+  },
+  {
+   "name": "Apple iPhone 256GB White",
+   "requests": 83,
+   "variant": null,
+   "price": null
+  },
+  {
+   "name": "Apple iPhone 18 Pro 256GB Burgundy",
+   "requests": 77,
+   "variant": null,
+   "price": null
+  },
+  {
+   "name": "Apple iPhone 18 Pro 512GB Black eSIM",
+   "requests": 70,
+   "variant": "iPhone 18 Pro 512GB Black eSIM",
+   "price": null
+  },
+  {
+   "name": "Apple iPhone 18 Pro Max 256GB Black 1 SIM",
+   "requests": 70,
+   "variant": null,
+   "price": null
+  },
+  {
+   "name": "Apple iPhone 17 Pro 256GB Blue eSIM",
+   "requests": 67,
+   "variant": "iPhone 17 Pro 256GB Deep Blue eSIM",
+   "price": null
+  },
+  {
+   "name": "Apple iPhone 18 Pro Max 256GB Burgundy 1 SIM",
+   "requests": 67,
+   "variant": null,
+   "price": null
+  },
+  {
+   "name": "Apple iPhone 18 Pro Max 512GB Silver eSIM",
+   "requests": 65,
+   "variant": "iPhone 18 Pro Max 512GB Silver eSIM",
+   "price": null
+  },
+  {
+   "name": "Apple iPhone 18 Pro Max 256GB Glacier eSIM",
+   "requests": 63,
+   "variant": "iPhone 18 Pro Max 256GB Glacier eSIM",
+   "price": null
+  },
+  {
+   "name": "Meta Black",
+   "requests": 63,
+   "variant": null,
+   "price": null
+  },
+  {
+   "name": "Apple iPhone 17 Pro 512GB Silver eSIM",
+   "requests": 61,
+   "variant": "iPhone 17 Pro 512GB Silver eSIM",
+   "price": null
+  },
+  {
+   "name": "Apple iPhone 18 Pro Max 1TB Burgundy eSIM",
+   "requests": 61,
+   "variant": "iPhone 18 Pro Max 1TB Burgundy eSIM",
+   "price": null
+  },
+  {
+   "name": "Apple iPhone 18 Pro Max 512GB Glacier eSIM",
+   "requests": 60,
+   "variant": "iPhone 18 Pro Max 512GB Glacier eSIM",
+   "price": null
+  },
+  {
+   "name": "Apple iPhone 512GB White",
+   "requests": 57,
+   "variant": null,
+   "price": null
+  },
+  {
+   "name": "Apple iPhone 18 Pro Max 512GB Black 1 SIM",
+   "requests": 56,
+   "variant": null,
+   "price": null
+  },
+  {
+   "name": "Apple iPhone 18 Pro 256GB Burgundy 1 SIM",
+   "requests": 53,
+   "variant": null,
+   "price": null
+  },
+  {
+   "name": "Apple MacBook Air 13 M5 512GB Midnight",
+   "requests": 52,
+   "variant": null,
+   "price": null
+  },
+  {
+   "name": "Apple iPhone 18 Pro 512GB Silver eSIM",
+   "requests": 52,
+   "variant": "iPhone 18 Pro 512GB Silver eSIM",
+   "price": null
+  },
+  {
+   "name": "Apple MacBook NEO 256GB",
+   "requests": 51,
+   "variant": null,
+   "price": null
+  },
+  {
+   "name": "Apple iPhone 18 Pro 512GB Burgundy",
+   "requests": 47,
+   "variant": null,
+   "price": null
+  },
+  {
+   "name": "Samsung Galaxy S S26 ULTRA 256GB Black",
+   "requests": 47,
+   "variant": null,
+   "price": null
+  },
+  {
+   "name": "Apple iPhone 18 Pro Max 1TB Burgundy 1 SIM",
+   "requests": 46,
+   "variant": null,
+   "price": null
+  }
+ ]
+}

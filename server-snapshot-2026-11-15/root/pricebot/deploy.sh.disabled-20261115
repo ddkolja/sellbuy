@@ -1,0 +1,28 @@
+#!/bin/bash
+# ═══════════════════════════════════════════════════════
+# Deploy Pricebot Veranda BY → сервер
+# ═══════════════════════════════════════════════════════
+
+echo "🚀 Загружаем файлы на сервер..."
+
+rsync -avz \
+    --exclude 'venv' \
+    --exclude '__pycache__' \
+    --exclude '.git' \
+    --exclude '*.pyc' \
+    ./ root@209.38.39.174:/root/pricebot/
+
+echo "✅ Файлы загружены!"
+echo ""
+echo "📋 Дальнейшие шаги (на сервере):"
+echo "   1. ssh root@209.38.39.174"
+echo "   2. cd /root/pricebot"
+echo "   3. python3 -m venv venv (только первый раз)"
+echo "   4. source venv/bin/activate"
+echo "   5. pip install -r requirements.txt"
+echo "   6. sudo cp pricebot.service /etc/systemd/system/"
+echo "   7. sudo systemctl daemon-reload"
+echo "   8. sudo systemctl enable pricebot"
+echo "   9. sudo systemctl start pricebot"
+echo ""
+echo "📊 Проверить логи: journalctl -u pricebot -f"
