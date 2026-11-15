@@ -1,0 +1,287 @@
+// sellbuy-parser — разбор сообщений поставщиков в цены каталога.
+// Читает ingest.raw_messages, пишет catalog.source_messages + catalog.offers.
+// Правило «цена живёт до 9:00» — через valid_until (завтрашние 09:00 Москвы).
+package main
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"flag"
+	"fmt"
+	"log"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+var db *pgxpool.Pool
+
+type markupRule struct {
+	categorySlug *string
+	brand        *string
+	modelName    *string
+	percent      float64
+	roundTo      int64
+}
+
+func main() {
+	log.SetFlags(log.LstdFlags | log.Lshortfile)
+	dsn := flag.String("dsn", envStr("DATABASE_URL", "postgres://localhost:5432/sellbuy"), "PostgreSQL DSN")
+	once := flag.Bool("once", false, "разобрать накопленное и выйти")
+	flag.Parse()
+
+	var err error
+	db, err = pgxpool.New(context.Background(), *dsn)
+	if err != nil {
+		log.Fatalf("база: %v", err)
+	}
+	defer db.Close()
+
+	matcher := &Matcher{db: db}
+	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer cancel()
+
+	for {
+		if err := matcher.refresh(ctx); err != nil {
+			log.Printf("каталог: %v", err)
+		}
+		n, err := drain(ctx, matcher)
+		if err != nil {
+			log.Fatalf("конвейер: %v", err)
+		}
+		if n > 0 {
+			log.Printf("разобрано сообщений: %d", n)
+		}
+		if *once {
+			return
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(5 * time.Second):
+		}
+	}
+}
+
+type rawMessage struct {
+	id, sourceID, chatID, messageID int64
+	posted                          time.Time
+	kind, text                      string
+	filePath                        *string
+}
+
+// drain берёт порцию необработанных сообщений и превращает в offers.
+func drain(ctx context.Context, matcher *Matcher) (int, error) {
+	tx, err := db.Begin(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback(ctx)
+
+	rows, err := tx.Query(ctx, `
+		SELECT id, source_id, chat_id, message_id, posted_at, kind, text, file_path
+		FROM ingest.raw_messages WHERE processed_at IS NULL
+		ORDER BY id LIMIT 50 FOR UPDATE SKIP LOCKED`)
+	if err != nil {
+		return 0, err
+	}
+	var batch []rawMessage
+	for rows.Next() {
+		var m rawMessage
+		if err := rows.Scan(&m.id, &m.sourceID, &m.chatID, &m.messageID, &m.posted, &m.kind, &m.text, &m.filePath); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		batch = append(batch, m)
+	}
+	rows.Close()
+	if len(batch) == 0 {
+		return 0, nil
+	}
+
+	rules, err := loadMarkupRules(ctx, tx)
+	if err != nil {
+		return 0, err
+	}
+
+	count := 0
+	for _, m := range batch {
+		stats, err := processMessage(ctx, tx, matcher, rules, m)
+		if err != nil {
+			return 0, fmt.Errorf("сообщение %d: %w", m.id, err)
+		}
+		if stats.offered+stats.unmatched+stats.ambiguous > 0 {
+			log.Printf("чат %d сооб. %d: цены %d, без матча %d, двусмысленно %d",
+				m.chatID, m.messageID, stats.offered, stats.unmatched, stats.ambiguous)
+		}
+		if _, err := tx.Exec(ctx, `UPDATE ingest.raw_messages SET processed_at = now() WHERE id = $1`, m.id); err != nil {
+			return 0, err
+		}
+		count++
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return 0, err
+	}
+	return count, nil
+}
+
+type parseStats struct{ offered, unmatched, ambiguous int }
+
+func processMessage(ctx context.Context, tx pgx.Tx, matcher *Matcher, rules []markupRule, m rawMessage) (parseStats, error) {
+	var stats parseStats
+	var candidates []Candidate
+	if m.kind == "document" && m.filePath != nil && strings.EqualFold(filepath.Ext(*m.filePath), ".xlsx") {
+		parsed, err := parseExcelCandidates(*m.filePath)
+		if err != nil {
+			log.Printf("excel %s: %v", *m.filePath, err)
+			return stats, nil // сырое сохранено, вернёмся при починке
+		}
+		candidates = parsed
+	} else if strings.TrimSpace(m.text) != "" {
+		candidates = parseCandidates(m.text)
+	}
+	if len(candidates) == 0 {
+		return stats, nil
+	}
+	matcher.match(candidates)
+
+	// Сообщение-источник (идемпотентно).
+	sum := sha256.Sum256([]byte(m.text + fmt.Sprint(m.filePath)))
+	srcURL := fmt.Sprintf("https://t.me/c/%d/%d", -m.chatID-1000000000000, m.messageID)
+	var srcMsgID int64
+	err := tx.QueryRow(ctx, `
+		INSERT INTO catalog.source_messages
+		    (source_id, external_id, source_url, posted_at, received_at, content_hash)
+		VALUES ($1, $2, $3, $4, now(), $5)
+		ON CONFLICT (source_id, external_id) DO UPDATE SET content_hash = EXCLUDED.content_hash
+		RETURNING id`,
+		m.sourceID, fmt.Sprintf("%d", m.messageID), srcURL, m.posted, hex.EncodeToString(sum[:16]),
+	).Scan(&srcMsgID)
+	if err != nil {
+		return stats, err
+	}
+
+	validUntil := nextNineMSK()
+	for _, c := range candidates {
+		if c.MatchStatus != "exact" || c.PriceRUB <= 0 || c.VariantID <= 0 {
+			switch c.MatchStatus {
+			case "unmatched":
+				stats.unmatched++
+			case "ambiguous":
+				stats.ambiguous++
+			}
+			continue
+		}
+		rule, err := markupFor(ctx, tx, rules, c.VariantID)
+		if err != nil {
+			return stats, err
+		}
+		retail := applyMarkup(c.PriceRUB, rule)
+		if retail <= int64(c.PriceRUB) {
+			retail = int64(c.PriceRUB) + rule.roundTo // база требует retail > supplier
+		}
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO catalog.offers
+			    (variant_id, message_id, source_line, supplier_price_rub, retail_price_rub,
+			     state, observed_at, valid_until)
+			VALUES ($1, $2, $3, $4, $5, 'accepted', $6, $7)
+			ON CONFLICT DO NOTHING`,
+			c.VariantID, srcMsgID, c.Line, c.PriceRUB, retail, m.posted, validUntil,
+		); err != nil {
+			return stats, err
+		}
+		stats.offered++
+	}
+	return stats, nil
+}
+
+func loadMarkupRules(ctx context.Context, tx pgx.Tx) ([]markupRule, error) {
+	rows, err := tx.Query(ctx, `
+		SELECT category_slug, brand, model_name, percent, round_to
+		FROM catalog.markup_rules WHERE active ORDER BY percent`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var rules []markupRule
+	for rows.Next() {
+		var r markupRule
+		if err := rows.Scan(&r.categorySlug, &r.brand, &r.modelName, &r.percent, &r.roundTo); err != nil {
+			return nil, err
+		}
+		rules = append(rules, r)
+	}
+	return rules, rows.Err()
+}
+
+// markupFor выбирает правило: точная модель > бренд > категория > дефолт.
+func markupFor(ctx context.Context, tx pgx.Tx, rules []markupRule, variantID int64) (markupRule, error) {
+	var brand, cat string
+	if err := tx.QueryRow(ctx, `
+		SELECT m.brand, c.slug FROM catalog.variants v
+		JOIN catalog.models m ON m.id = v.model_id
+		JOIN catalog.categories c ON c.id = m.category_id
+		WHERE v.id = $1`, variantID).Scan(&brand, &cat); err != nil {
+		return markupRule{percent: 15, roundTo: 100}, err
+	}
+	def := markupRule{percent: 15, roundTo: 100}
+	best, bestScore := def, -1
+	for _, r := range rules {
+		if r.modelName != nil && *r.modelName == "" {
+			continue
+		}
+		score := 0
+		if r.modelName != nil {
+			score += 4
+		}
+		if r.brand != nil {
+			score += 2
+		}
+		if r.categorySlug != nil {
+			score++
+		}
+		if (r.categorySlug == nil || strings.EqualFold(*r.categorySlug, cat)) &&
+			(r.brand == nil || strings.EqualFold(*r.brand, brand)) {
+			if score > bestScore {
+				best, bestScore = r, score
+			}
+		}
+	}
+	return best, nil
+}
+
+func applyMarkup(supplier int, r markupRule) int64 {
+	raw := float64(supplier) * (1 + r.percent/100)
+	if r.roundTo <= 0 {
+		r.roundTo = 100
+	}
+	return int64((raw + float64(r.roundTo) - 1) / float64(r.roundTo) * float64(r.roundTo))
+}
+
+// nextNineMSK: цена живёт до ближайших 09:00 Москвы (сегодня до 9, после 9 — завтра).
+func nextNineMSK() time.Time {
+	msk, err := time.LoadLocation("Europe/Moscow")
+	if err != nil {
+		msk = time.FixedZone("MSK", 3*3600)
+	}
+	now := time.Now().In(msk)
+	nine := time.Date(now.Year(), now.Month(), now.Day(), 9, 0, 0, 0, msk)
+	if now.Before(nine) {
+		return nine
+	}
+	return nine.AddDate(0, 0, 1)
+}
+
+func envStr(k, def string) string {
+	if v := os.Getenv(k); v != "" {
+		return v
+	}
+	return def
+}

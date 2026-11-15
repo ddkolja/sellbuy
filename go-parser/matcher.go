@@ -1,0 +1,108 @@
+package main
+
+import (
+	"context"
+	"regexp"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+type matchedVariant struct {
+	ID  int64
+	Key string
+}
+
+// Matcher сопоставляет имена позиций из прайсов с каталогом.
+// Каталог читается из PostgreSQL и обновляется раз в 5 минут.
+type Matcher struct {
+	db      *pgxpool.Pool
+	loaded  time.Time
+	byName  map[string][]matchedVariant
+	mu      sync.RWMutex
+}
+
+var storageSpaceRE = regexp.MustCompile(`(?i)(\d+)\s+(gb|tb|гб|тб)\b`)
+var trimPunctRE = regexp.MustCompile(`[•*.,:;()\[\]{}]`)
+
+func normalizedName(name string) string {
+	name = regionRE.ReplaceAllString(name, "")
+	name = strings.ToLower(strings.TrimSpace(name))
+	name = strings.NewReplacer("ё", "е", "гб", "gb", "тб", "tb").Replace(name)
+	name = storageSpaceRE.ReplaceAllString(name, "$1$2")
+	name = trimPunctRE.ReplaceAllString(name, " ")
+	// Эти два сокращения цветов продавцов зафиксированы в каталоге
+	// для семейства iPhone 17 Pro.
+	if strings.Contains(name, "iphone 17 pro") {
+		padded := " " + name + " "
+		if !strings.Contains(padded, " deep blue ") {
+			padded = strings.ReplaceAll(padded, " blue ", " deep blue ")
+		}
+		if !strings.Contains(padded, " cosmic orange ") {
+			padded = strings.ReplaceAll(padded, " orange ", " cosmic orange ")
+		}
+		name = strings.TrimSpace(padded)
+	}
+	return strings.Join(strings.Fields(name), " ")
+}
+
+// refresh перечитывает активные позиции из каталога не чаще раза в 5 минут.
+func (m *Matcher) refresh(ctx context.Context) error {
+	m.mu.RLock()
+	fresh := time.Since(m.loaded) < 5*time.Minute
+	m.mu.RUnlock()
+	if fresh {
+		return nil
+	}
+	rows, err := m.db.Query(ctx, `
+		SELECT v.id, v.canonical_key, v.display_name
+		FROM catalog.variants v
+		JOIN catalog.models m ON m.id = v.model_id
+		WHERE v.status IN ('active','draft') AND m.status = 'active'`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	byName := make(map[string][]matchedVariant)
+	for rows.Next() {
+		var id int64
+		var key, name string
+		if err := rows.Scan(&id, &key, &name); err != nil {
+			return err
+		}
+		if id <= 0 || key == "" {
+			continue
+		}
+		if norm := normalizedName(name); norm != "" {
+			byName[norm] = append(byName[norm], matchedVariant{id, key})
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	m.byName, m.loaded = byName, time.Now()
+	m.mu.Unlock()
+	return nil
+}
+
+func (m *Matcher) match(candidates []Candidate) {
+	m.mu.RLock()
+	byName := m.byName
+	m.mu.RUnlock()
+	for i := range candidates {
+		matches := byName[normalizedName(candidates[i].Name)]
+		switch len(matches) {
+		case 0:
+			candidates[i].MatchStatus = "unmatched"
+		case 1:
+			candidates[i].MatchStatus = "exact"
+			candidates[i].VariantID = matches[0].ID
+			candidates[i].VariantKey = matches[0].Key
+		default:
+			candidates[i].MatchStatus = "ambiguous"
+		}
+	}
+}
