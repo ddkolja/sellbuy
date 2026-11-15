@@ -135,15 +135,11 @@ func send(w http.ResponseWriter, status int, body interface{}) {
 func window() map[string]interface{} {
 	msk, _ := time.LoadLocation("Europe/Moscow")
 	now := time.Now().In(msk)
-	open := now.Hour() > 10 || (now.Hour() == 10 && now.Minute() >= 30)
-	if open && now.Hour() < 19 || (open && now.Hour() == 19 && now.Minute() < 30) {
-		if now.Hour() >= 19 || (now.Hour() == 19 && now.Minute() >= 30) {
-			open = false
-		}
-	}
+	mins := now.Hour()*60 + now.Minute()
+	open := mins >= 630 && mins < 1170 // 10:30–19:30 Москвы
 	msg := interface{}(nil)
 	if !open {
-		if now.Hour() >= 19 || now.Hour() < 3 {
+		if mins >= 1170 || mins < 180 { // вечером и глубокой ночью — завтра
 			msg = "Возвращайтесь завтра."
 		} else {
 			msg = "Вернитесь позже."
