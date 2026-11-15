@@ -8,7 +8,9 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -113,7 +115,8 @@ func handleWebLoginClaim(w http.ResponseWriter, r *http.Request) {
 		req.Challenge, loginSessionTTL.String(),
 	).Scan(&browserSecret, &authenticated, &userID, &username)
 	if errors.Is(err, pgx.ErrNoRows) {
-		sendError(w, http.StatusNotFound, "Session not found")
+		// 410 — фронтенд останавливает опрос и просит обновить страницу
+		sendError(w, http.StatusGone, "Session expired")
 		return
 	}
 	if err != nil {
@@ -131,8 +134,16 @@ func handleWebLoginClaim(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Создаём сессионный cookie
+	// Создаём сессионный cookie и запоминаем его в той же строке —
+	// по нему /api/me узнаёт пользователя после перезагрузки страницы.
 	sessionCookie := generateSecret()
+	_, err = db.Pool.Exec(ctx,
+		`UPDATE web_login_sessions SET session_cookie = $2 WHERE challenge = $1`,
+		req.Challenge, sessionCookie)
+	if err != nil {
+		sendError(w, http.StatusInternalServerError, "database error")
+		return
+	}
 	http.SetCookie(w, &http.Cookie{
 		Name:     "session",
 		Value:    sessionCookie,
@@ -141,24 +152,100 @@ func handleWebLoginClaim(w http.ResponseWriter, r *http.Request) {
 		MaxAge:   86400, // 24 часа
 	})
 
-	sendOK(w, map[string]interface{}{
-		"status":   "ok",
-		"user_id":  userID,
+	// Контракт фронтенда (app.js): плоский JSON со status="approved", uid и role.
+	sendJSON(w, http.StatusOK, map[string]interface{}{
+		"status":   "approved",
+		"uid":      userID,
+		"role":     roleFor(userID, username),
 		"username": username,
 	})
 }
 
 func handleMe(w http.ResponseWriter, r *http.Request) {
-	// Проверяем cookie
+	cookie, err := r.Cookie("session")
+	if err != nil || cookie.Value == "" {
+		sendError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
 
-	// TODO: Проверить сессию и вернуть пользователя
-	sendOK(w, map[string]interface{}{
-		"user_id":    0,
-		"username":   "admin",
-		"first_name": "Admin",
-		"plan":       "pro",
-		"is_admin":   true,
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	defer cancel()
+
+	var (
+		userID   int64
+		username string
+	)
+	err = db.Pool.QueryRow(ctx,
+		`SELECT user_id, COALESCE(username, '')
+		 FROM web_login_sessions
+		 WHERE session_cookie = $1 AND authenticated
+		   AND created_at > now() - interval '24 hours'`,
+		cookie.Value).Scan(&userID, &username)
+	if errors.Is(err, pgx.ErrNoRows) {
+		sendError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+	if err != nil {
+		sendError(w, http.StatusInternalServerError, "database error")
+		return
+	}
+
+	role := roleFor(userID, username)
+	if role == "" {
+		// Фронтенд по 403 показывает «нет доступа к панели»
+		sendError(w, http.StatusForbidden, "У этого аккаунта нет доступа к панели")
+		return
+	}
+
+	// Контракт фронтенда: плоские uid и role
+	sendJSON(w, http.StatusOK, map[string]interface{}{
+		"status":   "approved",
+		"uid":      userID,
+		"role":     role,
+		"username": username,
 	})
+}
+
+// roleFor возвращает роль панели: "admin" — вся панель, "prices" — только
+// рабочее место «Цены», "" — доступа нет. Списки берутся из окружения
+// (ADMIN_IDS, PRICE_MANAGER_IDS); по умолчанию — перенос из config.py.
+func roleFor(userID int64, username string) string {
+	adminIDs := idListFromEnv("ADMIN_IDS", []int64{297946910})
+	if username == "ddtradepro" {
+		return "admin"
+	}
+	for _, id := range adminIDs {
+		if id == userID {
+			return "admin"
+		}
+	}
+	for _, id := range idListFromEnv("PRICE_MANAGER_IDS", []int64{297946910, 5740007734}) {
+		if id == userID {
+			return "prices"
+		}
+	}
+	return ""
+}
+
+func idListFromEnv(name string, fallback []int64) []int64 {
+	raw := os.Getenv(name)
+	if raw == "" {
+		return fallback
+	}
+	ids := make([]int64, 0, 4)
+	for _, part := range strings.Split(raw, ",") {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		if id, err := strconv.ParseInt(part, 10, 64); err == nil {
+			ids = append(ids, id)
+		}
+	}
+	if len(ids) == 0 {
+		return fallback
+	}
+	return ids
 }
 
 // AuthenticateWebUser вызывается ботом когда пользователь подтверждает вход
