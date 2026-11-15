@@ -10,7 +10,7 @@ import (
 
 func main() {
 	log.SetFlags(log.LstdFlags | log.Lshortfile)
-	log.Println("Starting SellBuy Bot (Go)...")
+	log.Println("🚀 SellBuyBot Go - Starting...")
 
 	// Загрузка конфигурации
 	cfg := LoadConfig()
@@ -22,20 +22,14 @@ func main() {
 	}
 
 	// Инициализация БД
-	db, err := NewDatabase(cfg.DatabaseURL)
+	var err error
+	db, err = NewDatabase(cfg.DatabaseURL)
 	if err != nil {
 		log.Fatalf("Failed to connect to database: %v", err)
 	}
 	defer db.Close()
 	log.Println("✓ Database connected")
 
-	// Инициализация бота
-	bot, err := NewBot(cfg, db)
-	if err != nil {
-		log.Fatalf("Failed to create bot: %v", err)
-	}
-
-	// Контекст с обработкой сигналов
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
@@ -43,11 +37,29 @@ func main() {
 	signal.Notify(sigChan, syscall.SIGINT, syscall.SIGTERM)
 	go func() {
 		<-sigChan
-		log.Println("Shutting down...")
+		log.Println("⏹ Shutting down...")
 		cancel()
 	}()
 
-	// Запуск бота
+	// Запуск WebApp + API сервера (порт 9443)
+	webappAddr := os.Getenv("WEBAPP_ADDR")
+	if webappAddr == "" {
+		webappAddr = ":9443"
+	}
+	go func() {
+		log.Printf("🌐 WebApp+API server on %s", webappAddr)
+		if err := StartWebApp(ctx, webappAddr); err != nil && err.Error() != "http: Server closed" {
+			log.Fatalf("WebApp server error: %v", err)
+		}
+	}()
+
+	// Запуск Telegram бота
+	bot, err := NewBot(cfg)
+	if err != nil {
+		log.Fatalf("Failed to create bot: %v", err)
+	}
+
+	log.Println("✓ Ready")
 	if err := bot.Start(ctx); err != nil {
 		log.Fatalf("Bot error: %v", err)
 	}

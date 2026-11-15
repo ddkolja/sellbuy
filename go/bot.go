@@ -13,27 +13,22 @@ import (
 type Bot struct {
 	b   *bot.Bot
 	cfg *Config
-	db  *Database
 }
 
-func NewBot(cfg *Config, db *Database) (*Bot, error) {
+func NewBot(cfg *Config) (*Bot, error) {
 	b, err := bot.New(cfg.BotToken)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create bot: %w", err)
 	}
 
-	return &Bot{
-		b:   b,
-		cfg: cfg,
-		db:  db,
-	}, nil
+	return &Bot{b: b, cfg: cfg}, nil
 }
 
 func (b *Bot) Start(ctx context.Context) error {
 	log.Printf("Telegram bot starting...")
 
-	// Регистрация обработчиков
 	b.b.RegisterHandler(bot.HandlerTypeMessageText, "/start", bot.MatchTypeExact, b.handleStart)
+	b.b.RegisterHandler(bot.HandlerTypeMessageText, "/start ", bot.MatchTypePrefix, b.handleLoginCommand)
 	b.b.RegisterHandler(bot.HandlerTypeMessageText, "/help", bot.MatchTypeExact, b.handleHelp)
 	b.b.RegisterHandler(bot.HandlerTypeMessageText, "/stats", bot.MatchTypeExact, b.handleStats)
 	b.b.RegisterHandler(bot.HandlerTypeMessageText, "/listings", bot.MatchTypeExact, b.handleListings)
@@ -50,9 +45,9 @@ func (b *Bot) handleStart(ctx context.Context, b_ *bot.Bot, update *models.Updat
 		return
 	}
 
-	text := `🚀 SellBuy Bot (Go)
+	text := `🚀 SellBuy Bot
 
-Бот работает на Go + PostgreSQL.
+Бот для мониторинга объявлений и управления прайс-листом.
 
 Команды:
 /help - помощь
@@ -74,7 +69,7 @@ func (b *Bot) handleHelp(ctx context.Context, b_ *bot.Bot, update *models.Update
 
 	text := `SellBuy Bot - автоматизация торговли
 
-Это бот для мониторинга объявлений и управления прайс-листом.
+Мониторинг объявлений и управление прайс-листом.
 
 Технологии:
 - Go 1.26
@@ -92,7 +87,7 @@ func (b *Bot) handleStats(ctx context.Context, b_ *bot.Bot, update *models.Updat
 		return
 	}
 
-	stats, err := GetStats(ctx, b.db)
+	stats, err := GetStats(ctx)
 	if err != nil {
 		b_.SendMessage(ctx, &bot.SendMessageParams{
 			ChatID: update.Message.Chat.ID,
@@ -119,7 +114,7 @@ func (b *Bot) handleListings(ctx context.Context, b_ *bot.Bot, update *models.Up
 		return
 	}
 
-	listings, err := GetRecentListings(ctx, b.db, 5)
+	listings, err := GetRecentListings(ctx, 5)
 	if err != nil {
 		b_.SendMessage(ctx, &bot.SendMessageParams{
 			ChatID: update.Message.Chat.ID,
@@ -157,7 +152,7 @@ func (b *Bot) handlePricelist(ctx context.Context, b_ *bot.Bot, update *models.U
 		return
 	}
 
-	items, err := GetPricelistItems(ctx, b.db, update.Message.From.ID, 10)
+	items, err := GetPricelistItems(ctx, update.Message.From.ID, 10)
 	if err != nil {
 		b_.SendMessage(ctx, &bot.SendMessageParams{
 			ChatID: update.Message.Chat.ID,
@@ -191,7 +186,7 @@ func (b *Bot) handleCategories(ctx context.Context, b_ *bot.Bot, update *models.
 		return
 	}
 
-	cats, err := GetCategories(ctx, b.db)
+	cats, err := GetCategories(ctx)
 	if err != nil {
 		b_.SendMessage(ctx, &bot.SendMessageParams{
 			ChatID: update.Message.Chat.ID,
@@ -218,4 +213,38 @@ func (b *Bot) handleCategories(ctx context.Context, b_ *bot.Bot, update *models.
 		ChatID: update.Message.Chat.ID,
 		Text:   sb.String(),
 	})
+}
+
+// handleLoginCommand обрабатывает команду /start с параметром login_
+func (b *Bot) handleLoginCommand(ctx context.Context, b_ *bot.Bot, update *models.Update) {
+	if update.Message == nil {
+		return
+	}
+
+	text := update.Message.Text
+	// Формат: /start login_abc123
+	if len(text) < 8 || text[:7] != "/start " {
+		return
+	}
+
+	param := text[7:]
+	if len(param) < 7 || param[:6] != "login_" {
+		return
+	}
+
+	challenge := param[6:]
+	userID := update.Message.From.ID
+	username := update.Message.From.Username
+
+	if AuthenticateWebUser(challenge, userID, username) {
+		b_.SendMessage(ctx, &bot.SendMessageParams{
+			ChatID: update.Message.Chat.ID,
+			Text:   "✅ Вход подтверждён! Вернитесь в браузер.",
+		})
+	} else {
+		b_.SendMessage(ctx, &bot.SendMessageParams{
+			ChatID: update.Message.Chat.ID,
+			Text:   "❌ Ссылка устарела или неверна. Запросите новый вход.",
+		})
+	}
 }

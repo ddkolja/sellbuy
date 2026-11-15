@@ -2,14 +2,16 @@ package main
 
 import (
 	"context"
-	
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+// Global database instance
+var db *Database
+
 type Database struct {
-	pool *pgxpool.Pool
+	Pool *pgxpool.Pool
 }
 
 func NewDatabase(dbURL string) (*Database, error) {
@@ -23,17 +25,19 @@ func NewDatabase(dbURL string) (*Database, error) {
 		return nil, err
 	}
 
-	return &Database{pool: pool}, nil
+	return &Database{Pool: pool}, nil
 }
 
 func (d *Database) Close() {
-	d.pool.Close()
+	if d.Pool != nil {
+		d.Pool.Close()
+	}
 }
 
-func GetStats(ctx context.Context, db *Database) (map[string]int, error) {
+func GetStats(ctx context.Context) (map[string]int, error) {
 	stats := make(map[string]int)
 
-	rows, err := db.pool.Query(ctx, `
+	rows, err := db.Pool.Query(ctx, `
 		SELECT msg_type, COUNT(*) as count 
 		FROM listings 
 		WHERE created_at > NOW() - INTERVAL '30 days'
@@ -74,8 +78,8 @@ type Listing struct {
 	CreatedAt time.Time
 }
 
-func GetRecentListings(ctx context.Context, db *Database, limit int) ([]Listing, error) {
-	rows, err := db.pool.Query(ctx, `
+func GetRecentListings(ctx context.Context, limit int) ([]Listing, error) {
+	rows, err := db.Pool.Query(ctx, `
 		SELECT id, msg_type, raw_text, created_at 
 		FROM listings 
 		ORDER BY created_at DESC 
@@ -105,8 +109,8 @@ type PricelistItem struct {
 	Currency string
 }
 
-func GetPricelistItems(ctx context.Context, db *Database, userID int64, limit int) ([]PricelistItem, error) {
-	rows, err := db.pool.Query(ctx, `
+func GetPricelistItems(ctx context.Context, userID int64, limit int) ([]PricelistItem, error) {
+	rows, err := db.Pool.Query(ctx, `
 		SELECT id, brand, product, price, currency 
 		FROM pricelist 
 		WHERE user_id = $1
@@ -135,8 +139,8 @@ type Category struct {
 	Slug string
 }
 
-func GetCategories(ctx context.Context, db *Database) ([]Category, error) {
-	rows, err := db.pool.Query(ctx, `
+func GetCategories(ctx context.Context) ([]Category, error) {
+	rows, err := db.Pool.Query(ctx, `
 		SELECT id, name, slug 
 		FROM categories 
 		ORDER BY sort_order
