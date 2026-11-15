@@ -30,5 +30,10 @@ service_account.json
 product_photos/
 backups/
 
+# Xcode build artifacts
+ios/build/
+ios/*.xcarchive
+ios/*.xcodeproj/xcuserdata/
+
 # Claude Code agent tooling
 .claude/
