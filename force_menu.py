@@ -2,7 +2,9 @@ import urllib.request
 import json
 import ssl
 
-TOKEN = "<telegram-token-removed>"
+from config import BOT_TOKEN
+
+TOKEN = BOT_TOKEN
 URL = f"https://api.telegram.org/bot{TOKEN}/setMyCommands"
 
 data = {

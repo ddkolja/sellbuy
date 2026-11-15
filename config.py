@@ -1,9 +1,16 @@
 # ===== CONFIG.PY =====
 import os
 
-BOT_TOKEN = "<telegram-token-removed>"
+def _required(name):
+    """Секреты живут в /etc/sellbuy/*.env (права 600), а не в коде."""
+    value = os.environ.get(name)
+    if not value:
+        raise RuntimeError(f'Не задана переменная окружения {name}: добавьте её в /etc/sellbuy/*.env')
+    return value
+
+BOT_TOKEN = _required("BOT_TOKEN")
 API_ID = 20732867
-API_HASH = "<api-hash-removed>"
+API_HASH = _required("API_HASH")
 ADMIN_ID = 297946910
 ADMIN_IDS = [ADMIN_ID]           # расширяется при старте (второй admin @ddtradepro)
 SECOND_ADMIN_USERNAME = "ddtradepro"
@@ -45,7 +52,7 @@ HISTORY_DAYS = 302
 # Утром (до PEAK_END) сканируем часто, днём — раз в час.
 PARSER_TZ          = "Europe/Moscow"   # UTC+3 (Москва/Минск)
 PARSER_WORK_START  = 10                # час открытия (вкл.)
-PARSER_WORK_END    = 21                # час закрытия (выкл.)
+PARSER_WORK_END    = 20                # час закрытия (выкл.)
 PARSER_PEAK_END    = 12                # до этого часа — частый скан
 PARSER_SCAN_PEAK   = 900               # интервал утром, сек (15 мин)
 PARSER_SCAN_NORMAL = 900               # интервал днём, сек (15 мин): у поставщиков
@@ -54,7 +61,7 @@ PARSER_SCAN_DEPTH  = 150               # сколько последних со�
 SSL_CERT = "/etc/letsencrypt/live/bot.dieza.net/fullchain.pem"
 SSL_KEY = "/etc/letsencrypt/live/bot.dieza.net/privkey.pem"
 
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "<google-key-removed>")
+GEMINI_API_KEY = _required("GEMINI_API_KEY")
 
 PARSER_MASTER_SHEET_ID = "1LxjQPb7Q6GOgC0L8BV5CB3N3r4PYZDmt7FvsUTxMoLE"
 PARSER_TILDA_SHEET_ID = "1JjV4hfxCp7KUnk4cRDPB04m2s3RhIxKWxHKAJ1UAqhQ"

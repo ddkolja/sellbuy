@@ -1,0 +1,346 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		4E2F452421F68BB954A60115 /* CatalogScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD11B21753B7351072FF9F52 /* CatalogScreen.swift */; };
+		685C9E0C6042339DC4C534BD /* BrowseScreens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DE13C59B4C8F4D2C0EDD167 /* BrowseScreens.swift */; };
+		6E6CA3F98EFF2C6611FB8ECD /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = A95E0D580592568AB75098BB /* Models.swift */; };
+		C3DEE34A27B72EAC6ACC28F8 /* Strings.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB8C7BFA7EEB6D7067806D24 /* Strings.swift */; };
+		C5074D7A17E3045DDC066E48 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B390735FFDD5946EA36DF308 /* Assets.xcassets */; };
+		D50D022B94F0F6DBE1DA6BC6 /* VerandaBYApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A95E773AFEC3164B1B5CD546 /* VerandaBYApp.swift */; };
+		D60D31E16AA384F271796CF1 /* FiltersScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FF308816FA02C086D9DE9E9 /* FiltersScreen.swift */; };
+		DC1548EAD25F17908208AFCC /* Store.swift in Sources */ = {isa = PBXBuildFile; fileRef = 435BE37E9D5DDF339F0EC12E /* Store.swift */; };
+		E3687F27232A564C9037F8D0 /* CartScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA1603A9694B351232DBBE1B /* CartScreen.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		0FF308816FA02C086D9DE9E9 /* FiltersScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FiltersScreen.swift; sourceTree = "<group>"; };
+		2DE13C59B4C8F4D2C0EDD167 /* BrowseScreens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowseScreens.swift; sourceTree = "<group>"; };
+		30B425B151207E8C9B02485C /* VerandaBY.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = VerandaBY.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		435BE37E9D5DDF339F0EC12E /* Store.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Store.swift; sourceTree = "<group>"; };
+		A95E0D580592568AB75098BB /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		A95E773AFEC3164B1B5CD546 /* VerandaBYApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VerandaBYApp.swift; sourceTree = "<group>"; };
+		B390735FFDD5946EA36DF308 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		CA1603A9694B351232DBBE1B /* CartScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CartScreen.swift; sourceTree = "<group>"; };
+		CD11B21753B7351072FF9F52 /* CatalogScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatalogScreen.swift; sourceTree = "<group>"; };
+		FB8C7BFA7EEB6D7067806D24 /* Strings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Strings.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		A4E7B402341FDAEEE8B0827B /* VerandaBY */ = {
+			isa = PBXGroup;
+			children = (
+				B390735FFDD5946EA36DF308 /* Assets.xcassets */,
+				2DE13C59B4C8F4D2C0EDD167 /* BrowseScreens.swift */,
+				CA1603A9694B351232DBBE1B /* CartScreen.swift */,
+				CD11B21753B7351072FF9F52 /* CatalogScreen.swift */,
+				0FF308816FA02C086D9DE9E9 /* FiltersScreen.swift */,
+				A95E0D580592568AB75098BB /* Models.swift */,
+				435BE37E9D5DDF339F0EC12E /* Store.swift */,
+				FB8C7BFA7EEB6D7067806D24 /* Strings.swift */,
+				A95E773AFEC3164B1B5CD546 /* VerandaBYApp.swift */,
+			);
+			path = VerandaBY;
+			sourceTree = "<group>";
+		};
+		E13EFF61E3CEDB07E92EB7FC /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				30B425B151207E8C9B02485C /* VerandaBY.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		E8488C7512305210A6426341 = {
+			isa = PBXGroup;
+			children = (
+				A4E7B402341FDAEEE8B0827B /* VerandaBY */,
+				E13EFF61E3CEDB07E92EB7FC /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		F1E3BCECA202FCF17F84E7C5 /* VerandaBY */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4D015C456710399D3648E6A2 /* Build configuration list for PBXNativeTarget "VerandaBY" */;
+			buildPhases = (
+				BA54054A7076C90F3F3E30CC /* Sources */,
+				FD47616538018C069E4CFB56 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = VerandaBY;
+			packageProductDependencies = (
+			);
+			productName = VerandaBY;
+			productReference = 30B425B151207E8C9B02485C /* VerandaBY.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		DF96F483042680469E29FBEF /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					F1E3BCECA202FCF17F84E7C5 = {
+						DevelopmentTeam = 3849YNV3QZ;
+					};
+				};
+			};
+			buildConfigurationList = 8733C1659DDBFA7E781B2D4E /* Build configuration list for PBXProject "VerandaBY" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = E8488C7512305210A6426341;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = E13EFF61E3CEDB07E92EB7FC /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				F1E3BCECA202FCF17F84E7C5 /* VerandaBY */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		FD47616538018C069E4CFB56 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C5074D7A17E3045DDC066E48 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		BA54054A7076C90F3F3E30CC /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				685C9E0C6042339DC4C534BD /* BrowseScreens.swift in Sources */,
+				E3687F27232A564C9037F8D0 /* CartScreen.swift in Sources */,
+				4E2F452421F68BB954A60115 /* CatalogScreen.swift in Sources */,
+				D60D31E16AA384F271796CF1 /* FiltersScreen.swift in Sources */,
+				6E6CA3F98EFF2C6611FB8ECD /* Models.swift in Sources */,
+				DC1548EAD25F17908208AFCC /* Store.swift in Sources */,
+				C3DEE34A27B72EAC6ACC28F8 /* Strings.swift in Sources */,
+				D50D022B94F0F6DBE1DA6BC6 /* VerandaBYApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		236C05DE6F51FCB88E698A21 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		54878200910203CF37FD8AA5 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 3849YNV3QZ;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Veranda BY";
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = net.dieza.verandaby;
+				PRODUCT_NAME = VerandaBY;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		5914823E712772C1A3D23C38 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		B5503B3F9DEA18E5EFD0035E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 3849YNV3QZ;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Veranda BY";
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = net.dieza.verandaby;
+				PRODUCT_NAME = VerandaBY;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		4D015C456710399D3648E6A2 /* Build configuration list for PBXNativeTarget "VerandaBY" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B5503B3F9DEA18E5EFD0035E /* Debug */,
+				54878200910203CF37FD8AA5 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		8733C1659DDBFA7E781B2D4E /* Build configuration list for PBXProject "VerandaBY" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5914823E712772C1A3D23C38 /* Debug */,
+				236C05DE6F51FCB88E698A21 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = DF96F483042680469E29FBEF /* Project object */;
+}

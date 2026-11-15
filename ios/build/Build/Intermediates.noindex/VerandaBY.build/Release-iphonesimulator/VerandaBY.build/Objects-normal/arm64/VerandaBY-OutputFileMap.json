@@ -1,0 +1,56 @@
+{
+  "" : {
+    "const-values" : "/Users/nikolai/Coding/sellbuybot/ios/build/Build/Intermediates.noindex/VerandaBY.build/Release-iphonesimulator/VerandaBY.build/Objects-normal/arm64/VerandaBY-primary.swiftconstvalues",
+    "dependencies" : "/Users/nikolai/Coding/sellbuybot/ios/build/Build/Intermediates.noindex/VerandaBY.build/Release-iphonesimulator/VerandaBY.build/Objects-normal/arm64/VerandaBY-primary.d",
+    "diagnostics" : "/Users/nikolai/Coding/sellbuybot/ios/build/Build/Intermediates.noindex/VerandaBY.build/Release-iphonesimulator/VerandaBY.build/Objects-normal/arm64/VerandaBY-primary.dia",
+    "emit-module-dependencies" : "/Users/nikolai/Coding/sellbuybot/ios/build/Build/Intermediates.noindex/VerandaBY.build/Release-iphonesimulator/VerandaBY.build/Objects-normal/arm64/VerandaBY-primary-emit-module.d",
+    "emit-module-diagnostics" : "/Users/nikolai/Coding/sellbuybot/ios/build/Build/Intermediates.noindex/VerandaBY.build/Release-iphonesimulator/VerandaBY.build/Objects-normal/arm64/VerandaBY-primary-emit-module.dia",
+    "pch" : "/Users/nikolai/Coding/sellbuybot/ios/build/Build/Intermediates.noindex/VerandaBY.build/Release-iphonesimulator/VerandaBY.build/Objects-normal/arm64/VerandaBY-primary-Bridging-header.pch",
+    "swift-dependencies" : "/Users/nikolai/Coding/sellbuybot/ios/build/Build/Intermediates.noindex/VerandaBY.build/Release-iphonesimulator/VerandaBY.build/Objects-normal/arm64/VerandaBY-primary.swiftdeps"
+  },
+  "/Users/nikolai/Coding/sellbuybot/ios/VerandaBY/BrowseScreens.swift" : {
+    "index-unit-output-path" : "/VerandaBY.build/Release-iphonesimulator/VerandaBY.build/Objects-normal/arm64/BrowseScreens.o",
+    "llvm-bc" : "/Users/nikolai/Coding/sellbuybot/ios/build/Build/Intermediates.noindex/VerandaBY.build/Release-iphonesimulator/VerandaBY.build/Objects-normal/arm64/BrowseScreens.bc",
+    "object" : "/Users/nikolai/Coding/sellbuybot/ios/build/Build/Intermediates.noindex/VerandaBY.build/Release-iphonesimulator/VerandaBY.build/Objects-normal/arm64/BrowseScreens.o"
+  },
+  "/Users/nikolai/Coding/sellbuybot/ios/VerandaBY/CartScreen.swift" : {
+    "index-unit-output-path" : "/VerandaBY.build/Release-iphonesimulator/VerandaBY.build/Objects-normal/arm64/CartScreen.o",
+    "llvm-bc" : "/Users/nikolai/Coding/sellbuybot/ios/build/Build/Intermediates.noindex/VerandaBY.build/Release-iphonesimulator/VerandaBY.build/Objects-normal/arm64/CartScreen.bc",
+    "object" : "/Users/nikolai/Coding/sellbuybot/ios/build/Build/Intermediates.noindex/VerandaBY.build/Release-iphonesimulator/VerandaBY.build/Objects-normal/arm64/CartScreen.o"
+  },
+  "/Users/nikolai/Coding/sellbuybot/ios/VerandaBY/CatalogScreen.swift" : {
+    "index-unit-output-path" : "/VerandaBY.build/Release-iphonesimulator/VerandaBY.build/Objects-normal/arm64/CatalogScreen.o",
+    "llvm-bc" : "/Users/nikolai/Coding/sellbuybot/ios/build/Build/Intermediates.noindex/VerandaBY.build/Release-iphonesimulator/VerandaBY.build/Objects-normal/arm64/CatalogScreen.bc",
+    "object" : "/Users/nikolai/Coding/sellbuybot/ios/build/Build/Intermediates.noindex/VerandaBY.build/Release-iphonesimulator/VerandaBY.build/Objects-normal/arm64/CatalogScreen.o"
+  },
+  "/Users/nikolai/Coding/sellbuybot/ios/VerandaBY/FiltersScreen.swift" : {
+    "index-unit-output-path" : "/VerandaBY.build/Release-iphonesimulator/VerandaBY.build/Objects-normal/arm64/FiltersScreen.o",
+    "llvm-bc" : "/Users/nikolai/Coding/sellbuybot/ios/build/Build/Intermediates.noindex/VerandaBY.build/Release-iphonesimulator/VerandaBY.build/Objects-normal/arm64/FiltersScreen.bc",
+    "object" : "/Users/nikolai/Coding/sellbuybot/ios/build/Build/Intermediates.noindex/VerandaBY.build/Release-iphonesimulator/VerandaBY.build/Objects-normal/arm64/FiltersScreen.o"
+  },
+  "/Users/nikolai/Coding/sellbuybot/ios/VerandaBY/Models.swift" : {
+    "index-unit-output-path" : "/VerandaBY.build/Release-iphonesimulator/VerandaBY.build/Objects-normal/arm64/Models.o",
+    "llvm-bc" : "/Users/nikolai/Coding/sellbuybot/ios/build/Build/Intermediates.noindex/VerandaBY.build/Release-iphonesimulator/VerandaBY.build/Objects-normal/arm64/Models.bc",
+    "object" : "/Users/nikolai/Coding/sellbuybot/ios/build/Build/Intermediates.noindex/VerandaBY.build/Release-iphonesimulator/VerandaBY.build/Objects-normal/arm64/Models.o"
+  },
+  "/Users/nikolai/Coding/sellbuybot/ios/VerandaBY/Store.swift" : {
+    "index-unit-output-path" : "/VerandaBY.build/Release-iphonesimulator/VerandaBY.build/Objects-normal/arm64/Store.o",
+    "llvm-bc" : "/Users/nikolai/Coding/sellbuybot/ios/build/Build/Intermediates.noindex/VerandaBY.build/Release-iphonesimulator/VerandaBY.build/Objects-normal/arm64/Store.bc",
+    "object" : "/Users/nikolai/Coding/sellbuybot/ios/build/Build/Intermediates.noindex/VerandaBY.build/Release-iphonesimulator/VerandaBY.build/Objects-normal/arm64/Store.o"
+  },
+  "/Users/nikolai/Coding/sellbuybot/ios/VerandaBY/Strings.swift" : {
+    "index-unit-output-path" : "/VerandaBY.build/Release-iphonesimulator/VerandaBY.build/Objects-normal/arm64/Strings.o",
+    "llvm-bc" : "/Users/nikolai/Coding/sellbuybot/ios/build/Build/Intermediates.noindex/VerandaBY.build/Release-iphonesimulator/VerandaBY.build/Objects-normal/arm64/Strings.bc",
+    "object" : "/Users/nikolai/Coding/sellbuybot/ios/build/Build/Intermediates.noindex/VerandaBY.build/Release-iphonesimulator/VerandaBY.build/Objects-normal/arm64/Strings.o"
+  },
+  "/Users/nikolai/Coding/sellbuybot/ios/VerandaBY/VerandaBYApp.swift" : {
+    "index-unit-output-path" : "/VerandaBY.build/Release-iphonesimulator/VerandaBY.build/Objects-normal/arm64/VerandaBYApp.o",
+    "llvm-bc" : "/Users/nikolai/Coding/sellbuybot/ios/build/Build/Intermediates.noindex/VerandaBY.build/Release-iphonesimulator/VerandaBY.build/Objects-normal/arm64/VerandaBYApp.bc",
+    "object" : "/Users/nikolai/Coding/sellbuybot/ios/build/Build/Intermediates.noindex/VerandaBY.build/Release-iphonesimulator/VerandaBY.build/Objects-normal/arm64/VerandaBYApp.o"
+  },
+  "/Users/nikolai/Coding/sellbuybot/ios/build/Build/Intermediates.noindex/VerandaBY.build/Release-iphonesimulator/VerandaBY.build/DerivedSources/GeneratedAssetSymbols.swift" : {
+    "index-unit-output-path" : "/VerandaBY.build/Release-iphonesimulator/VerandaBY.build/Objects-normal/arm64/GeneratedAssetSymbols.o",
+    "llvm-bc" : "/Users/nikolai/Coding/sellbuybot/ios/build/Build/Intermediates.noindex/VerandaBY.build/Release-iphonesimulator/VerandaBY.build/Objects-normal/arm64/GeneratedAssetSymbols.bc",
+    "object" : "/Users/nikolai/Coding/sellbuybot/ios/build/Build/Intermediates.noindex/VerandaBY.build/Release-iphonesimulator/VerandaBY.build/Objects-normal/arm64/GeneratedAssetSymbols.o"
+  }
+}

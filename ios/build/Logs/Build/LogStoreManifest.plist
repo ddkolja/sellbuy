@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>logFormatVersion</key>
+	<integer>13</integer>
+	<key>logs</key>
+	<dict>
+		<key>D7ACD4CD-4893-4BD0-8E2B-28B389B84556</key>
+		<dict>
+			<key>className</key>
+			<string>IDECommandLineBuildLog</string>
+			<key>documentTypeString</key>
+			<string>&lt;nil&gt;</string>
+			<key>domainType</key>
+			<string>Xcode.IDEActivityLogDomainType.BuildLog</string>
+			<key>fileName</key>
+			<string>D7ACD4CD-4893-4BD0-8E2B-28B389B84556.xcactivitylog</string>
+			<key>hasPrimaryLog</key>
+			<true/>
+			<key>primaryObservable</key>
+			<dict>
+				<key>highLevelStatus</key>
+				<string>S</string>
+				<key>totalNumberOfAnalyzerIssues</key>
+				<integer>0</integer>
+				<key>totalNumberOfErrors</key>
+				<integer>0</integer>
+				<key>totalNumberOfTestFailures</key>
+				<integer>0</integer>
+				<key>totalNumberOfWarnings</key>
+				<integer>0</integer>
+			</dict>
+			<key>schemeIdentifier-containerName</key>
+			<string>VerandaBY project</string>
+			<key>schemeIdentifier-schemeName</key>
+			<string>VerandaBY</string>
+			<key>schemeIdentifier-sharedScheme</key>
+			<integer>1</integer>
+			<key>signature</key>
+			<string>Building project VerandaBY with scheme VerandaBY</string>
+			<key>timeStartedRecording</key>
+			<real>815144744.64903295</real>
+			<key>timeStoppedRecording</key>
+			<real>815144747.35869503</real>
+			<key>title</key>
+			<string>Building project VerandaBY with scheme VerandaBY</string>
+			<key>uniqueIdentifier</key>
+			<string>D7ACD4CD-4893-4BD0-8E2B-28B389B84556</string>
+		</dict>
+		<key>F4A737DB-AB29-4D9D-A012-BABE26F617B8</key>
+		<dict>
+			<key>className</key>
+			<string>IDECommandLineBuildLog</string>
+			<key>documentTypeString</key>
+			<string>&lt;nil&gt;</string>
+			<key>domainType</key>
+			<string>Xcode.IDEActivityLogDomainType.BuildLog</string>
+			<key>fileName</key>
+			<string>F4A737DB-AB29-4D9D-A012-BABE26F617B8.xcactivitylog</string>
+			<key>hasPrimaryLog</key>
+			<true/>
+			<key>primaryObservable</key>
+			<dict>
+				<key>highLevelStatus</key>
+				<string>S</string>
+				<key>totalNumberOfAnalyzerIssues</key>
+				<integer>0</integer>
+				<key>totalNumberOfErrors</key>
+				<integer>0</integer>
+				<key>totalNumberOfTestFailures</key>
+				<integer>0</integer>
+				<key>totalNumberOfWarnings</key>
+				<integer>0</integer>
+			</dict>
+			<key>schemeIdentifier-containerName</key>
+			<string>VerandaBY project</string>
+			<key>schemeIdentifier-schemeName</key>
+			<string>VerandaBY</string>
+			<key>schemeIdentifier-sharedScheme</key>
+			<integer>1</integer>
+			<key>signature</key>
+			<string>Building project VerandaBY with scheme VerandaBY and configuration Release</string>
+			<key>timeStartedRecording</key>
+			<real>815203668.15694296</real>
+			<key>timeStoppedRecording</key>
+			<real>815203688.54386497</real>
+			<key>title</key>
+			<string>Building project VerandaBY with scheme VerandaBY and configuration Release</string>
+			<key>uniqueIdentifier</key>
+			<string>F4A737DB-AB29-4D9D-A012-BABE26F617B8</string>
+		</dict>
+	</dict>
+</dict>
+</plist>
