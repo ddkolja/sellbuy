@@ -35,5 +35,8 @@ ios/build/
 ios/*.xcarchive
 ios/*.xcodeproj/xcuserdata/
 
+# Go binary
+go/sellbuybot-go
+
 # Claude Code agent tooling
 .claude/
