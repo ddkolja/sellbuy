@@ -1,0 +1,404 @@
+{
+  "positions": [
+    [
+      "Телефоны",
+      "Apple",
+      "iPhone 17"
+    ],
+    [
+      "Телефоны",
+      "Apple",
+      "iPhone 17 Pro"
+    ],
+    [
+      "Телефоны",
+      "Apple",
+      "iPhone 17 Pro Max"
+    ],
+    [
+      "Телефоны",
+      "Apple",
+      "iPhone 17e"
+    ],
+    [
+      "Телефоны",
+      "Apple",
+      "iPhone 18 Pro"
+    ],
+    [
+      "Телефоны",
+      "Apple",
+      "iPhone 18 Pro Max"
+    ],
+    [
+      "Телефоны",
+      "Apple",
+      "iPhone Air"
+    ],
+    [
+      "Телефоны",
+      "Samsung",
+      "Galaxy S26"
+    ],
+    [
+      "Телефоны",
+      "Samsung",
+      "Galaxy S26 Plus"
+    ],
+    [
+      "Телефоны",
+      "Samsung",
+      "Galaxy S26 Ultra"
+    ],
+    [
+      "Телефоны",
+      "Samsung",
+      "Galaxy S26 FE"
+    ],
+    [
+      "Телефоны",
+      "Samsung",
+      "Z Fold 8"
+    ],
+    [
+      "Телефоны",
+      "Samsung",
+      "Z Flip 8"
+    ],
+    [
+      "Телефоны",
+      "Google",
+      "Google Pixel 10a"
+    ],
+    [
+      "Наушники",
+      "Apple",
+      "AirPods 5"
+    ],
+    [
+      "Наушники",
+      "Apple",
+      "AirPods Pro 3"
+    ],
+    [
+      "Наушники",
+      "Apple",
+      "AirPods Max 2"
+    ],
+    [
+      "Планшеты",
+      "Apple",
+      "iPad Air 11 M4"
+    ],
+    [
+      "Планшеты",
+      "Apple",
+      "iPad Air 13 M4"
+    ],
+    [
+      "Планшеты",
+      "Apple",
+      "iPad Pro 11 M5"
+    ],
+    [
+      "Планшеты",
+      "Apple",
+      "iPad Pro 13 M5"
+    ],
+    [
+      "Ноутбуки",
+      "Apple",
+      "MacBook Air 13 M5"
+    ],
+    [
+      "Ноутбуки",
+      "Apple",
+      "MacBook Air 15 M5"
+    ],
+    [
+      "Ноутбуки",
+      "Apple",
+      "MacBook Pro 14 M5"
+    ],
+    [
+      "Часы",
+      "Apple",
+      "Apple Watch Series 12"
+    ],
+    [
+      "Фототехника",
+      "GoPro",
+      "HERO13 Black"
+    ],
+    [
+      "Фототехника",
+      "GoPro",
+      "MAX2"
+    ],
+    [
+      "Фототехника",
+      "DJI",
+      "DJI Mic 3"
+    ],
+    [
+      "Фототехника",
+      "DJI",
+      "DJI Mic Mini"
+    ],
+    [
+      "Умные колонки",
+      "Яндекс",
+      "Яндекс Станция 2"
+    ],
+    [
+      "Умные колонки",
+      "Яндекс",
+      "Яндекс Станция 3"
+    ],
+    [
+      "Умные колонки",
+      "Яндекс",
+      "Яндекс Станция Дуо Макс"
+    ],
+    [
+      "Умные колонки",
+      "Яндекс",
+      "Яндекс Станция Лайт 2 с часами"
+    ],
+    [
+      "Умные колонки",
+      "Яндекс",
+      "Яндекс Станция Лайт 2 без часов"
+    ],
+    [
+      "Умные колонки",
+      "Яндекс",
+      "Яндекс Станция Макс с Zigbee"
+    ],
+    [
+      "Умные колонки",
+      "Яндекс",
+      "Яндекс Станция Миди"
+    ],
+    [
+      "Умные колонки",
+      "Яндекс",
+      "Яндекс Станция Мини 3"
+    ],
+    [
+      "Умные колонки",
+      "Яндекс",
+      "Яндекс Станция Мини 3 Про"
+    ],
+    [
+      "Умные колонки",
+      "Яндекс",
+      "Яндекс Станция Стрит"
+    ],
+    [
+      "Фототехника",
+      "DJI",
+      "DJI Mic Mini 2S"
+    ],
+    [
+      "Фототехника",
+      "DJI",
+      "DJI Osmo 360 II"
+    ],
+    [
+      "Фототехника",
+      "DJI",
+      "DJI Osmo Pocket 4P"
+    ],
+    [
+      "Красота",
+      "Dyson",
+      "Dyson Corrale CoolShine"
+    ],
+    [
+      "Акустика",
+      "JBL",
+      "JBL PartyBox 330"
+    ],
+    [
+      "Акустика",
+      "Marshall",
+      "Marshall Emberton III"
+    ],
+    [
+      "Фототехника",
+      "DJI",
+      "DJI Mic Mini 2"
+    ],
+    [
+      "Консоли",
+      "Nintendo",
+      "Nintendo Switch 2"
+    ],
+    [
+      "Красота",
+      "Dyson",
+      "Dyson Airwrap i.d. HS08 Straight+Wavy"
+    ],
+    [
+      "Красота",
+      "Dyson",
+      "Dyson Supersonic HD08 Origin"
+    ],
+    [
+      "Красота",
+      "Dyson",
+      "Dyson Supersonic HD15"
+    ],
+    [
+      "Пылесосы",
+      "Dyson",
+      "Dyson V15 Detect Absolute SV47"
+    ],
+    [
+      "Часы",
+      "Apple",
+      "Apple Watch Ultra 4"
+    ],
+    [
+      "Планшеты",
+      "Apple",
+      "iPad Air 11 M3"
+    ],
+    [
+      "Планшеты",
+      "Apple",
+      "iPad Air 13 M3"
+    ],
+    [
+      "Планшеты",
+      "Apple",
+      "iPad Air 11 M2"
+    ],
+    [
+      "Планшеты",
+      "Apple",
+      "iPad Air 13 M2"
+    ],
+    [
+      "Планшеты",
+      "Apple",
+      "iPad Pro 11 M4"
+    ],
+    [
+      "Планшеты",
+      "Apple",
+      "iPad Pro 13 M4"
+    ],
+    [
+      "Планшеты",
+      "Apple",
+      "iPad mini 7"
+    ],
+    [
+      "Планшеты",
+      "Apple",
+      "iPad 11"
+    ],
+    [
+      "Компьютеры",
+      "Apple",
+      "iMac M4"
+    ],
+    [
+      "Компьютеры",
+      "Apple",
+      "Mac mini M4"
+    ],
+    [
+      "Компьютеры",
+      "Apple",
+      "Mac mini M4 Pro"
+    ],
+    [
+      "Ноутбуки",
+      "Apple",
+      "MacBook Pro 16 M5"
+    ],
+    [
+      "Часы",
+      "Apple",
+      "Apple Watch SE 3"
+    ],
+    [
+      "Часы",
+      "Samsung",
+      "Galaxy Watch 8"
+    ],
+    [
+      "Часы",
+      "Apple",
+      "Apple Watch Ultra 3"
+    ],
+    [
+      "Часы",
+      "Apple",
+      "Apple Watch Series 11"
+    ],
+    [
+      "Аксессуары",
+      "Apple",
+      "Power Adapter 25W"
+    ],
+    [
+      "Аксессуары",
+      "Apple",
+      "Power Adapter 45W"
+    ],
+    [
+      "Аксессуары",
+      "Apple",
+      "MagSafe Charger"
+    ],
+    [
+      "Аксессуары",
+      "Apple",
+      "Magic Keyboard"
+    ],
+    [
+      "Аксессуары",
+      "Apple",
+      "Magic Mouse"
+    ],
+    [
+      "Аксессуары",
+      "Apple",
+      "Magic Trackpad"
+    ],
+    [
+      "Аксессуары",
+      "Apple",
+      "Pencil Pro"
+    ],
+    [
+      "Аксессуары",
+      "Apple",
+      "Pencil USB-C"
+    ],
+    [
+      "Аксессуары",
+      "Sony",
+      "DualSense"
+    ],
+    [
+      "Аксессуары",
+      "PLAUD",
+      "Plaud NotePin S"
+    ],
+    [
+      "Умные колонки",
+      "Google",
+      "Google Home Speaker"
+    ],
+    [
+      "Часы",
+      "Google",
+      "Google Fitbit Edge"
+    ]
+  ]
+}

@@ -1,0 +1,8 @@
+[Unit]
+Description=Refresh exact-SKU official case photos for Veranda WordPress
+After=network.target mariadb.service veranda-catalog-sync.service
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/bin/bash -e -c '/usr/bin/python3 /opt/veranda-shop/discover_official_case_galleries.py && /usr/bin/python3 /opt/veranda-shop/download_official_case_galleries.py && /usr/local/bin/wp --allow-root --path=/var/www/veranda-wp eval-file /opt/veranda-shop/assign_official_case_galleries.php'

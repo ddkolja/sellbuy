@@ -1,0 +1,1859 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Аналитика рынка</title>
+<script src="/static/telegram-web-app.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: var(--tg-theme-bg-color, #ffffff);
+    --text: var(--tg-theme-text-color, #000000);
+    --hint: var(--tg-theme-hint-color, #707579);
+    --btn: var(--tg-theme-button-color, #2481cc);
+    --btn-text: var(--tg-theme-button-text-color, #ffffff);
+    --secondary: var(--tg-theme-secondary-bg-color, #f1f1f1);
+    --border: rgba(0,0,0,0.1);
+    --wtb: #43a047;
+    --wts: #2481cc;
+    --orange: #e67e22;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 15px;
+  }
+
+  /* ── Tabs ─────────────────────────────────────────────────── */
+  .tabs-bar {
+    display: flex; border-bottom: 1px solid var(--border);
+    background: var(--bg); position: sticky; top: 0; z-index: 20;
+    overflow-x: auto;
+  }
+  .tabs-bar::-webkit-scrollbar { display: none; }
+  .tab-btn {
+    flex: 0 0 auto; padding: 11px 14px; font-size: 13px; font-weight: 500;
+    color: var(--hint); background: none; border: none;
+    border-bottom: 2px solid transparent; cursor: pointer;
+    white-space: nowrap; transition: color 0.15s, border-color 0.15s;
+  }
+  .tab-btn.active { color: var(--btn); border-bottom-color: var(--btn); }
+
+  /* ── Days bar ─────────────────────────────────────────────── */
+  .days-bar-wrap { padding: 10px 16px 0; max-width: 480px; margin: 0 auto; }
+  .days-bar { display: flex; gap: 6px; }
+  .day-btn {
+    flex: 1; padding: 7px 0; background: var(--secondary);
+    border: 1px solid var(--border); border-radius: 8px;
+    font-size: 13px; cursor: pointer; text-align: center; color: var(--text);
+  }
+  .day-btn.active { background: var(--btn); color: var(--btn-text); border-color: var(--btn); }
+
+  /* ── Tab content ──────────────────────────────────────────── */
+  .tab-content { display: none; padding: 12px 16px 80px; max-width: 480px; margin: 0 auto; }
+  .tab-content.active { display: block; }
+
+  /* ── Section ──────────────────────────────────────────────── */
+  .section { background: var(--secondary); border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+  .section-title {
+    font-size: 11px; font-weight: 600; color: var(--hint);
+    text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 10px;
+  }
+
+  /* ── Stat cards ───────────────────────────────────────────── */
+  .stat-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+  .stat-row-4 { grid-template-columns: repeat(4, 1fr); }
+  .stat-card { background: var(--secondary); border-radius: 10px; padding: 12px 8px; text-align: center; }
+  .stat-val { font-size: 22px; font-weight: 700; }
+  .stat-label { font-size: 11px; color: var(--hint); margin-top: 2px; }
+  .stat-card.demand .stat-val { color: var(--wtb); }
+  .stat-card.supply .stat-val { color: var(--wts); }
+
+  /* ── List items ───────────────────────────────────────────── */
+  .list-item {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 0; border-bottom: 1px solid var(--border); gap: 8px;
+  }
+  .list-item:last-child { border-bottom: none; padding-bottom: 0; }
+  .list-item.clickable { cursor: pointer; }
+  .list-item.clickable:active { opacity: 0.6; }
+  .list-item-name { flex: 1; min-width: 0; font-size: 14px; }
+  .list-item-name small {
+    display: block; font-size: 11px; color: var(--hint);
+    margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .list-item-right { text-align: right; flex-shrink: 0; }
+  .list-count { font-size: 14px; font-weight: 600; }
+  .list-count.demand { color: var(--wtb); }
+  .list-count.supply { color: var(--wts); }
+  .list-price { font-size: 11px; color: var(--hint); }
+  .bar-wrap { height: 4px; background: var(--border); border-radius: 2px; margin-top: 3px; width: 60px; }
+  .bar-fill { height: 4px; border-radius: 2px; transition: width 0.4s; }
+  .bar-fill.demand { background: var(--wtb); }
+  .bar-fill.supply { background: var(--wts); }
+
+  /* ── Unrecognized / recent ────────────────────────────────── */
+  .unrec-list { max-height: 320px; overflow-y: auto; }
+  .unrec-item { padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 13px; line-height: 1.4; }
+  .unrec-item:last-child { border-bottom: none; }
+  .unrec-time { font-size: 11px; color: var(--hint); margin-top: 2px; }
+
+  /* ── Margin table ─────────────────────────────────────────── */
+  .margin-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .margin-table th {
+    text-align: left; padding: 6px 4px; font-size: 11px;
+    color: var(--hint); font-weight: 500; border-bottom: 1px solid var(--border);
+  }
+  .margin-table td { padding: 8px 4px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  .margin-table tr:last-child td { border-bottom: none; }
+  .badge {
+    display: inline-block; font-size: 11px; padding: 2px 7px;
+    border-radius: 10px; font-weight: 600;
+  }
+  .badge.demand { background: rgba(67,160,71,0.15); color: var(--wtb); }
+  .badge.supply { background: rgba(36,129,204,0.15); color: var(--wts); }
+
+  /* ── Brand filter (demand) ────────────────────────────────── */
+  .brand-filter-toggle {
+    background: none; border: 1px solid var(--border); border-radius: 8px;
+    padding: 6px 12px; font-size: 12px; color: var(--hint); cursor: pointer;
+    margin-bottom: 8px;
+  }
+  .brand-filter-toggle:active { opacity: 0.7; }
+  .brand-filter-list { display: none; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .brand-filter-list.open { display: flex; }
+  .brand-cb-label {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 13px; cursor: pointer; user-select: none;
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 8px; padding: 4px 10px;
+  }
+  .brand-cb-label input { accent-color: var(--btn); cursor: pointer; }
+
+  /* ── Show more button ─────────────────────────────────────── */
+  .show-more-btn {
+    width: 100%; padding: 10px; margin-top: 8px;
+    background: none; border: 1px solid var(--border); border-radius: 8px;
+    font-size: 13px; color: var(--btn); cursor: pointer;
+  }
+  .show-more-btn:active { opacity: 0.7; }
+  .show-more-btn:disabled { opacity: 0.4; cursor: default; }
+
+  /* ── Seller sub-tabs ──────────────────────────────────────── */
+  .sub-tabs { display: flex; gap: 4px; margin-bottom: 10px; }
+  .sub-tab-btn {
+    flex: 1; padding: 6px 4px; background: var(--bg); border: 1px solid var(--border);
+    border-radius: 8px; font-size: 12px; cursor: pointer; color: var(--hint); text-align: center;
+  }
+  .sub-tab-btn.active { background: var(--btn); color: var(--btn-text); border-color: var(--btn); }
+
+  /* ── Service category filter ──────────────────────────────── */
+  .cat-filter-wrap { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .cat-filter-btn {
+    padding: 6px 12px; border: 1px solid var(--border); border-radius: 20px;
+    background: var(--secondary); color: var(--text); font-size: 12px; cursor: pointer;
+  }
+  .cat-filter-btn.active { background: var(--btn); color: var(--btn-text); border-color: var(--btn); }
+
+  /* ── Search ───────────────────────────────────────────────── */
+  .mode-btn {
+    flex: 1; padding: 8px 0; border: 1px solid var(--border); background: var(--secondary);
+    color: var(--hint); border-radius: 8px; font-size: 13px; cursor: pointer; font-weight: 500;
+  }
+  .mode-btn.active { background: var(--btn); color: var(--btn-text); border-color: var(--btn); }
+
+  .search-box-wrap { padding: 10px 0 4px; position: relative; }
+  .search-box-wrap input {
+    width: 100%; padding: 10px 14px; font-size: 15px;
+    background: var(--secondary); color: var(--text);
+    border: 1px solid var(--border); border-radius: 10px; outline: none;
+    -webkit-appearance: none;
+  }
+  .search-box-wrap input:focus { border-color: var(--btn); }
+
+  .autocomplete-drop {
+    position: absolute; top: 100%; left: 0; right: 0; z-index: 50;
+    background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.12); display: none; overflow: hidden;
+  }
+  .autocomplete-drop.open { display: block; }
+  .ac-item {
+    padding: 10px 14px; font-size: 14px; cursor: pointer; border-bottom: 1px solid var(--border);
+  }
+  .ac-item:last-child { border-bottom: none; }
+  .ac-item:active { background: var(--secondary); }
+
+  .chip {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 5px 10px; background: var(--secondary); border: 1px solid var(--border);
+    border-radius: 20px; font-size: 12px; color: var(--text); cursor: pointer; white-space: nowrap;
+  }
+  .chip:active { opacity: 0.7; }
+  .chip-history { background: transparent; border-color: var(--btn); color: var(--btn); }
+
+  .srch-counts {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px;
+  }
+  .srch-cnt-card {
+    background: var(--secondary); border-radius: 10px; padding: 12px 8px; text-align: center;
+  }
+  .srch-cnt-num { font-size: 20px; font-weight: 700; color: var(--text); }
+  .srch-cnt-lbl { font-size: 11px; color: var(--hint); margin-top: 2px; }
+
+  .sr-item {
+    background: var(--secondary); border-radius: 10px;
+    padding: 11px 13px; margin-bottom: 8px;
+  }
+  .sr-top { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+  .sr-text { font-size: 13px; color: var(--hint); line-height: 1.4; margin-bottom: 3px; word-break: break-word; }
+  .sr-meta { font-size: 11px; color: var(--hint); display: flex; gap: 8px; flex-wrap: wrap; }
+  .sr-name { font-size: 14px; font-weight: 600; flex: 1; min-width: 0; }
+  .sr-price { font-size: 15px; font-weight: 700; color: var(--btn); white-space: nowrap; }
+
+  /* ── Overview ─────────────────────────────────────────────── */
+  .hour-bar-row {
+    display: flex; align-items: center; gap: 6px; margin-bottom: 4px;
+  }
+  .hour-bar-lbl { font-size: 11px; color: var(--hint); width: 26px; flex-shrink: 0; text-align: right; }
+  .hour-bar-track { flex: 1; height: 14px; background: var(--border); border-radius: 4px; overflow: hidden; }
+  .hour-bar-fill { height: 100%; border-radius: 4px; transition: width 0.4s; background: var(--btn); }
+  .hour-bar-fill.peak { background: var(--orange); }
+  .hour-bar-val { font-size: 11px; color: var(--hint); width: 28px; text-align: right; flex-shrink: 0; }
+
+  .dow-chart-wrap { display: flex; align-items: flex-end; gap: 6px; height: 80px; margin: 8px 0; }
+  .dow-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .dow-bar { width: 100%; border-radius: 4px 4px 0 0; transition: height 0.4s; }
+  .dow-lbl { font-size: 10px; color: var(--hint); }
+
+  /* ── Bottom drawer ────────────────────────────────────────── */
+  .overlay {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 100;
+  }
+  .overlay.open { display: block; }
+  .drawer {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 101;
+    background: var(--bg); border-radius: 16px 16px 0 0;
+    padding: 0 0 env(safe-area-inset-bottom,0);
+    max-height: 80vh; display: flex; flex-direction: column;
+    transform: translateY(100%); transition: transform 0.28s cubic-bezier(0.4,0,0.2,1);
+  }
+  .drawer.open { transform: translateY(0); }
+  .drawer-handle {
+    width: 36px; height: 4px; background: var(--border);
+    border-radius: 2px; margin: 10px auto 14px;
+  }
+  .drawer-body { padding: 0 16px 20px; overflow-y: auto; flex: 1; }
+  .drawer-title { font-size: 16px; font-weight: 700; margin-bottom: 14px; }
+  .drawer-close {
+    position: absolute; top: 14px; right: 16px;
+    background: none; border: none; font-size: 18px; color: var(--hint); cursor: pointer;
+  }
+
+  /* ── Weekday mini-bar (drawer) ────────────────────────────── */
+  .dow-mini-row { display: flex; align-items: flex-end; gap: 4px; height: 56px; margin: 10px 0 4px; }
+  .dow-mini-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .dow-mini-bar { width: 100%; border-radius: 3px 3px 0 0; background: var(--btn); }
+  .dow-mini-lbl { font-size: 9px; color: var(--hint); }
+
+  /* ── Misc ─────────────────────────────────────────────────── */
+  canvas { width: 100% !important; }
+  .no-data { text-align: center; color: var(--hint); font-size: 13px; padding: 18px 0; }
+  .loading { text-align: center; padding: 24px; color: var(--hint); }
+
+  /* ── Десктоп: широкая раскладка ──────────────────────────── */
+  @media (min-width: 1024px) {
+    body .tabs-bar {
+      position: sticky; top: 0; z-index: 20;
+      gap: 4px; padding: 8px 0; border-bottom: 1px solid var(--border);
+      background: var(--bg);
+    }
+    body .tab-btn {
+      font-size: 14px; padding: 9px 16px;
+      border-radius: 9px; border-bottom: none;
+    }
+    body .tab-btn.active { background: var(--accent-soft); }
+
+    body .days-bar-wrap { max-width: 1100px; margin: 0; padding: 16px 0 0; }
+    body .days-bar { max-width: 330px; }
+
+    body .tab-content { max-width: 1100px; margin: 0; padding: 16px 0 48px; }
+
+    /* Masonry: секции вкладок в 2 колонки */
+    #demand-content, #supply-content, #market-content,
+    #service-content, #overview-content, #sources-content {
+      columns: 2; column-gap: 14px;
+    }
+    #demand-content > *, #supply-content > *, #market-content > *,
+    #service-content > *, #overview-content > *, #sources-content > * {
+      break-inside: avoid;
+    }
+
+    /* Горячие позиции и поиск — 2 колонки карточек */
+    #velocity-list, #search-results { columns: 2; column-gap: 10px; }
+    #velocity-list > *, #search-results > * { break-inside: avoid; }
+
+    .list-item { padding: 10px 0; }
+    .unrec-list { max-height: 460px; }
+    .bar-wrap { width: 120px; }
+    .stat-val { font-size: 26px; }
+  }
+</style>
+<link rel="stylesheet" href="/static/ui.css">
+<script src="/static/app.js"></script>
+</head>
+<body data-page="analytics" data-title="Аналитика">
+<main class="app-main">
+
+<!-- ═══ Tabs bar ═══ -->
+<label class="mobile-section-picker" for="analytics-section-select">
+  <span>Раздел аналитики</span>
+  <select id="analytics-section-select" onchange="showTab(this.value)">
+    <option value="demand">Спрос</option>
+    <option value="supply">Предложение</option>
+    <option value="velocity">Горячие позиции</option>
+    <option value="service">Сервис</option>
+    <option value="search">Поиск</option>
+    <option value="market">Рынок</option>
+    <option value="sources">Источники</option>
+    <option value="overview">Активность</option>
+    <option value="bot">Покупатели в боте</option>
+  </select>
+</label>
+<div class="tabs-bar">
+  <button class="tab-btn active" onclick="showTab('demand')">🟢 Спрос</button>
+  <button class="tab-btn" onclick="showTab('supply')">🔵 Предложение</button>
+  <button class="tab-btn" onclick="showTab('velocity')">🔥 Горячие</button>
+  <button class="tab-btn" onclick="showTab('service')">🔧 Сервис</button>
+  <button class="tab-btn" onclick="showTab('search')">🔍 Поиск</button>
+  <button class="tab-btn" onclick="showTab('market')">📊 Рынок</button>
+  <button class="tab-btn" onclick="showTab('sources')">📡 Источники</button>
+  <button class="tab-btn" onclick="showTab('overview')">⏱ Активность</button>
+  <button class="tab-btn" onclick="showTab('bot')">👥 Покупатели</button>
+</div>
+
+<div class="days-bar-wrap">
+  <div class="days-bar">
+    <button class="day-btn" onclick="setDays(7)">7 дней</button>
+    <button class="day-btn" onclick="setDays(14)">14 дней</button>
+    <button class="day-btn active" onclick="setDays(30)">30 дней</button>
+  </div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════════════════════
+     TAB: СПРОС
+════════════════════════════════════════════════════════════ -->
+<div id="tab-demand" class="tab-content active">
+  <div id="demand-loading" class="loading">Загружаю...</div>
+  <div id="demand-content" style="display:none">
+
+    <div class="stat-row" style="position:relative">
+      <button onclick="exportCSV('demand')" style="position:absolute;right:0;top:0;padding:5px 10px;font-size:12px;background:var(--secondary);border:1px solid var(--border);border-radius:8px;cursor:pointer">⬇️ CSV</button>
+      <div class="stat-card demand">
+        <div class="stat-val" id="d-total">—</div>
+        <div class="stat-label">Запросов на покупку</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val" id="d-other">—</div>
+        <div class="stat-label">Нераспознанных</div>
+      </div>
+    </div>
+
+    <!-- Brand filter -->
+    <div class="section">
+      <div class="section-title">Фильтр брендов</div>
+      <button class="brand-filter-toggle" onclick="toggleBrandFilter()">▼ Показать фильтр</button>
+      <div id="brand-filter-list" class="brand-filter-list"></div>
+    </div>
+
+    <!-- Positions list -->
+    <div class="section">
+      <div class="section-title">Позиции по спросу</div>
+      <div id="d-positions-list"></div>
+      <button id="d-show-more" class="show-more-btn" onclick="loadMoreDemand()" style="display:none">
+        Показать ещё
+      </button>
+    </div>
+
+    <!-- Top brands -->
+    <div class="section">
+      <div class="section-title">Топ брендов по спросу</div>
+      <div id="d-brands"></div>
+    </div>
+
+    <!-- Unrecognized -->
+    <div class="section">
+      <div class="section-title">
+        Нераспознанный спрос
+        <span id="d-unrec-count" style="font-size:11px;color:var(--hint);font-weight:normal;margin-left:6px;text-transform:none"></span>
+      </div>
+      <p style="font-size:12px;color:var(--hint);margin-bottom:8px">Сообщения, которые не удалось классифицировать</p>
+      <div id="d-unrec" class="unrec-list"></div>
+    </div>
+
+  </div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════════════════════
+     TAB: ПРЕДЛОЖЕНИЕ
+════════════════════════════════════════════════════════════ -->
+<div id="tab-supply" class="tab-content">
+  <div id="supply-loading" class="loading">Загружаю...</div>
+  <div id="supply-content" style="display:none">
+
+    <div class="stat-row" style="grid-template-columns:1fr">
+      <div class="stat-card supply">
+        <div class="stat-val" id="s-total">—</div>
+        <div class="stat-label">Предложений в продаже</div>
+      </div>
+    </div>
+
+    <!-- Seller ratings -->
+    <div class="section">
+      <div class="section-title">Рейтинг продавцов</div>
+      <div class="sub-tabs">
+        <button class="sub-tab-btn active" onclick="setSellerTab('active')">Активные</button>
+        <button class="sub-tab-btn" onclick="setSellerTab('min')">Мин. цена</button>
+        <button class="sub-tab-btn" onclick="setSellerTab('max')">Макс. цена</button>
+      </div>
+      <div id="s-sellers-list"></div>
+    </div>
+
+    <!-- Top positions -->
+    <div class="section">
+      <div class="section-title">Топ позиций в продаже</div>
+      <div id="s-positions"></div>
+    </div>
+
+    <!-- Top brands -->
+    <div class="section">
+      <div class="section-title">Топ брендов в продаже</div>
+      <div id="s-brands"></div>
+    </div>
+
+  </div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════════════════════
+     TAB: 🔥 ГОРЯЧИЕ ПОЗИЦИИ (velocity)
+════════════════════════════════════════════════════════════ -->
+<div id="tab-velocity" class="tab-content">
+  <div id="velocity-loading" class="loading">Загружаю...</div>
+  <div id="velocity-content" style="display:none">
+
+    <div class="section" style="margin-bottom:12px">
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <p style="font-size:12px;color:var(--hint);line-height:1.5;margin:0">
+          Позиции отсортированы по <b>velocity score</b> — учитывается объём спроса
+          и соотношение WTB/WTS. Высокий ratio = дефицит товара. Показаны позиции с ≥3 запросами.
+        </p>
+        <button onclick="exportCSV('velocity')" style="flex-shrink:0;margin-left:8px;padding:5px 10px;font-size:12px;background:var(--secondary);border:1px solid var(--border);border-radius:8px;cursor:pointer">⬇️ CSV</button>
+      </div>
+    </div>
+
+    <div id="velocity-list"></div>
+
+  </div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════════════════════
+     TAB: 📊 РЫНОК (обзор с дельтами)
+════════════════════════════════════════════════════════════ -->
+<div id="tab-market" class="tab-content">
+  <div id="market-loading" class="loading">Загружаю...</div>
+  <div id="market-content" style="display:none">
+
+    <!-- KPI row -->
+    <div class="stat-row stat-row-4" style="margin-bottom:12px">
+      <div class="stat-card demand">
+        <div class="stat-val" id="mk-wtb">—</div>
+        <div class="stat-label">🟢 Спрос</div>
+        <div id="mk-wtb-delta" style="font-size:11px;margin-top:3px"></div>
+      </div>
+      <div class="stat-card supply">
+        <div class="stat-val" id="mk-wts">—</div>
+        <div class="stat-label">🔵 Предл.</div>
+        <div id="mk-wts-delta" style="font-size:11px;margin-top:3px"></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val" id="mk-users">—</div>
+        <div class="stat-label">👤 Юзеры</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val" id="mk-positions">—</div>
+        <div class="stat-label">📦 Позиций</div>
+      </div>
+    </div>
+
+    <!-- Secondary metrics -->
+    <div class="section">
+      <div class="section-title">Общие показатели</div>
+      <div class="list-item">
+        <div class="list-item-name">Объявлений в день</div>
+        <div class="list-count" id="mk-per-day">—</div>
+      </div>
+      <div class="list-item">
+        <div class="list-item-name">% спама</div>
+        <div class="list-count" id="mk-spam-rate" style="color:var(--hint)">—</div>
+      </div>
+      <div class="list-item">
+        <div class="list-item-name">Сервисных объявл.</div>
+        <div class="list-count" id="mk-service" style="color:var(--orange)">—</div>
+      </div>
+      <div class="list-item">
+        <div class="list-item-name">Период</div>
+        <div class="list-count" id="mk-period" style="color:var(--hint);font-size:12px">—</div>
+      </div>
+    </div>
+
+    <!-- Price stats (WTS) -->
+    <div class="section">
+      <div class="section-title">Цены предложений (WTS)</div>
+      <div class="stat-row" style="grid-template-columns:repeat(3,1fr)">
+        <div class="stat-card">
+          <div class="stat-val" id="mk-price-min" style="font-size:16px;color:#4caf50">—</div>
+          <div class="stat-label">Мин.</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val" id="mk-price-median" style="font-size:16px">—</div>
+          <div class="stat-label">Медиана</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val" id="mk-price-max" style="font-size:16px;color:#e57373">—</div>
+          <div class="stat-label">Макс.</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:12px;padding:8px 0;border-top:1px solid var(--border);font-size:13px">
+        <div>Средняя: <b id="mk-price-avg">—</b></div>
+        <div>P10: <span id="mk-price-p10" style="color:var(--hint)">—</span></div>
+        <div>P90: <span id="mk-price-p90" style="color:var(--hint)">—</span></div>
+      </div>
+      <div style="font-size:11px;color:var(--hint);margin-top:4px">Без цены: <span id="mk-no-price">—</span> объявл.</div>
+    </div>
+
+  </div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════════════════════
+     TAB: 📡 ИСТОЧНИКИ (рейтинг чатов)
+════════════════════════════════════════════════════════════ -->
+<div id="tab-sources" class="tab-content">
+  <div id="sources-loading" class="loading">Загружаю...</div>
+  <div id="sources-content" style="display:none">
+
+    <div class="section" style="margin-bottom:12px">
+      <p style="font-size:12px;color:var(--hint)">Рейтинг чатов-источников по объёму и качеству парсинга</p>
+    </div>
+
+    <div id="sources-list"></div>
+
+  </div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════════════════════
+     TAB: СЕРВИС
+════════════════════════════════════════════════════════════ -->
+<div id="tab-service" class="tab-content">
+  <div id="service-loading" class="loading">Загружаю...</div>
+  <div id="service-content" style="display:none">
+
+    <div class="stat-row" style="grid-template-columns:1fr">
+      <div class="stat-card">
+        <div class="stat-val" id="sv-total" style="color:var(--orange)">—</div>
+        <div class="stat-label">Сервисных предложений</div>
+      </div>
+    </div>
+
+    <!-- Category filter -->
+    <div id="sv-cat-filter" class="cat-filter-wrap">
+      <button class="cat-filter-btn active" onclick="setSvcCat('')">Все</button>
+      <button class="cat-filter-btn" onclick="setSvcCat('Ремонт')">Ремонт</button>
+      <button class="cat-filter-btn" onclick="setSvcCat('Разблокировка')">Разблокировка</button>
+      <button class="cat-filter-btn" onclick="setSvcCat('iCloud')">iCloud</button>
+      <button class="cat-filter-btn" onclick="setSvcCat('Прошивка')">Прошивка</button>
+      <button class="cat-filter-btn" onclick="setSvcCat('Восстановление')">Восстановление</button>
+      <button class="cat-filter-btn" onclick="setSvcCat('Jailbreak')">Jailbreak</button>
+      <button class="cat-filter-btn" onclick="setSvcCat('Прочее')">Прочее</button>
+    </div>
+
+    <!-- Categories list -->
+    <div class="section">
+      <div class="section-title">Категории</div>
+      <div id="sv-categories"></div>
+    </div>
+
+    <!-- Top masters -->
+    <div class="section">
+      <div class="section-title">Топ мастеров</div>
+      <div id="sv-masters"></div>
+    </div>
+
+    <!-- Recent ads -->
+    <div class="section">
+      <div class="section-title">Последние объявления</div>
+      <div id="sv-recent" class="unrec-list"></div>
+    </div>
+
+  </div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════════════════════
+     TAB: ПОИСК
+════════════════════════════════════════════════════════════ -->
+<div id="tab-search" class="tab-content">
+
+  <div style="display:flex;gap:8px;margin-bottom:12px">
+    <button id="srch-mode-demand" class="mode-btn active" onclick="setSearchMode('demand')">🟢 Спрос</button>
+    <button id="srch-mode-supply" class="mode-btn" onclick="setSearchMode('supply')">🔵 Предложение</button>
+    <button id="srch-mode-both" class="mode-btn" onclick="setSearchMode('both')">🔀 Оба</button>
+  </div>
+
+  <div class="search-box-wrap">
+    <input id="search-input" type="search" placeholder="Например: iPhone 15 128GB Black"
+      oninput="onSearchInput()" onfocus="onSearchFocus()" autocomplete="off" spellcheck="false">
+    <div id="ac-drop" class="autocomplete-drop"></div>
+  </div>
+
+  <!-- History chips -->
+  <div id="search-history-wrap" style="margin:8px 0 4px;display:flex;flex-wrap:wrap;gap:6px"></div>
+
+  <div id="search-loading" class="loading" style="display:none">Ищу...</div>
+  <div id="search-empty" class="no-data" style="display:none;padding:24px 0">Ничего не найдено</div>
+  <div id="search-results"></div>
+
+</div>
+
+
+<!-- ═══════════════════════════════════════════════════════════
+     TAB: ОБЗОР
+════════════════════════════════════════════════════════════ -->
+<div id="tab-overview" class="tab-content">
+  <div id="overview-loading" class="loading">Загружаю...</div>
+  <div id="overview-content" style="display:none">
+
+    <!-- 4 stat cards -->
+    <div class="stat-row stat-row-4">
+      <div class="stat-card demand">
+        <div class="stat-val" id="o-wtb">—</div>
+        <div class="stat-label">🟢 Спрос</div>
+      </div>
+      <div class="stat-card supply">
+        <div class="stat-val" id="o-wts">—</div>
+        <div class="stat-label">🔵 Предл.</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val" id="o-svc" style="color:var(--orange)">—</div>
+        <div class="stat-label">🔧 Сервис</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val" id="o-total">—</div>
+        <div class="stat-label">Всего</div>
+      </div>
+    </div>
+
+    <!-- Hour activity -->
+    <div class="section">
+      <div class="section-title">Пик активности по часам</div>
+      <div id="o-hour-chart"></div>
+    </div>
+
+    <!-- Weekday activity -->
+    <div class="section">
+      <div class="section-title">Активность по дням недели</div>
+      <div id="o-dow-chart-wrap" class="dow-chart-wrap"></div>
+      <div id="o-dow-labels" style="display:flex;gap:6px"></div>
+    </div>
+
+    <!-- Top sellers -->
+    <div class="section">
+      <div class="section-title">Топ продавцов</div>
+      <div id="o-top-sellers"></div>
+    </div>
+
+    <!-- Top buyers -->
+    <div class="section">
+      <div class="section-title">Топ покупателей</div>
+      <div id="o-top-buyers"></div>
+    </div>
+
+    <!-- Top masters -->
+    <div class="section">
+      <div class="section-title">Топ мастеров сервиса</div>
+      <div id="o-top-masters"></div>
+    </div>
+
+    <!-- Top brands demand -->
+    <div class="section">
+      <div class="section-title">Топ брендов по спросу</div>
+      <div id="o-top-brands"></div>
+    </div>
+
+  </div>
+</div>
+
+
+<!-- ═══ Посещения клиентского прайс-бота ═══ -->
+<div id="tab-bot" class="tab-content">
+  <div id="bot-usage-loading" class="loading">Загружаю...</div>
+  <div id="bot-usage-content" style="display:none">
+    <div class="section" style="line-height:1.5">
+      <div class="section-title">Прайс-бот Veranda BY</div>
+      <div id="bot-usage-since" style="font-size:13px;color:var(--hint)"></div>
+    </div>
+    <div class="stat-row">
+      <div class="stat-card"><div class="stat-val" id="bu-today">—</div><div class="stat-label">Покупателей сегодня</div></div>
+      <div class="stat-card"><div class="stat-val" id="bu-active">—</div><div class="stat-label">Покупателей за период</div></div>
+      <div class="stat-card"><div class="stat-val" id="bu-start">—</div><div class="stat-label">Запусков бота</div></div>
+      <div class="stat-card"><div class="stat-val" id="bu-requests">—</div><div class="stat-label">Запросов цены</div></div>
+    </div>
+    <div class="section"><div class="section-title">Действия за период</div><div id="bu-actions"></div></div>
+    <div class="section"><div class="section-title">Категории · открытия / покупатели</div><div id="bu-categories"></div></div>
+    <div class="section"><div class="section-title">Бренды · открытия / покупатели</div><div id="bu-brands"></div></div>
+    <div class="section"><div class="section-title">Модели · открытия / покупатели</div><div id="bu-models"></div></div>
+  </div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════════════════════
+     Bottom drawer (position detail)
+════════════════════════════════════════════════════════════ -->
+<div id="drawer-overlay" class="overlay" onclick="closeDrawer()"></div>
+<div id="detail-drawer" class="drawer">
+  <div class="drawer-handle"></div>
+  <button class="drawer-close" onclick="closeDrawer()">✕</button>
+  <div class="drawer-body">
+    <div id="drawer-loading" class="loading">Загружаю...</div>
+    <div id="drawer-content" style="display:none">
+      <div class="drawer-title" id="drawer-title"></div>
+      <div style="font-size:13px;color:var(--hint);margin-bottom:10px">
+        Всего запросов: <strong id="drawer-count" style="color:var(--wtb)">—</strong>
+      </div>
+
+      <!-- #12: WTS-цены для этой позиции -->
+      <div id="drawer-supply-block" style="background:var(--secondary);border-radius:10px;padding:10px 12px;margin-bottom:14px;display:none">
+        <div style="font-size:11px;font-weight:600;color:var(--hint);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px">Предложения (WTS)</div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center">
+          <div><div id="dsp-min" style="font-size:14px;font-weight:700;color:#4caf50">—</div><div style="font-size:10px;color:var(--hint)">мин.</div></div>
+          <div><div id="dsp-avg" style="font-size:14px;font-weight:700">—</div><div style="font-size:10px;color:var(--hint)">средняя</div></div>
+          <div><div id="dsp-max" style="font-size:14px;font-weight:700;color:#e57373">—</div><div style="font-size:10px;color:var(--hint)">макс.</div></div>
+        </div>
+        <div style="font-size:11px;color:var(--hint);margin-top:6px;text-align:center">
+          <span id="dsp-sellers">—</span> продавцов · <span id="dsp-supply">—</span> объявл.
+        </div>
+      </div>
+
+      <div style="font-size:11px;font-weight:600;color:var(--hint);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px">
+        По дням недели
+      </div>
+      <div id="drawer-dow" class="dow-mini-row"></div>
+      <div style="display:flex;gap:4px;margin-bottom:14px" id="drawer-dow-labels"></div>
+
+      <div style="font-size:11px;font-weight:600;color:var(--hint);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px">
+        Топ покупателей
+      </div>
+      <div id="drawer-users"></div>
+    </div>
+  </div>
+</div>
+
+
+</main>
+<script>
+const tg = window.Telegram.WebApp;
+tg.ready();
+tg.expand();
+tg.MainButton.hide();
+
+const BASE = location.origin;
+let currentDays = 30;
+let currentTab = 'demand';
+let loaded = { demand:false, supply:false, velocity:false, service:false,
+               search:false, market:false, sources:false, overview:false, bot:false };
+
+// Demand pagination / filter state
+let demandOffset = 0;
+let demandExclude = [];
+let demandPageSize = 20;
+let demandHasMore = false;
+let demandBrandsData = [];
+
+// Supply sellers state
+let sellerTab = 'active';
+let sellersData = null;
+
+// Service filter state
+let serviceFilterCat = '';
+
+// Search state
+let searchMode = 'demand';
+let searchTimer = null;
+let acTimer = null;
+const SEARCH_HISTORY_KEY = 'sellbuy_search_history';
+const SEARCH_HISTORY_MAX = 5;
+
+// Overview charts
+let overviewHourChart = null;
+let overviewDowChart = null;
+
+// ────────────────────────────────────────────────────────────
+// Utility
+// ────────────────────────────────────────────────────────────
+function esc(str) {
+  return String(str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function fmt(n) {
+  if (!n && n !== 0) return '—';
+  return Number(n).toLocaleString('ru-RU') + ' ₽';
+}
+
+// #13: Экспорт CSV
+let _csvCache = { demand: null, velocity: null };
+async function exportCSV(type) {
+  try {
+    let rows = [], headers = [];
+    if (type === 'demand') {
+      const res = await fetch(`${BASE}/api/analytics/demand/paged?days=${currentDays}&limit=50&offset=0`);
+      const d = await res.json();
+      headers = ['\u0411\u0440\u0435\u043d\u0434', '\u041f\u0440\u043e\u0434\u0443\u043a\u0442', '\u041c\u043e\u0434\u0435\u043b\u044c', '\u0417\u0430\u043f\u0440\u043e\u0441\u043e\u0432'];
+      rows = (d.items || []).map(x => [x.brand, x.product, x.model, x.count]);
+    } else if (type === 'velocity') {
+      const res = await fetch(`${BASE}/api/analytics/velocity?days=${currentDays}&limit=50`);
+      const items = await res.json();
+      headers = ['\u041f\u043e\u0437\u0438\u0446\u0438\u044f', '\u0421\u043f\u0440\u043e\u0441 (WTB)', '\u041f\u0440\u0435\u0434\u043b\u043e\u0436\u0435\u043d\u0438\u0435 (WTS)', 'Ratio', '\u0421\u0442\u0430\u0442\u0443\u0441', 'Velocity'];
+      rows = items.map(x => [x.label, x.demand_count, x.supply_count, x.demand_supply_ratio ?? '\u2014', x.status, x.velocity_score]);
+    }
+    const csvContent = [headers, ...rows].map(r =>
+      r.map(cell => `"${String(cell ?? '').replace(/"/g, '""')}"`).join(',')
+    ).join('\n');
+    const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `sellbuy_${type}_${new Date().toISOString().slice(0,10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  } catch(e) {
+    alert('\u041e\u0448\u0438\u0431\u043a\u0430 \u044d\u043a\u0441\u043f\u043e\u0440\u0442\u0430: ' + e.message);
+  }
+}
+
+function fmtTime(str) {
+  if (!str) return '';
+  const d = new Date(str);
+  return `${String(d.getDate()).padStart(2,'0')}.${String(d.getMonth()+1).padStart(2,'0')} `
+    + `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+}
+
+// ────────────────────────────────────────────────────────────
+// Tab / days switching
+// ────────────────────────────────────────────────────────────
+function showTab(tab) {
+  const tabs = ['demand','supply','velocity','service','search','market','sources','overview','bot'];
+  if (!tabs.includes(tab)) return;
+  currentTab = tab;
+  SB.setTabHash(tab);
+  document.getElementById('analytics-section-select').value = tab;
+  document.querySelectorAll('.tab-btn').forEach((b,i) => b.classList.toggle('active', tabs[i] === tab));
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  document.getElementById('tab-' + tab).classList.add('active');
+  if (tab === 'search') { renderSearchHistory(); return; }
+  if (!loaded[tab]) loadTab(tab);
+}
+
+function setDays(d) {
+  currentDays = d;
+  document.querySelectorAll('.day-btn').forEach((b,i) => b.classList.toggle('active', [7,14,30][i] === d));
+  loaded = { demand:false, supply:false, velocity:false, service:false,
+             search:false, market:false, sources:false, overview:false, bot:false };
+  demandOffset = 0; demandExclude = []; demandBrandsData = [];
+  sellersData = null;
+  loadTab(currentTab);
+}
+
+function loadTab(tab) {
+  if (tab === 'demand')   loadDemand();
+  else if (tab === 'supply')   loadSupply();
+  else if (tab === 'velocity') loadVelocity();
+  else if (tab === 'service')  loadService();
+  else if (tab === 'market')   loadMarket();
+  else if (tab === 'sources')  loadSources();
+  else if (tab === 'overview') loadOverview();
+  else if (tab === 'bot')      loadBotUsage();
+}
+
+// ────────────────────────────────────────────────────────────
+// Generic list renderer
+// ────────────────────────────────────────────────────────────
+function renderList(el, items, colorClass, showPrice) {
+  if (!items || !items.length) {
+    el.innerHTML = '<div class="no-data">Нет данных</div>';
+    return;
+  }
+  const maxCount = items[0].count || 1;
+  el.innerHTML = items.map(item => {
+    const pct = Math.round((item.count / maxCount) * 100);
+    const priceHtml = showPrice && item.avg_price
+      ? `<div class="list-price">${fmt(item.avg_price)}</div>` : '';
+    return `
+      <div class="list-item">
+        <div class="list-item-name">${esc(item.label || item.brand || item.username || '—')}</div>
+        <div class="list-item-right">
+          <div class="list-count ${colorClass}">${item.count}</div>
+          ${priceHtml}
+          <div class="bar-wrap"><div class="bar-fill ${colorClass}" style="width:${pct}%"></div></div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+// ────────────────────────────────────────────────────────────
+// СПРОС
+// ────────────────────────────────────────────────────────────
+async function loadDemand() {
+  document.getElementById('demand-loading').style.display = 'block';
+  document.getElementById('demand-content').style.display = 'none';
+  demandOffset = 0;
+  try {
+    // Load brands for filter
+    const brandsRes = await fetch(`${BASE}/api/analytics/demand/brands?days=${currentDays}`);
+    demandBrandsData = await brandsRes.json();
+
+    // Init exclude from checkboxes (all checked by default on fresh load)
+    demandExclude = [];
+    renderBrandFilter();
+
+    // Load main demand data (totals + unrecognized + top_brands)
+    const res = await fetch(`${BASE}/api/analytics/demand?days=${currentDays}`);
+    const d = await res.json();
+
+    document.getElementById('d-total').textContent = d.total_wtb ?? '—';
+    document.getElementById('d-other').textContent = d.total_other ?? '—';
+    document.getElementById('d-unrec-count').textContent =
+      d.total_other > 50 ? `(последние 50 из ${d.total_other})` : `(${d.total_other} шт.)`;
+
+    // Top brands
+    renderList(document.getElementById('d-brands'), d.top_brands, 'demand', false);
+
+    // Unrecognized
+    const unrecEl = document.getElementById('d-unrec');
+    if (!d.unrecognized || !d.unrecognized.length) {
+      unrecEl.innerHTML = '<div class="no-data">Нет данных</div>';
+    } else {
+      unrecEl.innerHTML = d.unrecognized.map(u =>
+        `<div class="unrec-item">${esc((u.text||'').slice(0,150))}<div class="unrec-time">${fmtTime(u.created_at)}</div></div>`
+      ).join('');
+    }
+
+    // Load positions page 1
+    await loadDemandPositions(false);
+
+    loaded.demand = true;
+    document.getElementById('demand-loading').style.display = 'none';
+    document.getElementById('demand-content').style.display = 'block';
+  } catch(e) {
+    document.getElementById('demand-loading').textContent = '❌ ' + e.message;
+  }
+}
+
+function renderBrandFilter() {
+  const list = document.getElementById('brand-filter-list');
+  if (!demandBrandsData || !demandBrandsData.length) {
+    list.innerHTML = '<span style="font-size:12px;color:var(--hint)">Нет данных</span>';
+    return;
+  }
+  list.innerHTML = demandBrandsData.map(b => {
+    const checked = !demandExclude.includes(b.brand) ? 'checked' : '';
+    return `<label class="brand-cb-label">
+      <input type="checkbox" ${checked} onchange="onBrandFilterChange(this, '${esc(b.brand)}')" />
+      ${esc(b.brand)} <span style="color:var(--hint);font-size:11px">${b.count}</span>
+    </label>`;
+  }).join('');
+}
+
+function toggleBrandFilter() {
+  const list = document.getElementById('brand-filter-list');
+  const btn = document.querySelector('.brand-filter-toggle');
+  list.classList.toggle('open');
+  btn.textContent = list.classList.contains('open') ? '▲ Скрыть фильтр' : '▼ Показать фильтр';
+}
+
+function onBrandFilterChange(cb, brand) {
+  if (cb.checked) {
+    demandExclude = demandExclude.filter(b => b !== brand);
+  } else {
+    if (!demandExclude.includes(brand)) demandExclude.push(brand);
+  }
+  demandOffset = 0;
+  loadDemandPositions(false);
+}
+
+async function loadDemandPositions(append) {
+  const listEl = document.getElementById('d-positions-list');
+  const moreBtn = document.getElementById('d-show-more');
+  if (!append) listEl.innerHTML = '<div class="loading" style="padding:12px 0">Загружаю...</div>';
+
+  try {
+    const excludeParam = demandExclude.length ? '&exclude=' + encodeURIComponent(demandExclude.join(',')) : '';
+    const url = `${BASE}/api/analytics/demand/paged?days=${currentDays}&offset=${demandOffset}&limit=${demandPageSize}${excludeParam}`;
+    const res = await fetch(url);
+    const data = await res.json();
+    const items = data.items || data;
+    demandHasMore = data.has_more || (items.length === demandPageSize);
+
+    if (!append) {
+      if (!items.length) {
+        listEl.innerHTML = '<div class="no-data">Нет позиций</div>';
+        moreBtn.style.display = 'none';
+        return;
+      }
+      listEl.innerHTML = '';
+    }
+
+    const maxCount = append ? null : (items[0]?.count || 1);
+    items.forEach(item => {
+      const el = document.createElement('div');
+      el.className = 'list-item clickable';
+      el.onclick = () => showPositionDetail(item.brand || '', item.product || '', item.model || '');
+      const cnt = maxCount || item.count || 1;
+      const pct = Math.round((item.count / (demandOffset === 0 ? (items[0]?.count||1) : cnt)) * 100);
+      el.innerHTML = `
+        <div class="list-item-name">
+          ${esc(item.label || [item.brand, item.product, item.model].filter(Boolean).join(' ') || '—')}
+          ${item.brand ? `<small>${esc(item.brand)}</small>` : ''}
+        </div>
+        <div class="list-item-right">
+          <div class="list-count demand">${item.count}</div>
+          <div class="bar-wrap"><div class="bar-fill demand" style="width:${Math.min(pct,100)}%"></div></div>
+        </div>`;
+      listEl.appendChild(el);
+    });
+
+    demandOffset += items.length;
+    moreBtn.style.display = demandHasMore ? 'block' : 'none';
+  } catch(e) {
+    if (!append) listEl.innerHTML = `<div class="no-data">❌ ${esc(e.message)}</div>`;
+  }
+}
+
+function loadMoreDemand() {
+  loadDemandPositions(true);
+}
+
+// ── Position detail drawer ──────────────────────────────────
+async function showPositionDetail(brand, product, model) {
+  document.getElementById('drawer-overlay').classList.add('open');
+  document.getElementById('detail-drawer').classList.add('open');
+  document.getElementById('drawer-loading').style.display = 'block';
+  document.getElementById('drawer-content').style.display = 'none';
+  document.getElementById('drawer-supply-block').style.display = 'none';
+
+  try {
+    const params = new URLSearchParams({ days: currentDays });
+    if (brand) params.set('brand', brand);
+    if (product) params.set('product', product);
+    if (model) params.set('model', model);
+
+    // Загружаем детали спроса и WTS-цены параллельно (#12)
+    const [detailRes, supplyRes] = await Promise.all([
+      fetch(`${BASE}/api/analytics/demand/detail?${params}`),
+      fetch(`${BASE}/api/analytics/supply-prices?${params}`)
+    ]);
+    const d = await detailRes.json();
+    const sp = await supplyRes.json();
+
+    const titleParts = [brand, product, model].filter(Boolean);
+    document.getElementById('drawer-title').textContent = titleParts.join(' ') || '—';
+    document.getElementById('drawer-count').textContent = d.total || 0;
+
+    // #12: Блок WTS-цен
+    if (sp && sp.supply_count > 0) {
+      document.getElementById('dsp-min').textContent = sp.min_price ? fmt(sp.min_price) : '—';
+      document.getElementById('dsp-avg').textContent = sp.avg_price ? fmt(sp.avg_price) : '—';
+      document.getElementById('dsp-max').textContent = sp.max_price ? fmt(sp.max_price) : '—';
+      document.getElementById('dsp-sellers').textContent = sp.sellers || 0;
+      document.getElementById('dsp-supply').textContent = sp.supply_count || 0;
+      document.getElementById('drawer-supply-block').style.display = 'block';
+    }
+
+    // Weekday chart
+    const DOW_LABELS = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
+    const dowData = d.by_dow || Array(7).fill(0);
+    const maxDow = Math.max(...dowData, 1);
+    const dowEl = document.getElementById('drawer-dow');
+    const dowLblEl = document.getElementById('drawer-dow-labels');
+    dowEl.innerHTML = dowData.map((v, i) => {
+      const h = Math.round((v / maxDow) * 52);
+      return `<div class="dow-mini-col">
+        <div class="dow-mini-bar" style="height:${h}px;min-height:2px"></div>
+        <div class="dow-mini-lbl">${v}</div>
+      </div>`;
+    }).join('');
+    dowLblEl.innerHTML = DOW_LABELS.map(l =>
+      `<div style="flex:1;text-align:center;font-size:10px;color:var(--hint)">${l}</div>`
+    ).join('');
+
+    // Top users
+    const usersEl = document.getElementById('drawer-users');
+    const users = d.top_users || [];
+    if (!users.length) {
+      usersEl.innerHTML = '<div class="no-data">Нет данных</div>';
+    } else {
+      usersEl.innerHTML = users.map(u =>
+        `<div class="list-item">
+          <div class="list-item-name">${u.username ? '@'+esc(u.username) : 'Анонимный'}</div>
+          <div class="list-count demand">${u.count}</div>
+        </div>`
+      ).join('');
+    }
+
+    document.getElementById('drawer-loading').style.display = 'none';
+    document.getElementById('drawer-content').style.display = 'block';
+  } catch(e) {
+    document.getElementById('drawer-loading').textContent = '❌ ' + e.message;
+  }
+}
+
+function closeDrawer() {
+  document.getElementById('drawer-overlay').classList.remove('open');
+  document.getElementById('detail-drawer').classList.remove('open');
+}
+
+// ────────────────────────────────────────────────────────────
+// ПРЕДЛОЖЕНИЕ
+// ────────────────────────────────────────────────────────────
+async function loadSupply() {
+  document.getElementById('supply-loading').style.display = 'block';
+  document.getElementById('supply-content').style.display = 'none';
+  sellersData = null;
+  try {
+    const [supplyRes, sellersRes] = await Promise.all([
+      fetch(`${BASE}/api/analytics/supply?days=${currentDays}`),
+      fetch(`${BASE}/api/analytics/supply/sellers?days=${currentDays}`)
+    ]);
+    const d = await supplyRes.json();
+    sellersData = await sellersRes.json();
+
+    document.getElementById('s-total').textContent = d.total_wts ?? '—';
+    renderList(document.getElementById('s-positions'), d.top_positions, 'supply', true);
+    renderList(document.getElementById('s-brands'), d.top_brands, 'supply', false);
+
+    renderSellersTab();
+
+    loaded.supply = true;
+    document.getElementById('supply-loading').style.display = 'none';
+    document.getElementById('supply-content').style.display = 'block';
+  } catch(e) {
+    document.getElementById('supply-loading').textContent = '❌ ' + e.message;
+  }
+}
+
+function setSellerTab(tab) {
+  sellerTab = tab;
+  document.querySelectorAll('.sub-tab-btn').forEach((b, i) => {
+    b.classList.toggle('active', ['active','min','max'][i] === tab);
+  });
+  renderSellersTab();
+}
+
+function renderSellersTab() {
+  const el = document.getElementById('s-sellers-list');
+  if (!sellersData) { el.innerHTML = '<div class="no-data">Нет данных</div>'; return; }
+
+  let items = [];
+  if (sellerTab === 'active') {
+    items = (sellersData.most_active || []).map(s => ({
+      label: s.username ? '@'+s.username : 'Аноним',
+      count: s.count
+    }));
+  } else if (sellerTab === 'min') {
+    items = (sellersData.lowest || []).map(s => ({
+      label: s.username ? '@'+s.username : 'Аноним',
+      count: s.count,
+      avg_price: s.avg_price
+    }));
+  } else {
+    items = (sellersData.highest || []).map(s => ({
+      label: s.username ? '@'+s.username : 'Аноним',
+      count: s.count,
+      avg_price: s.avg_price
+    }));
+  }
+
+  if (!items.length) { el.innerHTML = '<div class="no-data">Нет данных</div>'; return; }
+  const maxCount = items[0].count || 1;
+  el.innerHTML = items.map(item => {
+    const pct = Math.round((item.count / maxCount) * 100);
+    const priceHtml = item.avg_price
+      ? `<div class="list-price">${fmt(item.avg_price)}</div>` : '';
+    return `<div class="list-item">
+      <div class="list-item-name">${esc(item.label)}</div>
+      <div class="list-item-right">
+        <div class="list-count supply">${item.count}</div>
+        ${priceHtml}
+        <div class="bar-wrap"><div class="bar-fill supply" style="width:${pct}%"></div></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ────────────────────────────────────────────────────────────
+// 🔥 ГОРЯЧИЕ ПОЗИЦИИ (velocity)
+// ────────────────────────────────────────────────────────────
+const STATUS_LABELS = {
+  deficit:     { text: '🔴 Дефицит',  color: '#e53935' },
+  balanced:    { text: '🟡 Баланс',   color: '#fb8c00' },
+  surplus:     { text: '🟢 Профицит', color: '#43a047' },
+  demand_only: { text: '⚡ Спрос',    color: '#7b1fa2' },
+};
+
+async function loadVelocity() {
+  document.getElementById('velocity-loading').style.display = 'block';
+  document.getElementById('velocity-content').style.display = 'none';
+  try {
+    const res = await fetch(`${BASE}/api/analytics/velocity?days=${currentDays}&limit=30`);
+    const items = await res.json();
+    const el = document.getElementById('velocity-list');
+    if (!items || !items.length) {
+      el.innerHTML = '<div class="no-data">Недостаточно данных</div>';
+    } else {
+      el.innerHTML = items.map((it, idx) => {
+        const st = STATUS_LABELS[it.status] || STATUS_LABELS.demand_only;
+        const ratio = it.demand_supply_ratio != null
+          ? `${it.demand_supply_ratio}:1` : '∞';
+        const priceHtml = it.min_sell_price > 0
+          ? `<div style="font-size:11px;color:var(--wts);margin-top:2px">от ${fmt(it.min_sell_price)}</div>` : '';
+        const scoreW = Math.round(it.velocity_score);
+        return `
+          <div class="section" style="margin-bottom:10px;padding:12px 14px">
+            <div style="display:flex;align-items:flex-start;gap:10px">
+              <div style="font-size:18px;font-weight:700;color:var(--hint);min-width:24px;text-align:center">${idx+1}</div>
+              <div style="flex:1;min-width:0">
+                <div style="font-size:14px;font-weight:600;line-height:1.3">${esc(it.label || '—')}</div>
+                <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;align-items:center">
+                  <span style="font-size:12px;background:rgba(67,160,71,0.12);color:var(--wtb);padding:2px 8px;border-radius:10px">
+                    🟢 ${it.demand_count} WTB
+                  </span>
+                  <span style="font-size:12px;background:rgba(36,129,204,0.12);color:var(--wts);padding:2px 8px;border-radius:10px">
+                    🔵 ${it.supply_count} WTS
+                  </span>
+                  <span style="font-size:12px;color:${st.color};font-weight:600">${st.text}</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px;margin-top:8px">
+                  <div style="flex:1;height:5px;background:var(--border);border-radius:3px">
+                    <div style="height:5px;width:${scoreW}%;background:${st.color};border-radius:3px;transition:width 0.4s"></div>
+                  </div>
+                  <span style="font-size:11px;color:var(--hint);white-space:nowrap">score ${it.velocity_score}</span>
+                </div>
+                <div style="display:flex;gap:12px;margin-top:6px;font-size:12px;color:var(--hint)">
+                  <span>Покупателей: <b style="color:var(--text)">${it.demand_users}</b></span>
+                  <span>WTB/WTS: <b style="color:var(--text)">${ratio}</b></span>
+                </div>
+                ${priceHtml}
+              </div>
+            </div>
+          </div>`;
+      }).join('');
+    }
+    loaded.velocity = true;
+    document.getElementById('velocity-loading').style.display = 'none';
+    document.getElementById('velocity-content').style.display = 'block';
+  } catch(e) {
+    document.getElementById('velocity-loading').textContent = '❌ ' + e.message;
+  }
+}
+
+
+// ────────────────────────────────────────────────────────────
+// 📊 РЫНОК — обзор с дельтами + ценовые stats
+// ────────────────────────────────────────────────────────────
+async function loadMarket() {
+  document.getElementById('market-loading').style.display = 'block';
+  document.getElementById('market-content').style.display = 'none';
+  try {
+    const [ovRes, priceRes] = await Promise.all([
+      fetch(`${BASE}/api/analytics/v2/overview?days=${currentDays}`),
+      fetch(`${BASE}/api/analytics/price-stats-v2?days=${currentDays}`),
+    ]);
+    const ov = await ovRes.json();
+    const ps = await priceRes.json();
+
+    document.getElementById('mk-wtb').textContent = ov.wtb ?? '—';
+    document.getElementById('mk-wts').textContent = ov.wts ?? '—';
+    document.getElementById('mk-users').textContent = ov.unique_users ?? '—';
+    document.getElementById('mk-positions').textContent = ov.unique_positions ?? '—';
+    document.getElementById('mk-per-day').textContent = ov.avg_per_day ?? '—';
+    document.getElementById('mk-spam-rate').textContent =
+      ov.spam_rate != null ? ov.spam_rate + '%' : '—';
+    document.getElementById('mk-service').textContent = ov.service ?? '—';
+    document.getElementById('mk-period').textContent = `${ov.days} дней`;
+
+    // Дельты
+    function renderDelta(id, delta) {
+      const el = document.getElementById(id);
+      if (delta == null) { el.innerHTML = ''; return; }
+      const up = delta >= 0;
+      el.innerHTML = `<span style="color:${up?'#43a047':'#e53935'}">${up?'▲':'▼'} ${Math.abs(delta)}%</span> к пред. периоду`;
+    }
+    renderDelta('mk-wtb-delta', ov.delta_wtb);
+    renderDelta('mk-wts-delta', ov.delta_wts);
+
+    // Price stats
+    document.getElementById('mk-price-min').textContent    = ps.min    > 0 ? fmt(ps.min)    : '—';
+    document.getElementById('mk-price-median').textContent = ps.median > 0 ? fmt(ps.median) : '—';
+    document.getElementById('mk-price-max').textContent    = ps.max    > 0 ? fmt(ps.max)    : '—';
+    document.getElementById('mk-price-avg').textContent    = ps.avg    > 0 ? fmt(ps.avg)    : '—';
+    document.getElementById('mk-price-p10').textContent    = ps.p10    > 0 ? fmt(ps.p10)    : '—';
+    document.getElementById('mk-price-p90').textContent    = ps.p90    > 0 ? fmt(ps.p90)    : '—';
+    document.getElementById('mk-no-price').textContent     = ps.no_price_count ?? '—';
+
+    loaded.market = true;
+    document.getElementById('market-loading').style.display = 'none';
+    document.getElementById('market-content').style.display = 'block';
+  } catch(e) {
+    document.getElementById('market-loading').textContent = '❌ ' + e.message;
+  }
+}
+
+
+// ────────────────────────────────────────────────────────────
+// 📡 ИСТОЧНИКИ — рейтинг чатов
+// ────────────────────────────────────────────────────────────
+async function loadSources() {
+  document.getElementById('sources-loading').style.display = 'block';
+  document.getElementById('sources-content').style.display = 'none';
+  try {
+    const res = await fetch(`${BASE}/api/analytics/chats?days=${currentDays}`);
+    const items = await res.json();
+    const el = document.getElementById('sources-list');
+    if (!items || !items.length) {
+      el.innerHTML = '<div class="no-data">Нет данных по источникам</div>';
+    } else {
+      el.innerHTML = items.map(chat => {
+        const qualityColor = chat.parse_quality >= 70 ? '#43a047'
+          : chat.parse_quality >= 40 ? '#fb8c00' : '#e53935';
+        const spamColor = chat.spam_rate < 10 ? '#43a047'
+          : chat.spam_rate < 25 ? '#fb8c00' : '#e53935';
+        return `
+          <div class="section" style="margin-bottom:10px;padding:12px 14px">
+            <div style="font-size:14px;font-weight:600;margin-bottom:8px">
+              📡 ${esc(chat.chat_title || 'Неизвестный чат')}
+            </div>
+            <div class="stat-row" style="grid-template-columns:repeat(3,1fr);margin:0 0 8px">
+              <div style="text-align:center">
+                <div style="font-size:18px;font-weight:700">${chat.total}</div>
+                <div style="font-size:10px;color:var(--hint)">всего</div>
+              </div>
+              <div style="text-align:center">
+                <div style="font-size:18px;font-weight:700;color:var(--wtb)">${chat.wtb_count}</div>
+                <div style="font-size:10px;color:var(--hint)">спрос</div>
+              </div>
+              <div style="text-align:center">
+                <div style="font-size:18px;font-weight:700;color:var(--wts)">${chat.wts_count}</div>
+                <div style="font-size:10px;color:var(--hint)">предл.</div>
+              </div>
+            </div>
+            <div style="display:flex;gap:10px;font-size:12px">
+              <span>Качество парсинга: <b style="color:${qualityColor}">${chat.parse_quality}%</b></span>
+              <span>Спам: <b style="color:${spamColor}">${chat.spam_rate}%</b></span>
+            </div>
+            <div style="display:flex;gap:10px;font-size:12px;color:var(--hint);margin-top:4px">
+              <span>👤 ${chat.unique_users} пользователей</span>
+              ${chat.avg_price > 0 ? `<span>Ср. цена: ${fmt(chat.avg_price)}</span>` : ''}
+            </div>
+          </div>`;
+      }).join('');
+    }
+    loaded.sources = true;
+    document.getElementById('sources-loading').style.display = 'none';
+    document.getElementById('sources-content').style.display = 'block';
+  } catch(e) {
+    document.getElementById('sources-loading').textContent = '❌ ' + e.message;
+  }
+}
+
+// ────────────────────────────────────────────────────────────
+// СЕРВИС
+// ────────────────────────────────────────────────────────────
+function setSvcCat(cat) {
+  serviceFilterCat = cat;
+  document.querySelectorAll('#sv-cat-filter .cat-filter-btn').forEach(b => {
+    const btnCat = b.getAttribute('onclick').match(/'([^']*)'/)?.[1] ?? '';
+    b.classList.toggle('active', btnCat === cat);
+  });
+  loadServiceData();
+}
+
+async function loadService() {
+  document.getElementById('service-loading').style.display = 'block';
+  document.getElementById('service-content').style.display = 'none';
+  serviceFilterCat = '';
+  // Reset active button
+  document.querySelectorAll('#sv-cat-filter .cat-filter-btn').forEach((b, i) => b.classList.toggle('active', i === 0));
+  try {
+    await loadServiceData();
+    loaded.service = true;
+    document.getElementById('service-loading').style.display = 'none';
+    document.getElementById('service-content').style.display = 'block';
+  } catch(e) {
+    document.getElementById('service-loading').textContent = '❌ ' + e.message;
+  }
+}
+
+async function loadServiceData() {
+  const catParam = serviceFilterCat ? `&cat=${encodeURIComponent(serviceFilterCat)}` : '';
+  const url = `${BASE}/api/analytics/service/categories?days=${currentDays}${catParam}`;
+  const res = await fetch(url);
+  const d = await res.json();
+
+  document.getElementById('sv-total').textContent = d.total ?? '—';
+
+  // Categories list (horizontal bars)
+  const catsEl = document.getElementById('sv-categories');
+  const cats = d.categories || [];
+  if (!cats.length) {
+    catsEl.innerHTML = '<div class="no-data">Нет данных</div>';
+  } else {
+    const maxC = cats[0].count || 1;
+    catsEl.innerHTML = cats.map(c => `
+      <div style="margin-bottom:9px">
+        <div style="display:flex;justify-content:space-between;margin-bottom:3px">
+          <span style="font-size:14px">${esc(c.name || c.category || '—')}</span>
+          <span style="font-size:13px;color:var(--hint)">${c.count}</span>
+        </div>
+        <div style="height:6px;background:var(--border);border-radius:3px">
+          <div style="height:6px;width:${Math.round(c.count/maxC*100)}%;background:var(--orange);border-radius:3px;transition:width 0.4s"></div>
+        </div>
+      </div>`).join('');
+  }
+
+  // Top masters
+  const mastersEl = document.getElementById('sv-masters');
+  const masters = d.top_masters || d.top_users || [];
+  if (!masters.length) {
+    mastersEl.innerHTML = '<div class="no-data">Нет данных</div>';
+  } else {
+    const maxM = masters[0].count || 1;
+    mastersEl.innerHTML = masters.map(m => {
+      const pct = Math.round((m.count / maxM) * 100);
+      const name = m.username ? '@' + esc(m.username) : 'Аноним';
+      return `<div class="list-item">
+        <div class="list-item-name">${name}</div>
+        <div class="list-item-right">
+          <div class="list-count" style="color:var(--orange)">${m.count}</div>
+          <div class="bar-wrap"><div class="bar-fill" style="width:${pct}%;background:var(--orange)"></div></div>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  // Recent ads
+  const recentEl = document.getElementById('sv-recent');
+  const recent = d.recent || [];
+  if (!recent.length) {
+    recentEl.innerHTML = '<div class="no-data">Нет данных</div>';
+  } else {
+    recentEl.innerHTML = recent.map(item => {
+      const chan = item.username ? ` · @${esc(item.username)}` : '';
+      return `<div class="unrec-item">${esc((item.text||'').slice(0,180))}<div class="unrec-time">${fmtTime(item.created_at)}${chan}</div></div>`;
+    }).join('');
+  }
+}
+
+// ────────────────────────────────────────────────────────────
+// ПОИСК
+// ────────────────────────────────────────────────────────────
+function setSearchMode(mode) {
+  searchMode = mode;
+  document.getElementById('srch-mode-demand').classList.toggle('active', mode === 'demand');
+  document.getElementById('srch-mode-supply').classList.toggle('active', mode === 'supply');
+  document.getElementById('srch-mode-both').classList.toggle('active', mode === 'both');
+  const q = document.getElementById('search-input').value.trim();
+  if (q.length >= 2) execSearch(q);
+}
+
+function onSearchFocus() {
+  const q = document.getElementById('search-input').value.trim();
+  if (!q) renderSearchHistory();
+}
+
+function onSearchInput() {
+  clearTimeout(searchTimer);
+  clearTimeout(acTimer);
+  closeAutocomplete();
+  const q = document.getElementById('search-input').value.trim();
+  if (!q) {
+    document.getElementById('search-loading').style.display = 'none';
+    document.getElementById('search-empty').style.display = 'none';
+    document.getElementById('search-results').innerHTML = '';
+    renderSearchHistory();
+    return;
+  }
+  if (q.length >= 2) {
+    acTimer = setTimeout(() => fetchAutocomplete(q), 300);
+    document.getElementById('search-loading').style.display = 'block';
+    searchTimer = setTimeout(() => execSearch(q), 500);
+  }
+}
+
+async function fetchAutocomplete(q) {
+  try {
+    const type = searchMode === 'supply' ? 'wts' : 'wtb';
+    const res = await fetch(`${BASE}/api/analytics/search/autocomplete?q=${encodeURIComponent(q)}&type=${type}`);
+    const items = await res.json();
+    showAutocomplete(items);
+  } catch {}
+}
+
+function showAutocomplete(items) {
+  const drop = document.getElementById('ac-drop');
+  if (!items || !items.length) { drop.classList.remove('open'); return; }
+  drop.innerHTML = items.slice(0,8).map(it =>
+    `<div class="ac-item" onclick="fillSearch('${esc(it.label || it)}')">${esc(it.label || it)}</div>`
+  ).join('');
+  drop.classList.add('open');
+}
+
+function closeAutocomplete() {
+  document.getElementById('ac-drop').classList.remove('open');
+}
+
+function fillSearch(q) {
+  document.getElementById('search-input').value = q;
+  closeAutocomplete();
+  execSearch(q);
+}
+
+// History
+function getSearchHistory() {
+  try { return JSON.parse(localStorage.getItem(SEARCH_HISTORY_KEY) || '[]'); } catch { return []; }
+}
+function saveSearchHistory(q) {
+  let h = getSearchHistory().filter(x => x !== q);
+  h.unshift(q);
+  if (h.length > SEARCH_HISTORY_MAX) h = h.slice(0, SEARCH_HISTORY_MAX);
+  localStorage.setItem(SEARCH_HISTORY_KEY, JSON.stringify(h));
+  renderSearchHistory();
+}
+function renderSearchHistory() {
+  const h = getSearchHistory();
+  const wrap = document.getElementById('search-history-wrap');
+  if (!h.length) { wrap.innerHTML = ''; return; }
+  wrap.innerHTML = '<span style="font-size:12px;color:var(--hint);align-self:center">Недавние:</span>'
+    + h.map(q => `<button class="chip chip-history" onclick="fillSearch(${JSON.stringify(q)})">${esc(q)}</button>`).join('');
+}
+
+async function execSearch(q) {
+  try {
+    closeAutocomplete();
+    const url = `${BASE}/api/analytics/search?q=${encodeURIComponent(q)}&mode=${searchMode}&days=${currentDays}`;
+    const res = await fetch(url);
+    const data = await res.json();
+    document.getElementById('search-loading').style.display = 'none';
+    const el = document.getElementById('search-results');
+
+    if (data.empty || (!data.results?.length && !data.d30)) {
+      document.getElementById('search-empty').style.display = 'block';
+      el.innerHTML = '';
+      return;
+    }
+    document.getElementById('search-empty').style.display = 'none';
+    saveSearchHistory(q);
+
+    if (data.mode === 'demand' || searchMode === 'demand') {
+      const total7 = data.d7 || 0, total14 = data.d14 || 0, total30 = data.d30 || 0;
+      if (!total30) { document.getElementById('search-empty').style.display = 'block'; el.innerHTML=''; return; }
+      let html = `<div class="srch-counts">
+        <div class="srch-cnt-card"><div class="srch-cnt-num">${total7}</div><div class="srch-cnt-lbl">за 7 дней</div></div>
+        <div class="srch-cnt-card"><div class="srch-cnt-num">${total14}</div><div class="srch-cnt-lbl">за 14 дней</div></div>
+        <div class="srch-cnt-card"><div class="srch-cnt-num">${total30}</div><div class="srch-cnt-lbl">за 30 дней</div></div>
+      </div>`;
+      if (data.examples?.length) {
+        html += '<div style="font-size:12px;color:var(--hint);margin:12px 0 6px">Примеры запросов:</div>';
+        html += data.examples.map(ex => `
+          <div class="sr-item">
+            <div class="sr-text">${esc((ex.text||'').slice(0,200))}</div>
+            <div class="sr-meta"><span>${esc(ex.date)}</span>${ex.sender?`<span>@${esc(ex.sender)}</span>`:''}</div>
+          </div>`).join('');
+      }
+      el.innerHTML = html;
+    } else {
+      const items = data.results || [];
+      if (!items.length) { document.getElementById('search-empty').style.display='block'; el.innerHTML=''; return; }
+      const prices = items.map(x => x.price).filter(p => p > 0);
+      const minP = prices.length ? Math.min(...prices) : 0;
+      const maxP = prices.length ? Math.max(...prices) : 0;
+      const avgP = prices.length ? Math.round(prices.reduce((a,b)=>a+b,0)/prices.length) : 0;
+      let html = `<div class="srch-counts">
+        <div class="srch-cnt-card"><div class="srch-cnt-num" style="color:#4caf50;font-size:16px">${minP>0?fmt(minP):'—'}</div><div class="srch-cnt-lbl">мин.</div></div>
+        <div class="srch-cnt-card"><div class="srch-cnt-num" style="font-size:16px">${avgP>0?fmt(avgP):'—'}</div><div class="srch-cnt-lbl">средняя</div></div>
+        <div class="srch-cnt-card"><div class="srch-cnt-num" style="color:#e57373;font-size:16px">${maxP>0?fmt(maxP):'—'}</div><div class="srch-cnt-lbl">макс.</div></div>
+      </div>`;
+      html += '<div style="font-size:12px;color:var(--hint);margin:12px 0 6px">Объявления (цена ↑):</div>';
+      html += items.map(item => {
+        const name = [item.brand, item.product, item.model].filter(Boolean).join(' ') || '—';
+        return `<div class="sr-item">
+          <div class="sr-top">
+            <span class="sr-price">${item.price>0?fmt(item.price):'—'}</span>
+            <span class="sr-name">${esc(name)}</span>
+          </div>
+          <div class="sr-text">${esc((item.text||'').slice(0,200))}</div>
+          <div class="sr-meta"><span>${esc(item.date)}</span>${item.sender?`<span>@${esc(item.sender)}</span>`:''}</div>
+        </div>`;
+      }).join('');
+      el.innerHTML = html;
+    }
+  } catch(e) {
+    document.getElementById('search-loading').style.display = 'none';
+    document.getElementById('search-results').innerHTML = `<div class="no-data">❌ ${esc(e.message)}</div>`;
+  }
+}
+
+// Close autocomplete on outside click
+document.addEventListener('click', e => {
+  if (!e.target.closest('.search-box-wrap')) closeAutocomplete();
+});
+
+// ────────────────────────────────────────────────────────────
+// ОБЗОР
+// ────────────────────────────────────────────────────────────
+async function loadOverview() {
+  document.getElementById('overview-loading').style.display = 'block';
+  document.getElementById('overview-content').style.display = 'none';
+  try {
+    const res = await fetch(`${BASE}/api/analytics/overview/v2?days=${currentDays}`);
+    const data = await res.json();
+
+    // Stat cards
+    document.getElementById('o-wtb').textContent = data.total_wtb ?? data.wtb ?? '—';
+    document.getElementById('o-wts').textContent = data.total_wts ?? data.wts ?? '—';
+    document.getElementById('o-svc').textContent = data.total_service ?? data.service ?? '—';
+    document.getElementById('o-total').textContent = data.total ?? '—';
+
+    // Hour activity chart
+    renderHourChart(data.by_hour || []);
+
+    // Weekday activity
+    renderDowChart(data.by_dow || []);
+
+    // Top sellers
+    renderUserList(document.getElementById('o-top-sellers'), data.top_sellers || [], 'supply');
+    // Top buyers
+    renderUserList(document.getElementById('o-top-buyers'), data.top_buyers || [], 'demand');
+    // Top masters
+    renderUserList(document.getElementById('o-top-masters'), data.top_masters || [], 'orange');
+    // Top brands
+    renderHBarList(document.getElementById('o-top-brands'), data.top_brands || [], 'var(--wtb)');
+
+    loaded.overview = true;
+    document.getElementById('overview-loading').style.display = 'none';
+    document.getElementById('overview-content').style.display = 'block';
+  } catch(e) {
+    document.getElementById('overview-loading').textContent = '❌ ' + e.message;
+  }
+}
+
+function renderHourChart(byHour) {
+  const el = document.getElementById('o-hour-chart');
+  if (!byHour || !byHour.length) {
+    el.innerHTML = '<div class="no-data">Нет данных</div>';
+    return;
+  }
+  // byHour: array of {hour, count} or length-24 array of counts
+  let counts = Array(24).fill(0);
+  if (Array.isArray(byHour) && typeof byHour[0] === 'number') {
+    counts = byHour.slice(0, 24);
+  } else {
+    byHour.forEach(h => { counts[h.hour || 0] = h.count || 0; });
+  }
+  const maxVal = Math.max(...counts, 1);
+  // Find top 3 peak hours
+  const sorted = counts.map((v,i)=>({v,i})).sort((a,b)=>b.v-a.v);
+  const peaks = new Set(sorted.slice(0,3).map(x=>x.i));
+
+  el.innerHTML = counts.map((v, h) => {
+    const pct = Math.round(v / maxVal * 100);
+    const isPeak = peaks.has(h);
+    const lbl = String(h).padStart(2,'0');
+    return `<div class="hour-bar-row">
+      <div class="hour-bar-lbl">${lbl}</div>
+      <div class="hour-bar-track">
+        <div class="hour-bar-fill${isPeak?' peak':''}" style="width:${pct}%"></div>
+      </div>
+      <div class="hour-bar-val">${v||''}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderDowChart(byDow) {
+  const DOW_LABELS = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
+  const wrap = document.getElementById('o-dow-chart-wrap');
+  const lblEl = document.getElementById('o-dow-labels');
+  let counts = Array(7).fill(0);
+  if (Array.isArray(byDow) && typeof byDow[0] === 'number') {
+    counts = byDow.slice(0,7);
+  } else if (Array.isArray(byDow)) {
+    byDow.forEach(d => { counts[d.dow || d.weekday || 0] = d.count || 0; });
+  }
+  const maxVal = Math.max(...counts, 1);
+  const chartH = 72;
+  wrap.innerHTML = counts.map((v, i) => {
+    const barH = Math.max(Math.round(v / maxVal * chartH), v > 0 ? 3 : 0);
+    return `<div class="dow-col">
+      <div class="dow-bar" style="height:${barH}px;background:var(--btn)"></div>
+    </div>`;
+  }).join('');
+  lblEl.innerHTML = DOW_LABELS.map((l, i) =>
+    `<div style="flex:1;text-align:center;font-size:11px;color:var(--hint)">${l}<br><span style="color:var(--text);font-size:10px">${counts[i]||0}</span></div>`
+  ).join('');
+}
+
+function renderUserList(el, users, colorClass) {
+  if (!users || !users.length) { el.innerHTML = '<div class="no-data">Нет данных</div>'; return; }
+  const maxC = users[0].count || 1;
+  el.innerHTML = users.map(u => {
+    const name = u.username ? '@'+esc(u.username) : 'Аноним';
+    const pct = Math.round((u.count / maxC) * 100);
+    const clr = colorClass === 'orange' ? 'var(--orange)' : `var(--${colorClass})`;
+    const bfClass = colorClass === 'orange' ? '' : colorClass;
+    return `<div class="list-item">
+      <div class="list-item-name">${name}</div>
+      <div class="list-item-right">
+        <div class="list-count ${bfClass}" style="${colorClass==='orange'?'color:var(--orange)':''}">${u.count}</div>
+        <div class="bar-wrap"><div class="bar-fill ${bfClass}" style="width:${pct}%;${colorClass==='orange'?'background:var(--orange)':''}"></div></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderHBarList(el, items, color) {
+  if (!items || !items.length) { el.innerHTML = '<div class="no-data">Нет данных</div>'; return; }
+  const maxC = items[0].count || 1;
+  el.innerHTML = items.slice(0, 10).map(item => `
+    <div style="margin-bottom:9px">
+      <div style="display:flex;justify-content:space-between;margin-bottom:3px">
+        <span style="font-size:14px">${esc(item.brand || item.label || '—')}</span>
+        <span style="font-size:13px;color:var(--hint)">${item.count}</span>
+      </div>
+      <div style="height:5px;background:var(--border);border-radius:3px">
+        <div style="height:5px;width:${Math.round(item.count/maxC*100)}%;background:${color};border-radius:3px;transition:width 0.4s"></div>
+      </div>
+    </div>`).join('');
+}
+
+// ────────────────────────────────────────────────────────────
+// CSV Экспорт (#13)
+// ────────────────────────────────────────────────────────────
+async function exportCSV(type) {
+  try {
+    const params = new URLSearchParams({ days: currentDays });
+    if (type === 'search' && document.getElementById('search-input')) {
+      params.set('q', document.getElementById('search-input').value.trim());
+      params.set('mode', searchMode);
+    }
+    const url = `${BASE}/api/analytics/${type}?${params}`;
+    const res = await fetch(url);
+    const data = await res.json();
+
+    let csvContent = "data:text/csv;charset=utf-8,\uFEFF"; // BOM для Excel
+    
+    if (type === 'demand') {
+      csvContent += "Бренд;Кол-во\n";
+      (data.top_brands || []).forEach(b => {
+        csvContent += `"${b.brand}";${b.count}\n`;
+      });
+      csvContent += "\nМодель;Кол-во\n";
+      (data.top_positions || []).forEach(p => {
+        const name = [p.brand, p.product, p.model].filter(Boolean).join(' ');
+        csvContent += `"${name}";${p.count}\n`;
+      });
+    } else if (type === 'velocity') {
+      csvContent += "Бренд;Модель;WTB Запросов;WTS Предложений;WTS продавцов;Дефицит (Ratio)\n";
+      (data || []).forEach(p => {
+        const name = [p.brand, p.product, p.model].filter(Boolean).join(' ');
+        csvContent += `"${p.brand}";"${name}";${p.demand_count};${p.supply_count};${p.sellers};${p.ratio}\n`;
+      });
+    }
+
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement("a");
+    link.setAttribute("href", encodedUri);
+    link.setAttribute("download", `export_${type}_${currentDays}d_${new Date().toISOString().slice(0,10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  } catch(e) {
+    alert("Ошибка экспорта CSV: " + e.message);
+  }
+}
+
+// ────────────────────────────────────────────────────────────
+// Посещаемость прайс-бота
+// ────────────────────────────────────────────────────────────
+function usageRows(items, label) {
+  if (!items.length) return '<div class="no-data">Пока нет данных</div>';
+  return items.map((item, index) =>
+    `<div class="list-item"><div class="list-item-name">${index + 1}. ${esc(label(item))}</div>` +
+    `<div class="list-item-right"><div class="list-count">${item.views.toLocaleString('ru-RU')}</div>` +
+    `<div class="list-price">${item.users.toLocaleString('ru-RU')} чел.</div></div></div>`
+  ).join('');
+}
+
+async function loadBotUsage() {
+  const loading = document.getElementById('bot-usage-loading');
+  const content = document.getElementById('bot-usage-content');
+  loading.style.display = '';
+  content.style.display = 'none';
+  try {
+    const res = await fetch(`${BASE}/api/analytics/bot-usage?days=${currentDays}`);
+    if (!res.ok) throw new Error(res.status === 403 ? 'Нет доступа к статистике' : 'Ошибка загрузки статистики');
+    const data = await res.json();
+    const events = data.events || {};
+    const eventCount = name => events[name]?.count || 0;
+    const num = value => Number(value || 0).toLocaleString('ru-RU');
+    document.getElementById('bot-usage-since').textContent = data.since
+      ? `Учёт ведётся с ${data.since} по московскому времени. Сотрудники не учитываются.`
+      : 'Учёт включён. Посещения начнут появляться после действий покупателей.';
+    document.getElementById('bu-today').textContent = num(data.today_users);
+    document.getElementById('bu-active').textContent = num(data.active_users);
+    document.getElementById('bu-start').textContent = num(eventCount('start'));
+    document.getElementById('bu-requests').textContent = num(eventCount('price_request') + eventCount('price_confirmation'));
+    const actions = [
+      ['Просмотры точных вариантов', 'variant'],
+      ['Запросы цены', 'price_request'],
+      ['Проверки перед покупкой', 'price_confirmation'],
+      ['Открытия FAQ', 'faq'],
+      ['Обращения к консультанту', 'contact'],
+      ['Поиск товаров', 'search'],
+      ['Обращения в закрытое время', 'outside_hours'],
+    ];
+    document.getElementById('bu-actions').innerHTML = actions.map(([name, key]) =>
+      `<div class="list-item"><div class="list-item-name">${name}</div><div class="list-count">${num(eventCount(key))}</div></div>`
+    ).join('');
+    document.getElementById('bu-categories').innerHTML = usageRows(data.categories || [], x => x.name);
+    document.getElementById('bu-brands').innerHTML = usageRows(data.brands || [], x => `${x.name} · ${x.category}`);
+    document.getElementById('bu-models').innerHTML = usageRows(data.models || [], x => `${x.name} · ${x.brand}`);
+    loaded.bot = true;
+    loading.style.display = 'none';
+    content.style.display = '';
+  } catch (err) {
+    loading.textContent = err.message || 'Не удалось загрузить статистику';
+  }
+}
+
+// ────────────────────────────────────────────────────────────
+// Init
+// ────────────────────────────────────────────────────────────
+window.addEventListener('hashchange', () => showTab(SB.tabFromHash(['demand','supply','velocity','service','search','market','sources','overview','bot'], 'demand')));
+showTab(SB.tabFromHash(['demand','supply','velocity','service','search','market','sources','overview','bot'], 'demand'));
+</script>
+</body>
+</html>

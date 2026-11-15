@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Мои прайсы и Услуги</title>
+<script src="/static/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: var(--tg-theme-bg-color, #ffffff);
+    --text: var(--tg-theme-text-color, #000000);
+    --hint: var(--tg-theme-hint-color, #707579);
+    --link: var(--tg-theme-link-color, #2481cc);
+    --btn: var(--tg-theme-button-color, #2481cc);
+    --btn-text: var(--tg-theme-button-text-color, #ffffff);
+    --secondary: var(--tg-theme-secondary-bg-color, #f1f1f1);
+    --border: rgba(0,0,0,0.1);
+    --danger: #e53935;
+    --success: #43a047;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 15px; }
+  .container { padding: 16px; max-width: 480px; margin: 0 auto; padding-bottom: 80px; }
+  .tabs { display: flex; background: var(--secondary); border-radius: 10px; padding: 4px; margin-bottom: 16px; }
+  .tab { flex: 1; text-align: center; padding: 8px; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 500; color: var(--hint); transition: all 0.2s; }
+  .tab.active { background: var(--bg); color: var(--text); box-shadow: 0 1px 4px rgba(0,0,0,0.12); }
+  .section { background: var(--secondary); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+  .section-title { font-size: 13px; font-weight: 600; color: var(--hint); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px; }
+  input[type=text], input[type=number], select, textarea {
+    width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px 12px; font-size: 15px; font-family: inherit; outline: none;
+    margin-bottom: 10px;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--btn); }
+  select { appearance: none; -webkit-appearance: none; }
+  textarea { resize: vertical; min-height: 60px; }
+  .field-label { font-size: 13px; color: var(--hint); margin-bottom: 4px; }
+  .btn { display: block; width: 100%; padding: 13px; background: var(--btn); color: var(--btn-text);
+         border: none; border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer; text-align: center; }
+  .btn:active { opacity: 0.85; }
+  .btn-secondary { background: var(--secondary); color: var(--text); border: 1px solid var(--border); margin-top: 8px; }
+  .btn-danger { background: rgba(229,57,53,0.1); color: var(--danger); border: none; margin-top: 8px; }
+  .hint { font-size: 12px; color: var(--hint); margin-bottom: 10px; line-height: 1.4; }
+  .info-box { background: rgba(36,129,204,0.1); border: 1px solid rgba(36,129,204,0.3); border-radius: 10px; padding: 12px; font-size: 13px; color: var(--link); margin-bottom: 16px; }
+  .item-card { background: var(--bg); border-radius: 10px; padding: 12px; margin-bottom: 8px; display: flex; align-items: flex-start; gap: 10px; }
+  .item-body { flex: 1; }
+  .item-name { font-weight: 500; }
+  .item-meta { font-size: 12px; color: var(--hint); margin-top: 3px; }
+  .price-tag { font-weight: 600; color: var(--success); }
+  .del-btn { background: none; border: none; color: var(--danger); font-size: 20px; cursor: pointer; padding: 0 4px; line-height: 1; }
+  .cur-row { display: flex; gap: 8px; }
+  .cur-row input { flex: 1; margin-bottom: 0; }
+  .cur-row select { width: 80px; margin-bottom: 0; flex-shrink: 0; }
+  #loading { text-align: center; padding: 40px; color: var(--hint); }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+  .items-count { font-size: 13px; color: var(--hint); margin-bottom: 12px; }
+  .sync-status { padding: 10px 12px; border-radius: 8px; font-size: 13px; margin-top: 8px; display: none; }
+  .sync-status.ok { background: rgba(67,160,71,0.1); color: var(--success); }
+  .sync-status.err { background: rgba(229,57,53,0.1); color: var(--danger); }
+</style>
+<link rel="stylesheet" href="/static/ui.css">
+<script src="/static/app.js"></script>
+</head>
+<body data-page="pricelist" data-title="Мои прайсы">
+<main class="app-main">
+<div class="container">
+  <div id="loading">Загружаю прайс...</div>
+  <div id="content" style="display:none">
+
+    <div class="tabs">
+      <div class="tab active" onclick="switchTab('sheets')">📊 Google Sheets</div>
+      <div class="tab" onclick="switchTab('manual')">✏️ Ручной ввод</div>
+      <div class="tab" onclick="switchTab('list')">📋 Список (<span id="items-count-tab">0</span>)</div>
+    </div>
+
+    <!-- Вкладка: Google Sheets -->
+    <div class="tab-content active" id="tab-sheets">
+      <div class="info-box">
+        📊 <b>Синхронизация с Google Sheets</b><br><br>
+        Ожидаемые столбцы (любой порядок):<br>
+        <b>бренд | продукт | модель | цена | валюта | описание</b><br><br>
+        Таблица должна быть открыта для просмотра (Файл → Настройки доступа → Все со ссылкой)
+      </div>
+      <div class="section">
+        <div class="section-title">Ссылка на таблицу</div>
+        <input type="text" id="sheets-url" placeholder="https://docs.google.com/spreadsheets/d/...">
+        <div class="hint">Вставь ссылку на Google Таблицу. Синхронизация полностью заменит текущий прайс.</div>
+        <button class="btn" onclick="syncSheets()">🔄 Синхронизировать прайс</button>
+        <div class="sync-status" id="sync-status"></div>
+      </div>
+    </div>
+
+    <!-- Вкладка: Ручной ввод -->
+    <div class="tab-content" id="tab-manual">
+      <div class="section">
+        <div class="section-title">Добавить позицию</div>
+        <div class="field-label">Категория *</div>
+        <select id="m-cat">
+          <option value="0">— Без категории —</option>
+        </select>
+        <div class="field-label">Бренд</div>
+        <input type="text" id="m-brand" placeholder="Apple, Samsung, Xiaomi...">
+        <div class="field-label">Продукт / Услуга *</div>
+        <input type="text" id="m-product" placeholder="iPhone, MacBook, Курьер...">
+        <div class="field-label">Модель / Уточнение</div>
+        <input type="text" id="m-model" placeholder="16 Pro Max 256GB">
+        <div class="field-label">Цена и валюта</div>
+        <div class="cur-row">
+          <input type="number" id="m-price" placeholder="0" min="0">
+          <select id="m-currency">
+            <option value="RUB">₽ RUB</option>
+            <option value="USD">$ USD</option>
+            <option value="EUR">€ EUR</option>
+          </select>
+        </div>
+        <div class="field-label">Описание / Комментарий</div>
+        <textarea id="m-desc" placeholder="Состояние, гарантия, условия..."></textarea>
+        <button class="btn" onclick="addItem()">➕ Добавить позицию</button>
+      </div>
+    </div>
+
+    <!-- Вкладка: Список -->
+    <div class="tab-content" id="tab-list">
+      <div class="section">
+        <div class="section-title">Текущий прайс-лист</div>
+        <div class="items-count" id="items-count-text">Загрузка...</div>
+        <div id="items-list"></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+</main>
+<script>
+const tg = window.Telegram.WebApp;
+tg.ready();
+tg.expand();
+
+const uid = String(SB.uid() || '');
+const BASE = location.origin;
+let allItems = [];
+let categories = [];
+let editingItemId = null; // если режим редактирования
+
+async function loadData() {
+  try {
+    const [itemsRes, catsRes] = await Promise.all([
+      fetch(`${BASE}/api/pricelist/${uid}`),
+      fetch(`${BASE}/api/categories`),
+    ]);
+    allItems = await itemsRes.json();
+    categories = (await catsRes.json()).filter(c => c.parent_id === 0);
+
+    // Заполняем селект категорий
+    const catSel = document.getElementById('m-cat');
+    catSel.innerHTML = '<option value="0">— Без категории —</option>';
+    categories.forEach(c => {
+      const opt = document.createElement('option');
+      opt.value = c.id;
+      opt.textContent = c.name;
+      catSel.appendChild(opt);
+    });
+
+    renderList();
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('content').style.display = 'block';
+  } catch(e) {
+    document.getElementById('loading').textContent = 'Ошибка загрузки';
+  }
+}
+
+function renderList() {
+  const count = allItems.length;
+  document.getElementById('items-count-tab').textContent = count;
+  document.getElementById('items-count-text').textContent = `Позиций: ${count}`;
+  const el = document.getElementById('items-list');
+  if (!count) {
+    el.innerHTML = '<div style="color:var(--hint);font-size:13px;text-align:center;padding:20px 0">Прайс пуст. Добавь позиции!</div>';
+    return;
+  }
+  el.innerHTML = allItems.map(item => {
+    const name = [item.brand, item.product, item.model].filter(Boolean).join(' ') || 'Позиция #' + item.id;
+    const curr = item.currency === 'USD' ? '$' : item.currency === 'EUR' ? '€' : '₽';
+    const price = item.price > 0 ? `<span class="price-tag">${Number(item.price).toLocaleString()} ${curr}</span>` : '';
+    return `
+      <div class="item-card">
+        <div class="item-body">
+          <div class="item-name">${name} ${price}</div>
+          ${item.description ? `<div class="item-meta">${item.description}</div>` : ''}
+        </div>
+        <div style="display:flex; flex-direction:column; gap:4px">
+          <button class="del-btn" onclick="editItem(${item.id})" title="Редактировать" style="color:var(--btn);font-size:16px;">✏️</button>
+          <button class="del-btn" onclick="deleteItem(${item.id})" title="Удалить">🗑</button>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function switchTab(name) {
+  if (!['sheets','manual','list'].includes(name)) return;
+  SB.setTabHash(name);
+  document.querySelectorAll('.tab').forEach((t,i) => t.classList.toggle('active', ['sheets','manual','list'][i] === name));
+  document.querySelectorAll('.tab-content').forEach(tc => tc.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  
+  // Если ушли со вкладки Ручной ввод, сбросим режим редактирования
+  if (name !== 'manual' && editingItemId) {
+    clearForm();
+  }
+}
+
+function syncSheets() {
+  const url = document.getElementById('sheets-url').value.trim();
+  if (!url) { alert('Вставь ссылку на Google Sheets'); return; }
+  if (!url.includes('docs.google.com/spreadsheets')) { alert('Это не ссылка на Google Sheets'); return; }
+  const status = document.getElementById('sync-status');
+  status.style.display = 'block';
+  status.className = 'sync-status';
+  status.textContent = '⏳ Синхронизирую...';
+  tg.sendData(JSON.stringify({ type: 'pricelist_sync', sheets_url: url }));
+}
+
+function clearForm() {
+    editingItemId = null;
+    document.getElementById('m-cat').value = '0';
+    document.getElementById('m-brand').value = '';
+    document.getElementById('m-product').value = '';
+    document.getElementById('m-model').value = '';
+    document.getElementById('m-price').value = '';
+    document.getElementById('m-currency').value = 'RUB';
+    document.getElementById('m-desc').value = '';
+    document.querySelector('#tab-manual .section-title').textContent = 'Добавить позицию';
+    document.querySelector('#tab-manual .btn').textContent = '➕ Добавить позицию';
+    document.querySelector('#tab-manual .btn').className = 'btn';
+}
+
+function editItem(itemId) {
+    const item = allItems.find(i => i.id === itemId);
+    if(!item) return;
+
+    editingItemId = itemId;
+    document.getElementById('m-cat').value = item.category_id || 0;
+    document.getElementById('m-brand').value = item.brand || '';
+    document.getElementById('m-product').value = item.product || '';
+    document.getElementById('m-model').value = item.model || '';
+    document.getElementById('m-price').value = item.price || '';
+    document.getElementById('m-currency').value = item.currency || 'RUB';
+    document.getElementById('m-desc').value = item.description || '';
+
+    // Меняем кнопку и заголовок
+    document.querySelector('#tab-manual .section-title').textContent = `✏️ Редактирование #${itemId}`;
+    const btn = document.querySelector('#tab-manual .btn');
+    btn.textContent = '💾 Сохранить изменения';
+    btn.className = 'btn'; // можно задать другой цвет если хочется
+    
+    switchTab('manual');
+}
+
+async function addItem() {
+  const product = document.getElementById('m-product').value.trim();
+  if (!product) { alert('Укажи название продукта или услуги'); return; }
+  
+  const data = {
+    type: editingItemId ? 'pricelist_update' : 'pricelist_add',
+    item_id: editingItemId,
+    category_id: document.getElementById('m-cat').value,
+    brand: document.getElementById('m-brand').value.trim(),
+    product,
+    model: document.getElementById('m-model').value.trim(),
+    price: document.getElementById('m-price').value,
+    currency: document.getElementById('m-currency').value,
+    description: document.getElementById('m-desc').value.trim(),
+  };
+
+  tg.sendData(JSON.stringify(data));
+  const newRow = { id: editingItemId || Date.now(), ...data }; // fake optimistic id if adding
+  
+  if(editingItemId) {
+      // Optimistic visual update
+      const idx = allItems.findIndex(i => i.id === editingItemId);
+      if(idx >= 0) allItems[idx] = newRow;
+      clearForm();
+      switchTab('list');
+      renderList();
+      tg.showAlert("Изменения сохранены!");
+  } else {
+      // Закрываем, так как добавили
+      tg.close();
+  }
+}
+
+function deleteItem(itemId) {
+  if (!confirm('Удалить позицию из прайса?')) return;
+  tg.sendData(JSON.stringify({ type: 'pricelist_delete', item_id: itemId }));
+  allItems = allItems.filter(i => i.id !== itemId);
+  renderList();
+}
+
+// Скрываем MainButton — здесь свои кнопки
+tg.MainButton.hide();
+
+window.addEventListener('hashchange', () => switchTab(SB.tabFromHash(['sheets','manual','list'], 'sheets')));
+switchTab(SB.tabFromHash(['sheets','manual','list'], 'sheets'));
+loadData();
+</script>
+</body>
+</html>

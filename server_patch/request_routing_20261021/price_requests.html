@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SellBuy — Запросы цен</title>
+<script src="/static/telegram-web-app.js"></script>
+<link rel="stylesheet" href="/static/ui.css">
+<style>
+.route-intro{max-width:850px}.route-list{display:grid;gap:14px;max-width:850px;margin:18px 0}
+.route-card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:18px;box-shadow:var(--shadow-sm,0 2px 8px #0000000a)}
+.route-head{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.route-fields{display:grid;grid-template-columns:minmax(190px,1fr) minmax(150px,220px);gap:12px;margin-top:14px}
+.route-card label{display:grid;gap:6px;font-size:13px;font-weight:600}.route-card input[type=text],.route-card input[type=number],.route-card select{width:100%;min-height:42px;border:1px solid var(--border);border-radius:9px;background:var(--surface);color:var(--text);padding:8px 10px;font:inherit}
+.route-card select[multiple]{min-height:160px}.route-scope{margin-top:14px;max-width:470px}.route-help{font-size:12px;color:var(--muted);margin-top:6px}.route-action{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0 60px}.route-error{color:var(--danger);min-height:20px;margin-top:12px}
+@media(max-width:620px){.route-fields{grid-template-columns:1fr}.route-card{padding:15px}.route-action .btn{flex:1;min-height:44px}}
+</style>
+</head>
+<body data-page="price_requests" data-title="Запросы цен">
+<main class="app-main">
+  <div class="route-intro">
+    <h1>Кому приходят запросы цен</h1>
+    <p class="muted">Запросы «Узнать цену» и «Подтвердить цену и наличие» из клиентского бота отправляются выбранным людям. Каждый получатель может отвечать покупателю кнопкой в Telegram. Получатель должен сначала открыть клиентского бота.</p>
+  </div>
+  <div id="route-error" class="route-error" role="alert"></div>
+  <div id="route-list" class="route-list"><div class="card">Загружаю настройки…</div></div>
+  <div class="route-action">
+    <button class="btn secondary" id="route-add">+ Добавить получателя</button>
+    <button class="btn" id="route-save">Сохранить настройки</button>
+  </div>
+  <p class="muted small">Если для нового товара не подошло ни одно правило, запрос получит администратор, чтобы покупатель не остался без ответа.</p>
+</main>
+<script src="/static/app.js"></script>
+<script>
+let routing = {recipients:[]};
+let catalog = [];
+const list = document.getElementById('route-list');
+const error = document.getElementById('route-error');
+function option(text, value, selected) {
+  const node = document.createElement('option'); node.textContent = text; node.value = value; node.selected = !!selected; return node;
+}
+function field(labelText, control) {
+  const label = document.createElement('label'); label.textContent = labelText; label.appendChild(control); return label;
+}
+function render() {
+  list.replaceChildren();
+  const categories = [...new Set(catalog.map(row => row[0]))].sort((a,b)=>a.localeCompare(b,'ru'));
+  routing.recipients.forEach((recipient, index) => {
+    const card = document.createElement('div'); card.className = 'route-card';
+    const head = document.createElement('div'); head.className = 'route-head';
+    const title = document.createElement('strong'); title.textContent = recipient.label || 'Новый получатель';
+    const enabled = document.createElement('label'); enabled.style.display='flex'; enabled.style.alignItems='center'; enabled.style.gap='8px';
+    const toggle = document.createElement('input'); toggle.type='checkbox'; toggle.checked=recipient.enabled; toggle.onchange=()=>recipient.enabled=toggle.checked;
+    enabled.append(toggle,document.createTextNode('Получает запросы'));
+    const remove=document.createElement('button'); remove.className='btn danger sm'; remove.textContent='Удалить'; remove.onclick=()=>{routing.recipients.splice(index,1);render()};
+    head.append(title,enabled,remove); card.appendChild(head);
+    const fields=document.createElement('div'); fields.className='route-fields';
+    const name=document.createElement('input'); name.type='text'; name.value=recipient.label; name.placeholder='Имя или @username'; name.oninput=()=>{recipient.label=name.value;title.textContent=name.value||'Новый получатель'};
+    const uid=document.createElement('input'); uid.type='number'; uid.inputMode='numeric'; uid.value=recipient.user_id||''; uid.placeholder='Telegram ID'; uid.oninput=()=>recipient.user_id=Number(uid.value);
+    fields.append(field('Имя для панели',name),field('Telegram ID',uid)); card.appendChild(fields);
+    const scope=document.createElement('select');
+    [['all','Все товары'],['categories','Выбранные категории'],['products','Выбранные товары']].forEach(([v,t])=>scope.appendChild(option(t,v,v===recipient.scope)));
+    scope.onchange=()=>{recipient.scope=scope.value;render()};
+    const area=document.createElement('div'); area.className='route-scope';area.appendChild(field('Какие запросы отправлять',scope));
+    if(recipient.scope==='categories'){
+      const select=document.createElement('select');select.multiple=true;select.setAttribute('aria-label','Категории');
+      categories.forEach(cat=>select.appendChild(option(cat,cat,recipient.categories.includes(cat))));
+      select.onchange=()=>recipient.categories=[...select.selectedOptions].map(x=>x.value);
+      area.appendChild(field('Категории',select));
+      const help=document.createElement('div');help.className='route-help';help.textContent='Можно выбрать несколько категорий.';area.appendChild(help);
+    }
+    if(recipient.scope==='products'){
+      const select=document.createElement('select');select.multiple=true;select.setAttribute('aria-label','Товары');
+      catalog.forEach(row=>{const key=row.join(' | ');select.appendChild(option(key,key,recipient.products.includes(key)))});
+      select.onchange=()=>recipient.products=[...select.selectedOptions].map(x=>x.value);
+      area.appendChild(field('Товары',select));
+      const help=document.createElement('div');help.className='route-help';help.textContent='Можно выбрать несколько товаров.';area.appendChild(help);
+    }
+    card.appendChild(area);list.appendChild(card);
+  });
+  if(!routing.recipients.length){const empty=document.createElement('div');empty.className='card';empty.textContent='Получателей пока нет. Добавьте хотя бы одного.';list.appendChild(empty)}
+}
+async function load(){try{const data=await SB.api('/api/price-request-routing');routing=data.config;catalog=data.catalog;render()}catch(e){error.textContent='Не удалось открыть настройки. Проверьте вход владельца.'}}
+document.getElementById('route-add').onclick=()=>{routing.recipients.push({user_id:0,label:'',enabled:true,scope:'all',categories:[],products:[]});render()};
+document.getElementById('route-save').onclick=async()=>{
+  error.textContent='';const btn=document.getElementById('route-save');btn.disabled=true;
+  try{const response=await fetch('/api/price-request-routing',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(routing)});
+    const data=await response.json();if(!response.ok)throw new Error(data.error||'Не удалось сохранить');routing=data.config;render();SB.toast('Настройки сохранены','success')}
+  catch(e){error.textContent=e.message}finally{btn.disabled=false}
+};
+load();
+</script>
+</body>
+</html>

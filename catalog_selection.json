@@ -1,0 +1,469 @@
+{
+  "mode": "catalog_without_prices",
+  "models": [
+    {
+      "id": "vb-model-001",
+      "family": "iPhone",
+      "title": "iPhone 17 Pro Max",
+      "source": "existing_tilda_card",
+      "price": null,
+      "purchasable": false,
+      "status": "description_saved_photos_and_variants_incomplete",
+      "tilda_uid": "712507166512",
+      "description_draft": "iPhone 17 Pro Max с чипом A19 Pro. Выберите объём памяти, цвет и версию связи — поможем подобрать подходящую комплектацию.",
+      "variant_dimensions": [
+        "Память",
+        "Цвет",
+        "Связь",
+        "Регион"
+      ],
+      "cta": {
+        "label": "Получить консультацию",
+        "url": "https://t.me/veranda_by_shop"
+      },
+      "public_url": "https://verandaby.ru/tproduct/712507166512-iphone-17-pro-max",
+      "variant_mapping_status": "not_verified",
+      "applied_to_tilda": true,
+      "technical_source": "https://www.apple.com/iphone-17-pro/specs/"
+    },
+    {
+      "id": "vb-model-002",
+      "family": "iPhone",
+      "title": "iPhone 17 Pro",
+      "source": "existing_tilda_card",
+      "price": null,
+      "purchasable": false,
+      "status": "description_saved_photos_and_variants_incomplete",
+      "tilda_uid": "182708573992",
+      "description_draft": "iPhone 17 Pro с чипом A19 Pro. Подберём объём памяти, цвет и версию связи под ваши задачи.",
+      "variant_dimensions": [
+        "Память",
+        "Цвет",
+        "Связь",
+        "Регион"
+      ],
+      "cta": {
+        "label": "Получить консультацию",
+        "url": "https://t.me/veranda_by_shop"
+      },
+      "public_url": "https://verandaby.ru/tproduct/182708573992-iphone-17-pro",
+      "variant_mapping_status": "not_verified",
+      "applied_to_tilda": true,
+      "technical_source": "https://www.apple.com/iphone-17-pro/specs/",
+      "variant_update": "Saved Silver, Cosmic Orange, Deep Blue; 256GB; SIM + eSIM"
+    },
+    {
+      "id": "vb-model-003",
+      "family": "iPhone",
+      "title": "iPhone 17",
+      "source": "existing_tilda_card",
+      "price": null,
+      "purchasable": false,
+      "status": "description_saved_photos_and_variants_incomplete",
+      "tilda_uid": "901632530762",
+      "description_draft": "iPhone 17 для общения, фотографий и повседневных задач. Поможем выбрать цвет, память и версию связи.",
+      "variant_dimensions": [
+        "Память",
+        "Цвет",
+        "Связь",
+        "Регион"
+      ],
+      "cta": {
+        "label": "Получить консультацию",
+        "url": "https://t.me/veranda_by_shop"
+      },
+      "public_url": "https://verandaby.ru/tproduct/901632530762-iphone-17",
+      "variant_mapping_status": "not_verified",
+      "applied_to_tilda": true
+    },
+    {
+      "id": "vb-model-004",
+      "family": "iPhone",
+      "title": "iPhone 16",
+      "source": "existing_tilda_card",
+      "price": null,
+      "purchasable": false,
+      "status": "description_saved_photos_and_variants_incomplete",
+      "tilda_uid": "434254988702",
+      "description_draft": "iPhone 16 для работы, общения и съёмки. Подберём подходящий объём памяти и цвет.",
+      "variant_dimensions": [
+        "Память",
+        "Цвет",
+        "Связь",
+        "Регион"
+      ],
+      "cta": {
+        "label": "Получить консультацию",
+        "url": "https://t.me/veranda_by_shop"
+      },
+      "public_url": "https://verandaby.ru/tproduct/434254988702-iphone-16",
+      "variant_mapping_status": "not_verified",
+      "applied_to_tilda": true
+    },
+    {
+      "id": "vb-model-005",
+      "family": "Samsung smartphones",
+      "title": "Samsung Galaxy S25 Ultra",
+      "source": "existing_tilda_card",
+      "price": null,
+      "purchasable": false,
+      "status": "description_saved_photos_and_variants_incomplete",
+      "tilda_uid": "620936992022",
+      "description_draft": "Samsung Galaxy S25 Ultra. Поможем выбрать объём памяти, цвет и региональную версию смартфона.",
+      "variant_dimensions": [
+        "Память",
+        "Цвет",
+        "Регион"
+      ],
+      "cta": {
+        "label": "Получить консультацию",
+        "url": "https://t.me/veranda_by_shop"
+      },
+      "public_url": "https://verandaby.ru/tproduct/620936992022-samsung-galaxy-s25-ultra",
+      "variant_mapping_status": "not_verified",
+      "applied_to_tilda": true
+    },
+    {
+      "id": "vb-model-006",
+      "family": "AirPods",
+      "title": "AirPods Pro 3",
+      "source": "existing_tilda_card",
+      "price": null,
+      "purchasable": false,
+      "status": "description_saved_photos_and_variants_incomplete",
+      "tilda_uid": "483301371862",
+      "description_draft": "AirPods Pro 3 для музыки, звонков и использования с устройствами Apple. Уточните комплектацию у консультанта.",
+      "variant_dimensions": [
+        "Исполнение",
+        "Комплектация"
+      ],
+      "cta": {
+        "label": "Получить консультацию",
+        "url": "https://t.me/veranda_by_shop"
+      },
+      "public_url": "https://verandaby.ru/tproduct/483301371862-airpods-pro-3",
+      "variant_mapping_status": "not_verified",
+      "applied_to_tilda": true
+    },
+    {
+      "id": "vb-model-007",
+      "family": "AirPods",
+      "title": "AirPods 4",
+      "source": "existing_tilda_card",
+      "price": null,
+      "purchasable": false,
+      "status": "description_saved_photos_and_variants_incomplete",
+      "tilda_uid": "468893600252",
+      "description_draft": "AirPods 4. При выборе обратите внимание на исполнение: с активным шумоподавлением или без него.",
+      "variant_dimensions": [
+        "Исполнение",
+        "Комплектация"
+      ],
+      "cta": {
+        "label": "Получить консультацию",
+        "url": "https://t.me/veranda_by_shop"
+      },
+      "public_url": "https://verandaby.ru/tproduct/468893600252-airpods-4",
+      "variant_mapping_status": "not_verified",
+      "applied_to_tilda": true
+    },
+    {
+      "id": "vb-model-008",
+      "family": "AirPods",
+      "title": "AirPods Pro 2 USB-C",
+      "source": "existing_tilda_card",
+      "price": null,
+      "purchasable": false,
+      "status": "description_saved_photos_and_variants_incomplete",
+      "tilda_uid": "937366376502",
+      "description_draft": "AirPods Pro 2 с зарядным футляром USB-C. Поможем проверить нужную версию перед заказом.",
+      "variant_dimensions": [
+        "Исполнение",
+        "Комплектация"
+      ],
+      "cta": {
+        "label": "Получить консультацию",
+        "url": "https://t.me/veranda_by_shop"
+      },
+      "public_url": "https://verandaby.ru/tproduct/937366376502-airpods-pro-2-usb-c",
+      "variant_mapping_status": "not_verified",
+      "applied_to_tilda": true
+    },
+    {
+      "id": "vb-model-009",
+      "family": "Apple Watch",
+      "title": "Apple Watch S11",
+      "source": "existing_tilda_card",
+      "price": null,
+      "purchasable": false,
+      "status": "description_saved_photos_and_variants_incomplete",
+      "tilda_uid": "293211969362",
+      "description_draft": "Apple Watch Series 11. Подберём размер корпуса, цвет и ремешок; совместимость с вашим iPhone уточним перед заказом.",
+      "variant_dimensions": [
+        "Размер корпуса",
+        "Материал корпуса",
+        "Цвет",
+        "Связь",
+        "Ремешок"
+      ],
+      "cta": {
+        "label": "Получить консультацию",
+        "url": "https://t.me/veranda_by_shop"
+      },
+      "public_url": "https://verandaby.ru/tproduct/293211969362-apple-watch-s11",
+      "variant_mapping_status": "not_verified",
+      "applied_to_tilda": true
+    },
+    {
+      "id": "vb-model-010",
+      "family": "Apple Watch",
+      "title": "Apple Watch S10",
+      "source": "existing_tilda_card",
+      "price": null,
+      "purchasable": false,
+      "status": "description_saved_photos_and_variants_incomplete",
+      "tilda_uid": "529455482412",
+      "description_draft": "Apple Watch Series 10. Поможем выбрать размер корпуса, цвет и подходящий ремешок.",
+      "variant_dimensions": [
+        "Размер корпуса",
+        "Материал корпуса",
+        "Цвет",
+        "Связь",
+        "Ремешок"
+      ],
+      "cta": {
+        "label": "Получить консультацию",
+        "url": "https://t.me/veranda_by_shop"
+      },
+      "public_url": "https://verandaby.ru/tproduct/529455482412-apple-watch-s10",
+      "variant_mapping_status": "not_verified",
+      "applied_to_tilda": true
+    },
+    {
+      "id": "vb-model-011",
+      "family": "Apple Watch",
+      "title": "Apple Watch SE3",
+      "source": "existing_tilda_card",
+      "price": null,
+      "purchasable": false,
+      "status": "description_saved_photos_and_variants_incomplete",
+      "tilda_uid": "538068686122",
+      "description_draft": "Apple Watch SE 3. Подберём размер, цвет корпуса и ремешок для повседневного использования.",
+      "variant_dimensions": [
+        "Размер корпуса",
+        "Материал корпуса",
+        "Цвет",
+        "Связь",
+        "Ремешок"
+      ],
+      "cta": {
+        "label": "Получить консультацию",
+        "url": "https://t.me/veranda_by_shop"
+      },
+      "public_url": "https://verandaby.ru/tproduct/538068686122-apple-watch-se3",
+      "variant_mapping_status": "not_verified",
+      "applied_to_tilda": true
+    },
+    {
+      "id": "vb-model-012",
+      "family": "MacBook",
+      "title": "MacBook Air 15 M4",
+      "source": "sellbuy_names_only",
+      "price": null,
+      "purchasable": false,
+      "status": "card_created_detail_edits_not_confirmed_saved",
+      "tilda_uid": "958462506053",
+      "description_draft": "MacBook Air 15 с чипом M4. Подберём оперативную память, накопитель, цвет и раскладку клавиатуры.",
+      "variant_dimensions": [
+        "Оперативная память",
+        "Накопитель",
+        "Цвет",
+        "Раскладка клавиатуры"
+      ],
+      "cta": {
+        "label": "Получить консультацию",
+        "url": "https://t.me/veranda_by_shop"
+      },
+      "variant_mapping_status": "not_verified",
+      "applied_to_tilda": false
+    },
+    {
+      "id": "vb-model-013",
+      "family": "MacBook",
+      "title": "MacBook Air 15 M5",
+      "source": "sellbuy_names_only",
+      "price": null,
+      "purchasable": false,
+      "status": "requires_photo_and_variant_verification",
+      "tilda_uid": null,
+      "description_draft": "MacBook Air 15 с чипом M5. Подберём оперативную память, накопитель, цвет и раскладку клавиатуры.",
+      "variant_dimensions": [
+        "Оперативная память",
+        "Накопитель",
+        "Цвет",
+        "Раскладка клавиатуры"
+      ],
+      "cta": {
+        "label": "Получить консультацию",
+        "url": "https://t.me/veranda_by_shop"
+      },
+      "variant_mapping_status": "not_verified",
+      "applied_to_tilda": false,
+      "technical_source": "https://www.apple.com/newsroom/2026/03/apple-introduces-the-new-macbook-air-with-m5/"
+    },
+    {
+      "id": "vb-model-014",
+      "family": "DJI",
+      "title": "Osmo Pocket 3 Creator Combo",
+      "source": "existing_tilda_card",
+      "price": null,
+      "purchasable": false,
+      "status": "description_saved_photos_and_variants_incomplete",
+      "tilda_uid": "270703852792",
+      "description_draft": "DJI Osmo Pocket 3 в комплектации Creator Combo. Комплект для съёмки видео; состав поставки уточним перед заказом.",
+      "variant_dimensions": [
+        "Комплектация"
+      ],
+      "cta": {
+        "label": "Получить консультацию",
+        "url": "https://t.me/veranda_by_shop"
+      },
+      "public_url": "https://verandaby.ru/tproduct/270703852792-osmo-pocket-3-creator-combo",
+      "variant_mapping_status": "not_verified",
+      "applied_to_tilda": true
+    },
+    {
+      "id": "vb-model-015",
+      "family": "Yandex Alice speakers",
+      "title": "Яндекс Станция Макс 3.75 (Zigbee)",
+      "source": "existing_tilda_card",
+      "price": null,
+      "purchasable": false,
+      "status": "description_saved_photos_and_variants_incomplete",
+      "tilda_uid": "678557356222",
+      "description_draft": "Яндекс Станция Макс с Zigbee. Умная колонка с Алисой для дома. Подберём цвет и уточним комплектацию.",
+      "variant_dimensions": [
+        "Цвет",
+        "Исполнение"
+      ],
+      "cta": {
+        "label": "Получить консультацию",
+        "url": "https://t.me/veranda_by_shop"
+      },
+      "public_url": "https://verandaby.ru/tproduct/678557356222-yandeks-stantsiya-maks-375-zigbee",
+      "variant_mapping_status": "not_verified",
+      "applied_to_tilda": true
+    },
+    {
+      "id": "vb-model-016",
+      "family": "Yandex Alice speakers",
+      "title": "Яндекс Станция Дуо",
+      "source": "existing_tilda_card",
+      "price": null,
+      "purchasable": false,
+      "status": "description_saved_photos_and_variants_incomplete",
+      "tilda_uid": "458677296142",
+      "description_draft": "Яндекс Станция Дуо с Алисой. Поможем выбрать цвет и разобраться с возможностями колонки.",
+      "variant_dimensions": [
+        "Цвет",
+        "Исполнение"
+      ],
+      "cta": {
+        "label": "Получить консультацию",
+        "url": "https://t.me/veranda_by_shop"
+      },
+      "public_url": "https://verandaby.ru/tproduct/458677296142-yandeks-stantsiya-duo",
+      "variant_mapping_status": "not_verified",
+      "applied_to_tilda": true
+    },
+    {
+      "id": "vb-model-017",
+      "family": "Yandex Alice speakers",
+      "title": "Яндекс Станция Миди",
+      "source": "existing_tilda_card",
+      "price": null,
+      "purchasable": false,
+      "status": "description_saved_photos_and_variants_incomplete",
+      "tilda_uid": "426218214332",
+      "description_draft": "Яндекс Станция Миди с Алисой. Подберём цвет и поможем с выбором колонки для дома.",
+      "variant_dimensions": [
+        "Цвет",
+        "Исполнение"
+      ],
+      "cta": {
+        "label": "Получить консультацию",
+        "url": "https://t.me/veranda_by_shop"
+      },
+      "public_url": "https://verandaby.ru/tproduct/426218214332-yandeks-stantsiya-midi",
+      "variant_mapping_status": "not_verified",
+      "applied_to_tilda": true
+    },
+    {
+      "id": "vb-model-018",
+      "family": "Yandex Alice speakers",
+      "title": "Яндекс Станция Мини 3 (с часами)",
+      "source": "existing_tilda_card",
+      "price": null,
+      "purchasable": false,
+      "status": "description_saved_photos_and_variants_incomplete",
+      "tilda_uid": "311651410822",
+      "description_draft": "Яндекс Станция Мини 3 с часами. Обратите внимание: в этой карточке представлена версия с часами.",
+      "variant_dimensions": [
+        "Цвет",
+        "Исполнение"
+      ],
+      "cta": {
+        "label": "Получить консультацию",
+        "url": "https://t.me/veranda_by_shop"
+      },
+      "public_url": "https://verandaby.ru/tproduct/311651410822-yandeks-stantsiya-mini-3-s-chasami",
+      "variant_mapping_status": "not_verified",
+      "applied_to_tilda": true
+    },
+    {
+      "id": "vb-model-019",
+      "family": "Yandex Alice speakers",
+      "title": "Яндекс Станция Мини 3 Про",
+      "source": "existing_tilda_card",
+      "price": null,
+      "purchasable": false,
+      "status": "description_saved_photos_and_variants_incomplete",
+      "tilda_uid": "996789891822",
+      "description_draft": "Яндекс Станция Мини 3 Про с Алисой. Подберём цвет и уточним состав комплекта.",
+      "variant_dimensions": [
+        "Цвет",
+        "Исполнение"
+      ],
+      "cta": {
+        "label": "Получить консультацию",
+        "url": "https://t.me/veranda_by_shop"
+      },
+      "public_url": "https://verandaby.ru/tproduct/996789891822-yandeks-stantsiya-mini-3-pro",
+      "variant_mapping_status": "not_verified",
+      "applied_to_tilda": true
+    },
+    {
+      "id": "vb-model-020",
+      "family": "Yandex Alice speakers",
+      "title": "Яндекс Станция Лайт 2",
+      "source": "existing_tilda_card",
+      "price": null,
+      "purchasable": false,
+      "status": "description_saved_photos_and_variants_incomplete",
+      "tilda_uid": "194102353512",
+      "description_draft": "Яндекс Станция Лайт 2 с Алисой. Поможем выбрать исполнение и цвет.",
+      "variant_dimensions": [
+        "Цвет",
+        "Исполнение"
+      ],
+      "cta": {
+        "label": "Получить консультацию",
+        "url": "https://t.me/veranda_by_shop"
+      },
+      "public_url": "https://verandaby.ru/tproduct/194102353512-yandeks-stantsiya-lait-2",
+      "variant_mapping_status": "not_verified",
+      "applied_to_tilda": true
+    }
+  ],
+  "completion_status": "incomplete_browser_unresponsive"
+}
