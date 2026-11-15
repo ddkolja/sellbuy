@@ -35,7 +35,14 @@ func main() {
 		log.Fatalf("Ошибка миграций: %v", err)
 	}
 
-	fmt.Println("✓ Готов к работе")
+	// Запуск API сервера
+	apiAddr := os.Getenv("API_ADDR")
+	if apiAddr == "" {
+		apiAddr = ":8080"
+	}
+	go StartAPI(ctx, apiAddr)
+
+	fmt.Printf("✓ Готов к работе (API на %s)\n", apiAddr)
 	fmt.Println("Нажмите Ctrl+C для остановки")
 
 	// Ждём сигнала завершения
