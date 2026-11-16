@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"flag"
+	"fmt"
 	"log"
 	"strings"
 
@@ -36,6 +37,8 @@ func main() {
 	photos := flag.Bool("photos", false, "перенести фотографии вариантов")
 	demand := flag.Bool("demand", false, "перенести listings (спрос)")
 	users := flag.Bool("users", false, "перенести пользователей")
+	settings := flag.Bool("settings", false, "перенести настройки панели")
+	radar := flag.Bool("radar-chats", false, "перенести чаты радара")
 	flag.Parse()
 	if *dsn == "" {
 		log.Fatal("-dsn обязателен")
@@ -62,6 +65,16 @@ func main() {
 	if *demand {
 		if err := importDemand(ctx, sdb, pool); err != nil {
 			log.Fatalf("спрос: %v", err)
+		}
+	}
+	if *radar {
+		if err := importRadarChats(ctx, sdb, pool); err != nil {
+			log.Fatalf("радар: %v", err)
+		}
+	}
+	if *settings {
+		if err := importSettings(ctx, sdb, pool); err != nil {
+			log.Fatalf("настройки: %v", err)
 		}
 	}
 	if *users {
@@ -125,7 +138,7 @@ func importPhotos(ctx context.Context, sdb *sql.DB, pool *pgxpool.Pool) error {
 		return err
 	}
 	type target struct {
-		id         int64
+		id                      int64
 		key, brand, model, name string
 	}
 	var targets []target
@@ -244,5 +257,180 @@ func importUsers(ctx context.Context, sdb *sql.DB, pool *pgxpool.Pool) error {
 		n++
 	}
 	log.Printf("пользователи: %d", n)
+	return nil
+}
+
+// importSettings — побитовый перенос таблиц настроек панели из sqlite в public.*.
+// Колонки выравниваются по имени; int 0/1 конвертируется в boolean, где в PG bool.
+func importSettings(ctx context.Context, sdb *sql.DB, pool *pgxpool.Pool) error {
+	tables := []string{"templates", "radar_settings", "radar_filter_presets",
+		"autopost_settings", "autoreply_rules", "autoreply_settings",
+		"blacklist", "chat_requests", "pricelist", "type_corrections", "categories"}
+	for _, t := range tables {
+		cols, err := sqliteCols(sdb, t)
+		if err != nil || len(cols) == 0 {
+			log.Printf("%s: в sqlite нет — пропускаю", t)
+			continue
+		}
+		pgCols, pgBool, err := pgCols(ctx, pool, t)
+		if err != nil {
+			return fmt.Errorf("%s: %w", t, err)
+		}
+		shared := intersect(cols, pgCols)
+		if len(shared) == 0 {
+			log.Printf("%s: нет общих колонок", t)
+			continue
+		}
+		rows, err := sdb.Query("SELECT " + quoteAll(shared) + " FROM " + t)
+		if err != nil {
+			return fmt.Errorf("%s: %w", t, err)
+		}
+		vals := make([]any, len(shared))
+		ptrs := make([]any, len(shared))
+		for i := range vals {
+			ptrs[i] = &vals[i]
+		}
+		n := 0
+		inserted := 0
+		for rows.Next() {
+			if err := rows.Scan(ptrs...); err != nil {
+				rows.Close()
+				return fmt.Errorf("%s: %w", t, err)
+			}
+			args := make([]any, len(shared))
+			for i, c := range shared {
+				v := vals[i]
+				if pgBool[c] {
+					args[i] = sqliteIntToBool(v)
+				} else {
+					args[i] = v
+				}
+			}
+			tag, err := pool.Exec(ctx, insertSQL(t, shared), args...)
+			if err != nil {
+				rows.Close()
+				return fmt.Errorf("%s: %w", t, err)
+			}
+			inserted += int(tag.RowsAffected())
+			n++
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		log.Printf("%s: %d строк (вставлено %d)", t, n, inserted)
+	}
+	return nil
+}
+
+func sqliteIntToBool(v any) any {
+	switch x := v.(type) {
+	case int64:
+		return x != 0
+	case int:
+		return x != 0
+	}
+	return v
+}
+
+func sqliteCols(sdb *sql.DB, table string) ([]string, error) {
+	rows, err := sdb.Query("PRAGMA table_info(" + table + ")")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var cid int
+		var name, ctype string
+		var notnull, pk int
+		var dflt any
+		if err := rows.Scan(&cid, &name, &ctype, &notnull, &dflt, &pk); err != nil {
+			return nil, err
+		}
+		out = append(out, name)
+	}
+	return out, rows.Err()
+}
+
+func pgCols(ctx context.Context, pool *pgxpool.Pool, table string) ([]string, map[string]bool, error) {
+	rows, err := pool.Query(ctx, `
+		SELECT column_name, data_type FROM information_schema.columns
+		WHERE table_schema = 'public' AND table_name = $1 ORDER BY ordinal_position`, table)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer rows.Close()
+	var out []string
+	isBool := map[string]bool{}
+	for rows.Next() {
+		var name, dtype string
+		if err := rows.Scan(&name, &dtype); err != nil {
+			return nil, nil, err
+		}
+		out = append(out, name)
+		isBool[name] = dtype == "boolean"
+	}
+	return out, isBool, rows.Err()
+}
+
+func intersect(a, b []string) []string {
+	set := map[string]bool{}
+	for _, x := range b {
+		set[x] = true
+	}
+	var out []string
+	for _, x := range a {
+		if set[x] {
+			out = append(out, x)
+		}
+	}
+	return out
+}
+
+func quoteAll(cols []string) string {
+	quoted := make([]string, len(cols))
+	for i, c := range cols {
+		quoted[i] = "\"" + c + "\""
+	}
+	return strings.Join(quoted, ",")
+}
+
+func insertSQL(table string, cols []string) string {
+	ph := make([]string, len(cols))
+	for i := range ph {
+		ph[i] = fmt.Sprintf("$%d", i+1)
+	}
+	return fmt.Sprintf(`INSERT INTO public.%s (%s) VALUES (%s) ON CONFLICT DO NOTHING`,
+		table, quoteAll(cols), strings.Join(ph, ","))
+}
+
+// importRadarChats — чаты радара спроса (kind='radar') отдельной меткой created_by='radar'.
+func importRadarChats(ctx context.Context, sdb *sql.DB, pool *pgxpool.Pool) error {
+	rows, err := sdb.Query(`
+		SELECT chat_id, chat_title FROM parser_sources
+		WHERE source_type = 'radar' AND chat_title != ''`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	n := 0
+	for rows.Next() {
+		var chatID int64
+		var title string
+		if err := rows.Scan(&chatID, &title); err != nil {
+			return err
+		}
+		if _, err := pool.Exec(ctx, `
+			INSERT INTO catalog.supplier_sources
+			    (source_type, external_key, label, created_by, approved_by, approved_at, enabled)
+			VALUES ('telegram', $1, $2, 'radar', 'migration', now(), true)
+			ON CONFLICT DO NOTHING`,
+			fmt.Sprintf("%d", chatID), title); err != nil {
+			return err
+		}
+		n++
+	}
+	log.Printf("радар-чаты: %d", n)
 	return nil
 }

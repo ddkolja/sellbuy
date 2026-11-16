@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"syscall"
 	"time"
@@ -110,9 +111,23 @@ func drain(ctx context.Context, matcher *Matcher) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	radarSources, err := loadRadarSources(ctx, tx)
+	if err != nil {
+		return 0, err
+	}
 
 	count := 0
 	for _, m := range batch {
+		if radarSources[m.sourceID] {
+			if err := saveDemand(ctx, tx, m); err != nil {
+				return 0, fmt.Errorf("спрос %d: %w", m.id, err)
+			}
+			if _, err := tx.Exec(ctx, `UPDATE ingest.raw_messages SET processed_at = now() WHERE id = $1`, m.id); err != nil {
+				return 0, err
+			}
+			count++
+			continue
+		}
 		stats, err := processMessage(ctx, tx, matcher, rules, m)
 		if err != nil {
 			return 0, fmt.Errorf("сообщение %d: %w", m.id, err)
@@ -133,6 +148,42 @@ func drain(ctx context.Context, matcher *Matcher) (int, error) {
 }
 
 type parseStats struct{ offered, unmatched, ambiguous int }
+
+// loadRadarSources — источники-радары (created_by='radar'): их сообщения идут
+// в спрос (public.listings), а не в цены.
+func loadRadarSources(ctx context.Context, tx pgx.Tx) (map[int64]bool, error) {
+	rows, err := tx.Query(ctx, `SELECT id FROM catalog.supplier_sources WHERE created_by = 'radar'`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[int64]bool{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out[id] = true
+	}
+	return out, rows.Err()
+}
+
+var wtbRE = regexp.MustCompile(`(?i)\bкуплю\b|\bкупим\b|\bищу\b|\bнадо\b|\bнуже[нн]|\bвопрос:\s*\d|\bспрос\b|wtb`)
+
+// saveDemand — объявление из радар-чата в public.listings.
+// Классификация v1 — по маркерам «куплю»; остальное считается предложением.
+func saveDemand(ctx context.Context, tx pgx.Tx, m rawMessage) error {
+	msgType := "wts"
+	if wtbRE.MatchString(m.text) {
+		msgType = "wtb"
+	}
+	_, err := tx.Exec(ctx, `
+		INSERT INTO public.listings (chat_id, message_id, raw_text, msg_type, created_at)
+		VALUES ($1,$2,$3,$4,$5)
+		ON CONFLICT DO NOTHING`,
+		m.chatID, m.messageID, m.text, msgType, m.posted)
+	return err
+}
 
 func processMessage(ctx context.Context, tx pgx.Tx, matcher *Matcher, rules []markupRule, m rawMessage) (parseStats, error) {
 	var stats parseStats
