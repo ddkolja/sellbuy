@@ -71,6 +71,10 @@ func (h *Bot) cartCallback(ctx context.Context, cq *models.CallbackQuery, chatID
 		h.sess.CartClear(uid)
 		h.send(ctx, chatID, t(lang, "cart_cleared"), h.mainMenu(lang))
 	case data == "checkout":
+		if !h.canOrder(uid) {
+			h.send(ctx, chatID, closedMessage(timeNow()), nil)
+			return
+		}
 		h.sess.SetStage(uid, checkoutPhone, "", "")
 		h.send(ctx, chatID, t(lang, "phone_prompt"), inline(
 			[]models.InlineKeyboardButton{btn(t(lang, "cancel_btn"), "cart:cancel")}))
@@ -173,6 +177,10 @@ func (h *Bot) sendConfirm(ctx context.Context, chatID, uid int64, lang, phone, a
 // orderCallback — подтверждение заказа кнопкой.
 func (h *Bot) orderCallback(ctx context.Context, cq *models.CallbackQuery, chatID, uid int64, lang string) {
 	if strings.HasSuffix(cq.Data, "confirm") {
+		if !h.canOrder(uid) {
+			h.answer(ctx, cq, closedMessage(timeNow()), true)
+			return
+		}
 		h.answer(ctx, cq, "", false)
 		h.placeOrder(ctx, chatID, uid, lang, &cq.From)
 	}

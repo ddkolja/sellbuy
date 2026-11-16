@@ -164,11 +164,13 @@ func loadCatalog() ([]section, map[string]indexEntry, int, int, error) {
 	}
 
 	rows, err := db.Query(context.Background(), `
-		SELECT c.name, m.brand, m.name, v.canonical_key, v.display_name, co.retail_price_rub
+		SELECT c.name, m.brand, m.name, v.canonical_key, v.display_name,
+		       co.retail_price_rub, COALESCE(vp.files, '[]')
 		FROM catalog.categories c
 		JOIN catalog.models m ON m.category_id = c.id
 		JOIN catalog.variants v ON v.model_id = m.id
 		LEFT JOIN catalog.current_offers co ON co.variant_id = v.id
+		LEFT JOIN catalog.variant_photos vp ON vp.variant_id = v.id
 		WHERE c.id IS NOT NULL AND m.status = 'active' AND v.status = 'active'
 		ORDER BY c.name, m.brand, m.name, v.display_name`)
 	if err != nil {
@@ -176,6 +178,7 @@ func loadCatalog() ([]section, map[string]indexEntry, int, int, error) {
 	}
 	defer rows.Close()
 
+	const photoBase = "https://sellbuybot.dieza.net/photos/" // v= перебивает кеш Cloudflare после переезда файлов
 	secMap := map[string]*section{}
 	secOrder := []string{}
 	index := map[string]indexEntry{}
@@ -183,9 +186,12 @@ func loadCatalog() ([]section, map[string]indexEntry, int, int, error) {
 	for rows.Next() {
 		var cat, brand, model, key, name string
 		var price *int
-		if err := rows.Scan(&cat, &brand, &model, &key, &name, &price); err != nil {
+		var filesRaw []byte
+		if err := rows.Scan(&cat, &brand, &model, &key, &name, &price, &filesRaw); err != nil {
 			return nil, nil, 0, 0, err
 		}
+		var files []string
+		_ = json.Unmarshal(filesRaw, &files)
 		sec, ok := secMap[cat]
 		if !ok {
 			sec = &section{Name: cat, Slug: slug(cat)}
@@ -218,6 +224,12 @@ func loadCatalog() ([]section, map[string]indexEntry, int, int, error) {
 		v := variant{
 			Key: key, Slug: slug(name), Name: name,
 			Attributes: attributes(name), Photos: []string{},
+		}
+		for _, f := range files {
+			v.Photos = append(v.Photos, photoBase+f+"?v=20261116")
+		}
+		if len(v.Photos) > 0 {
+			v.Photo = &v.Photos[0]
 		}
 		if price != nil {
 			v.price = *price

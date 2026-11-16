@@ -135,6 +135,22 @@ func buttonActions() map[string]string {
 	return m
 }
 
+// isManager — свой персонал: прайсы и заказы доступны всегда.
+func (h *Bot) isManager(uid int64) bool {
+	return uid == 297946910 || uid == 5740007734
+}
+
+// canBrowse — каталог и прайсы бот показывает круглосуточно
+// (исключение по слову владельца, 2026-11-16); заказы — отдельная проверка.
+func (h *Bot) canBrowse(int64) bool {
+	return true
+}
+
+// canOrder — заказы: рабочее окно либо персонал.
+func (h *Bot) canOrder(uid int64) bool {
+	return customerWindowOpen(timeNow()) || h.isManager(uid)
+}
+
 func (h *Bot) onMessage(ctx context.Context, msg *models.Message) {
 	if msg.From == nil {
 		return
@@ -142,8 +158,9 @@ func (h *Bot) onMessage(ctx context.Context, msg *models.Message) {
 	uid := msg.From.ID
 	lang := h.sess.Lang(uid)
 
-	// Окно работы: вне его бот вежливо просит зайти позже.
-	if !customerWindowOpen(timeNow()) {
+	// Исключение по слову владельца (2026-11-16): каталог и прайсы бот
+	// показывает и ночью; заказы вне окна не оформляем, кроме персонала.
+	if !h.canBrowse(uid) {
 		h.send(ctx, msg.Chat.ID, closedMessage(timeNow()), nil)
 		return
 	}
@@ -215,7 +232,7 @@ func (h *Bot) onCallback(ctx context.Context, cq *models.CallbackQuery) {
 	uid := cq.From.ID
 	lang := h.sess.Lang(uid)
 
-	if !customerWindowOpen(timeNow()) {
+	if !h.canBrowse(uid) {
 		h.answer(ctx, cq, closedMessage(timeNow()), true)
 		return
 	}
