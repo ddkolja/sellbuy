@@ -551,23 +551,25 @@ func handleCatalog(w http.ResponseWriter, r *http.Request) {
 func handleCategories(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	rows, err := db.Pool.Query(ctx,
-		"SELECT id, name, slug, approved, sort_order FROM categories WHERE approved = true ORDER BY sort_order")
+		"SELECT id, name, slug, approved, sort_order, COALESCE(parent_id, 0) FROM categories WHERE approved = true ORDER BY sort_order")
 
-	var cats []map[string]interface{}
+	// Фронт ждёт голый массив (radar/pricelist/autopost делают .filter/.map сразу).
+	cats := []map[string]interface{}{}
 	if err == nil {
 		defer rows.Close()
 		for rows.Next() {
-			var id, sortOrder int
+			var id, sortOrder, parentID int
 			var name, slug string
 			var approved bool
-			if err := rows.Scan(&id, &name, &slug, &approved, &sortOrder); err == nil {
+			if err := rows.Scan(&id, &name, &slug, &approved, &sortOrder, &parentID); err == nil {
 				cats = append(cats, map[string]interface{}{
-					"id": id, "name": name, "slug": slug, "approved": approved, "sort_order": sortOrder,
+					"id": id, "name": name, "slug": slug, "approved": approved,
+					"sort_order": sortOrder, "parent_id": parentID,
 				})
 			}
 		}
 	}
-	sendOK(w, map[string]interface{}{"categories": cats})
+	sendJSON(w, http.StatusOK, cats)
 }
 
 // ===== РАДАР =====
@@ -739,6 +741,11 @@ func initAPI() *http.ServeMux {
 
 	// Мои чаты
 	mux.HandleFunc("/api/my_chats/", handleMyChats)
+
+	// Разделы, перенесённые на PostgreSQL (наши цены, радар, розница…)
+	registerParserPages(mux)
+	registerRetailPages(mux)
+	registerRadarPages(mux)
 
 	return mux
 }
