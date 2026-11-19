@@ -539,7 +539,10 @@ if (defined('WP_CLI') && WP_CLI) {
             }
         }
         $existing=get_posts(['post_type'=>'product','post_status'=>'any','numberposts'=>-1,'fields'=>'ids','meta_key'=>'_veranda_managed','meta_value'=>'yes']);
-        foreach (array_diff($existing,$seen) as $id) wp_update_post(['ID'=>$id,'post_status'=>'draft']);
+        foreach (array_diff($existing,$seen) as $id) {
+            if (get_post_meta($id, '_veranda_manual', true) === 'yes') continue;
+            wp_update_post(['ID'=>$id,'post_status'=>'draft']);
+        }
         delete_transient('veranda_catalog_directory');
         update_option('veranda_catalog_cache_generation', (string) microtime(true), false);
         // Fill the public page cache before the next visitor arrives.
