@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Источники уведомлений — SellBuy</title>
+<script src="/static/telegram-web-app.js"></script>
+<link rel="stylesheet" href="/static/ui.css">
+</head>
+<body data-page="notification_sources" data-title="Источники уведомлений">
+<main class="app-main">
+  <h1>Источники уведомлений</h1>
+  <p class="muted" style="margin:8px 0 20px">Два независимых списка. Чаты запросов покупателей сюда автоматически не добавляются.</p>
+  <div class="card" style="margin-bottom:16px">
+    <h2>Новости о товарах</h2>
+    <p class="muted small" style="margin:6px 0 14px">Только выбранные новостные каналы. Кино, реклама и прочие темы отфильтровываются.</p>
+    <div id="news-list">Загрузка…</div>
+  </div>
+  <div class="card" style="margin-bottom:16px">
+    <h2>Предложения продавцов</h2>
+    <p class="muted small" style="margin:6px 0 14px">Только проверенные группы магазинов и поставщиков. Источники цен и чаты запросов не добавляются автоматически.</p>
+    <div id="seller-list">Загрузка…</div>
+  </div>
+  <button class="btn" id="save" type="button" disabled>Сохранить источники уведомлений</button>
+  <p id="status" class="muted small" style="margin-top:10px" role="status"></p>
+</main>
+<script src="/static/app.js"></script>
+<script>
+let sourceConfig;
+const newsList = document.getElementById('news-list');
+const sellerList = document.getElementById('seller-list');
+const statusLine = document.getElementById('status');
+function renderList(target, list, key) {
+  target.replaceChildren();
+  for (const item of list) {
+    const label = document.createElement('label');
+    label.style.cssText = 'display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--border);cursor:pointer';
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.checked = item.enabled;
+    checkbox.dataset.key = key;
+    checkbox.dataset.identity = String(key === 'news_channels' ? item.username : item.id);
+    checkbox.addEventListener('change', () => { item.enabled = checkbox.checked; document.getElementById('save').disabled = false; });
+    const text = document.createElement('span');
+    text.textContent = (item.title || item.username || item.id) + (item.username ? ' · @' + item.username : '');
+    label.append(checkbox, text);
+    target.append(label);
+  }
+}
+async function load() {
+  try {
+    sourceConfig = await SB.api('/api/notification-sources');
+    renderList(newsList, sourceConfig.news_channels, 'news_channels');
+    renderList(sellerList, sourceConfig.seller_groups, 'seller_groups');
+    statusLine.textContent = sourceConfig.news_channels.length + ' новостных канала, ' + sourceConfig.seller_groups.length + ' групп продавцов';
+  } catch (error) {
+    statusLine.textContent = 'Не удалось получить список источников. Проверьте вход владельца.';
+  }
+}
+document.getElementById('save').addEventListener('click', async () => {
+  const button = document.getElementById('save');
+  button.disabled = true;
+  statusLine.textContent = 'Сохраняю…';
+  try {
+    const updates = {
+      seller_groups: sourceConfig.seller_groups.map(({id, enabled}) => ({id, enabled})),
+      news_channels: sourceConfig.news_channels.map(({username, enabled}) => ({username, enabled}))
+    };
+    sourceConfig = await SB.api('/api/notification-sources', {
+      method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(updates)
+    });
+    statusLine.textContent = 'Сохранено. Следующая проверка использует выбранные источники.';
+  } catch (error) {
+    button.disabled = false;
+    statusLine.textContent = 'Не удалось сохранить. Проверьте подключение и попробуйте снова.';
+  }
+});
+load();
+</script>
+</body>
+</html>

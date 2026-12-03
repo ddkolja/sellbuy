@@ -1,0 +1,10 @@
+[Unit]
+Description=Check supplier groups for Veranda post ideas
+
+[Timer]
+OnCalendar=*-*-* 11:30:00 Europe/Moscow
+Persistent=false
+Unit=veranda-product-scout.service
+
+[Install]
+WantedBy=timers.target

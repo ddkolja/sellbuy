@@ -1,0 +1,8 @@
+[Unit]
+Description=Activate Veranda BY primary domain when DNS has propagated
+After=network-online.target nginx.service mariadb.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/veranda-activate-primary-domain

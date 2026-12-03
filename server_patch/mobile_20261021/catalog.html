@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SellBuy — Каталог</title>
+<script src="/static/telegram-web-app.js"></script>
+<link rel="stylesheet" href="/static/ui.css">
+<style>
+  .prod-row { cursor: pointer; }
+  .prod-row:hover td { background: var(--surface-2); }
+  .variants { background: var(--surface-2); }
+  .variants td { padding: 0 !important; }
+  .var-inner { padding: 4px 14px 10px; }
+  .var-line { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px dashed var(--border); font-size: 13px; }
+  .var-line:last-child { border-bottom: none; }
+  .var-price { font-weight: 700; white-space: nowrap; }
+  .buy { color: var(--hint); font-size: 12px; white-space: nowrap; }
+  .var-line { align-items: center; }
+  .offers { display:flex; flex-wrap:wrap; gap:6px; padding:2px 0 6px 12px; }
+  .offer { font-size:11px; color:var(--hint); background:var(--surface); border:1px solid var(--border); border-radius:5px; padding:1px 6px; }
+  .offer.best { color:var(--success); border-color:var(--success); font-weight:600; }
+  .offer i { opacity:.7; font-style:normal; }
+  .stale { color: var(--warn); }
+  .ph-thumb { width:38px;height:38px;object-fit:cover;border-radius:6px;cursor:pointer;vertical-align:middle }
+  .chev { display: inline-block; transition: transform .15s; color: var(--hint); }
+  .open .chev { transform: rotate(90deg); }
+</style>
+</head>
+<body data-page="catalog" data-title="Каталог">
+<main class="app-main">
+
+  <div class="row" style="margin-bottom:16px">
+    <div>
+      <h1>Каталог прайса</h1>
+      <div class="muted small">Как видит клиент: продукт → внутри варианты с ценами</div>
+    </div>
+    <div class="spacer"></div>
+    <button class="btn secondary sm" onclick="load(true)">↻ Пересчитать</button>
+  </div>
+
+  <div class="stat-grid" id="stats">
+    <div class="stat"><div class="stat-label">Продуктов</div><div class="stat-value skeleton" style="height:28px;width:56px"></div></div>
+    <div class="stat"><div class="stat-label">Вариантов (цен)</div><div class="stat-value skeleton" style="height:28px;width:56px"></div></div>
+    <div class="stat"><div class="stat-label">Категорий</div><div class="stat-value skeleton" style="height:28px;width:40px"></div></div>
+    <div class="stat"><div class="stat-label">Спорных</div><div class="stat-value skeleton" style="height:28px;width:40px"></div></div>
+  </div>
+
+  <label class="mobile-section-picker" for="catalog-section-select">
+    <span>Раздел каталога</span>
+    <select id="catalog-section-select" onchange="showTab(this.value)">
+      <option value="catalog">Товары</option>
+      <option value="cats">Категории</option>
+      <option value="dict">Словарь распознавания</option>
+    </select>
+  </label>
+  <div class="tabs">
+    <div class="tab active" data-tab="catalog" onclick="showTab('catalog')">Каталог</div>
+    <div class="tab" data-tab="cats" onclick="showTab('cats')">Категории</div>
+    <div class="tab" data-tab="dict" onclick="showTab('dict')">Словарь распознавания</div>
+  </div>
+
+  <div id="tab-catalog" class="tab-content active">
+    <div class="field" style="margin-bottom:10px">
+      <input type="text" id="search" placeholder="Поиск: iPhone 17 Pro Max, AirPods…" oninput="onSearch()">
+    </div>
+    <div class="row wrap" style="gap:6px;margin-bottom:10px" id="cat-chips"></div>
+    <div class="muted small" id="meta" style="margin-bottom:8px"></div>
+    <div class="table-wrap">
+      <table class="tbl">
+        <thead><tr><th>Продукт</th><th>Категория</th><th>Вар.</th><th>Закупка · поставщик</th><th>Наша цена</th><th>Фото</th></tr></thead>
+        <tbody id="catalog-body"><tr><td colspan="4"><div class="skeleton" style="height:16px"></div></td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div id="tab-cats" class="tab-content">
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-title">Витрина клиента — какие категории видят ВСЕ в боте с ценами</div>
+      <div class="alert info" style="margin-bottom:10px">Ты (админ) видишь в боте все категории всегда. Клиенты — только отмеченные.</div>
+      <div id="client-cats" style="display:flex;flex-wrap:wrap;gap:8px 16px;margin-bottom:12px"></div>
+      <button class="btn" onclick="saveClientCats()">💾 Сохранить витрину</button>
+      <span id="client-cats-status" class="muted" style="margin-left:10px"></span>
+    </div>
+    <div class="card">
+      <div class="card-title">Категории — сколько продуктов и вариантов</div>
+      <div class="table-wrap">
+        <table class="tbl">
+          <thead><tr><th>Категория</th><th>Вариантов</th><th></th></tr></thead>
+          <tbody id="cats-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div id="tab-dict" class="tab-content">
+    <div class="alert info">Справочник распознавания: бренд → продукты → категории.</div>
+    <div class="field" style="margin-bottom:12px">
+      <input type="text" id="dict-search" placeholder="Поиск бренда или продукта…" oninput="renderDict()">
+    </div>
+    <div id="dict-body"><div class="empty-state">Загрузка…</div></div>
+  </div>
+
+  <input type="file" id="photo-input" accept="image/*" style="display:none">
+</main>
+<script src="/static/app.js"></script>
+<script>
+let DATA = null, DICT = null, curCat = "";
+const catalogTabs = ['catalog', 'cats', 'dict'];
+
+function showTab(name) {
+  if (!catalogTabs.includes(name)) return;
+  SB.setTabHash(name);
+  document.getElementById('catalog-section-select').value = name;
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.toggle('active', c.id === 'tab-' + name));
+  if (name === 'dict' && !DICT) loadDict();
+}
+
+async function load(force) {
+  try { DATA = await SB.api('/api/catalog' + (force ? '?force=1' : '')); }
+  catch (e) { return; }
+  document.getElementById('stats').innerHTML = `
+    <div class="stat"><div class="stat-label">Продуктов</div><div class="stat-value">${SB.fmt(DATA.products)}</div></div>
+    <div class="stat"><div class="stat-label">Вариантов (цен)</div><div class="stat-value">${SB.fmt(DATA.total)}</div></div>
+    <div class="stat"><div class="stat-label">Категорий</div><div class="stat-value">${DATA.categories.length}</div></div>
+    <div class="stat"><div class="stat-label">Спорных</div><div class="stat-value" style="color:${DATA.suspicious?'var(--warn)':'var(--text)'}">${SB.fmt(DATA.suspicious)}</div><div class="stat-sub"><a href="parser.html">разобрать →</a></div></div>`;
+
+  // чипы категорий
+  document.getElementById('cat-chips').innerHTML =
+    `<button class="btn sm ${curCat===''?'':'secondary'}" onclick="pickCat('')">Все</button>` +
+    DATA.categories.map(c =>
+      `<button class="btn sm ${curCat===c.name?'':'secondary'}" onclick="pickCat('${SB.esc(c.name)}')">${SB.esc(c.name)}</button>`
+    ).join('');
+
+  // категории таблица
+  document.getElementById('cats-body').innerHTML = DATA.categories.map(c => `
+    <tr><td><b>${SB.esc(c.name)}</b></td><td>${SB.fmt(c.count)}</td>
+    <td><a class="small" href="#" onclick="pickCat('${SB.esc(c.name)}');return false">показать →</a></td></tr>`).join('');
+
+  await loadPhotos();
+  renderCatalog(DATA.catalog, DATA.matched);
+  loadClientCats();
+}
+
+let CLIENT_CATS = null;
+async function loadClientCats() {
+  if (CLIENT_CATS !== null) return renderClientCats();
+  try { CLIENT_CATS = (await SB.api('/api/client-categories')).categories || []; }
+  catch (e) { CLIENT_CATS = []; }
+  renderClientCats();
+}
+
+function renderClientCats() {
+  const all = DATA.categories.map(c => c.name);
+  // отмеченные, которых нет в каталоге сейчас, тоже показываем (не теряем выбор)
+  CLIENT_CATS.forEach(c => { if (!all.includes(c)) all.push(c); });
+  document.getElementById('client-cats').innerHTML = all.map(c => `
+    <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
+      <input type="checkbox" class="cc-box" value="${SB.esc(c)}" ${CLIENT_CATS.includes(c) ? 'checked' : ''}>
+      ${SB.esc(c)}
+    </label>`).join('');
+}
+
+async function saveClientCats() {
+  const cats = [...document.querySelectorAll('.cc-box:checked')].map(b => b.value);
+  const st = document.getElementById('client-cats-status');
+  if (!cats.length) { st.textContent = 'нужна хотя бы одна категория'; return; }
+  try {
+    await SB.api('/api/client-categories', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ categories: cats }) });
+    CLIENT_CATS = cats;
+    st.textContent = 'сохранено ✓ (бот подхватит в течение ~5 минут)';
+  } catch (e) { st.textContent = 'ошибка сохранения'; }
+}
+
+
+// Вариант → {цвет, характеристика}: память и SIM — характеристики, остальное цвет
+function splitVariant(position, fullName) {
+  let tail = fullName || '';
+  if (position && tail.toLowerCase().startsWith(position.toLowerCase())) tail = tail.slice(position.length);
+  tail = tail.replace(/^[\s·\-—,]+/, '').trim();
+  if (tail.includes('/')) {
+    const [h, ...r] = tail.split('/');
+    return { color: h.replace(/[·\s]+$/, '').trim(), spec: r.join('/').replace(/^[·\s]+/, '').trim() };
+  }
+  const specs = [];
+  const mMem = tail.match(/\b\d+\/\d+\s*[GT]B\b|\b\d+\s*[GT]B\b/i);
+  if (mMem) { specs.push(mMem[0].replace(/\s/g, '')); tail = tail.replace(mMem[0], ' '); }
+  const mSim = tail.match(/\b(e[- ]?SIM|Dual\s*SIM|Nano[- ]?SIM|SIM)\b/i);
+  if (mSim) { specs.push(/e/i.test(mSim[0][0]) ? 'eSIM' : 'SIM'); tail = tail.replace(mSim[0], ' '); }
+  tail = tail.replace(/\s+/g, ' ').replace(/^[·\s\-—,]+|[·\s\-—,]+$/g, '').trim();
+  if (specs.length) return { color: tail, spec: specs.join(' · ') };
+  if (tail.includes('·')) { const [h, ...r] = tail.split('·'); return { color: h.trim(), spec: r.join('·').trim() }; }
+  return { color: tail, spec: '' };
+}
+
+function renderCatalog(prods, matched) {
+  CUR_PRODS = prods;
+  document.getElementById('meta').textContent =
+    `Показано ${prods.length}${matched>prods.length?' из '+SB.fmt(matched):''} продуктов`;
+  document.getElementById('catalog-body').innerHTML = prods.map((p, i) => {
+    const price = p.price_min === p.price_max ? SB.fmt(p.price_min)+'₽'
+                : SB.fmt(p.price_min)+'–'+SB.fmt(p.price_max)+'₽';
+    const groups = {};
+    p.variants.forEach(v => {
+      const g = splitVariant(p.product, v.full_name);
+      (groups[g.color] = groups[g.color] || []).push({
+        spec: g.spec, price: v.our_price, buy: v.supplier_price,
+        sup: v.supplier, age: v.price_age, offers: v.offers });
+    });
+    const vars = Object.keys(groups).sort().map(color => {
+      const ph = PHOTOS[p.brand + '|' + p.product + '|' + color];
+      const btn = ph
+        ? `<img src="${ph}" class="ph-thumb" style="width:26px;height:26px" onclick="event.stopPropagation();pickPhoto(${i},'${SB.esc(color)}')" title="Заменить фото цвета">`
+        : `<button class="btn sm secondary" style="padding:1px 6px" onclick="event.stopPropagation();pickPhoto(${i},'${SB.esc(color)}')" title="Фото для цвета">📷</button>`;
+      const lines = groups[color].map(x => {
+        const off = (x.offers || []).map(o =>
+          `<span class="offer${o.price === x.buy ? ' best' : ''}">${SB.esc(o.supplier || '—')} ${SB.fmt(o.price)}₽${o.age ? ' <i>'+o.age+'д</i>' : ''}</span>`
+        ).join('');
+        return `<div class="var-line">
+            <span>${SB.esc(x.spec || '—')}</span>
+            <span class="buy" title="закупка у ${SB.esc(x.sup || '?')}">${SB.fmt(x.buy)}₽ · ${SB.esc(x.sup || '?')}</span>
+            <span class="var-price">${SB.fmt(x.price)}₽</span>
+          </div>${off ? '<div class="offers">'+off+'</div>' : ''}`;
+      }).join('');
+      return `<div style="margin:8px 0 2px"><b>${SB.esc(color || '—')}</b> ${btn}</div>${lines}`;
+    }).join('');
+    // лучшая закупка по карточке и кто её дал
+    const cheapest = p.variants.reduce((a, v) => (!a || (v.supplier_price || 9e9) < (a.supplier_price || 9e9)) ? v : a, null);
+    const bestBuy = cheapest && cheapest.supplier_price
+      ? SB.fmt(cheapest.supplier_price) + '₽ · <b>' + SB.esc(cheapest.supplier || '?') + '</b>'
+        + (cheapest.price_age ? ' <span class="stale">' + cheapest.price_age + 'д</span>' : '')
+      : '—';
+    const key = p.brand + '|' + p.product + '|';
+    const url = PHOTOS[key];
+    const thumb = url
+      ? `<img src="${url}" class="ph-thumb" onclick="event.stopPropagation();pickPhoto(${i})" title="Заменить фото">`
+      : `<button class="btn sm secondary" onclick="event.stopPropagation();pickPhoto(${i})" title="Добавить фото">📷</button>`;
+    const del = url
+      ? `<button class="btn sm secondary" onclick="event.stopPropagation();dropPhoto(${i})" title="Удалить фото">✕</button>` : '';
+    return `<tr class="prod-row" onclick="toggle(${i})" id="pr-${i}">
+        <td><span class="chev">▶</span> <b>${SB.esc(p.product)}</b></td>
+        <td><span class="badge neutral">${SB.esc(p.category)}</span></td>
+        <td>${p.variant_count}</td>
+        <td class="buy">${bestBuy}</td>
+        <td><b>${price}</b></td>
+        <td style="white-space:nowrap" id="ph-${i}">${thumb} ${del}</td>
+      </tr>
+      <tr class="variants hidden" id="vr-${i}"><td colspan="6"><div class="var-inner">${vars}</div></td></tr>`;
+  }).join('') || '<tr><td colspan="6" class="muted">Ничего не найдено</td></tr>';
+}
+
+// ── Фото позиций ────────────────────────────────────────────
+let PHOTOS = {}, CUR_PRODS = [];
+
+async function loadPhotos() {
+  try { PHOTOS = await SB.api('/api/product-photos'); } catch (e) { PHOTOS = {}; }
+}
+
+function pickPhoto(i, color) {
+  color = color || '';
+  const p = CUR_PRODS[i];
+  const inp = document.getElementById('photo-input');
+  inp.onchange = async () => {
+    const f = inp.files[0];
+    if (!f) return;
+    const fd = new FormData();
+    fd.append('file', f);
+    fd.append('brand', p.brand);
+    fd.append('position', p.product);
+    fd.append('category', p.category);
+    fd.append('color', color);
+    const cell = document.getElementById('ph-' + i);
+    if (cell) cell.textContent = '⏳';
+    try {
+      const r = await SB.api('/api/product-photo', { method: 'POST', body: fd });
+      PHOTOS[p.brand + '|' + p.product + '|' + color] = r.url + '?t=' + Date.now();
+      renderCatalog(CUR_PRODS, CUR_PRODS.length);
+      SB.toast('Фото сохранено');
+    } catch (e) { SB.toast('Ошибка загрузки', 'error'); }
+    inp.value = '';
+  };
+  inp.click();
+}
+
+async function dropPhoto(i, color) {
+  color = color || '';
+  const p = CUR_PRODS[i];
+  try {
+    await SB.api('/api/product-photo?brand=' + encodeURIComponent(p.brand) +
+                 '&position=' + encodeURIComponent(p.product) +
+                 '&color=' + encodeURIComponent(color), { method: 'DELETE' });
+    delete PHOTOS[p.brand + '|' + p.product + '|' + color];
+    renderCatalog(CUR_PRODS, CUR_PRODS.length);
+    SB.toast('Фото удалено');
+  } catch (e) { SB.toast('Не удалось удалить', 'error'); }
+}
+
+function toggle(i) {
+  document.getElementById('pr-'+i).classList.toggle('open');
+  document.getElementById('vr-'+i).classList.toggle('hidden');
+}
+
+let st = null;
+function onSearch() {
+  clearTimeout(st);
+  st = setTimeout(async () => {
+    const q = document.getElementById('search').value.trim();
+    const url = '/api/catalog?q=' + encodeURIComponent(q) + (curCat ? '&category=' + encodeURIComponent(curCat) : '');
+    const r = await SB.api(url);
+    renderCatalog(r.catalog, r.matched);
+  }, 300);
+}
+
+function pickCat(cat) {
+  curCat = cat;
+  showTab('catalog');
+  document.querySelectorAll('#cat-chips .btn').forEach(b => {});
+  load();
+  const q = document.getElementById('search').value.trim();
+  const url = '/api/catalog?' + (q ? 'q=' + encodeURIComponent(q) + '&' : '') + (cat ? 'category=' + encodeURIComponent(cat) : '');
+  SB.api(url).then(r => renderCatalog(r.catalog, r.matched));
+}
+
+async function loadDict() {
+  try { DICT = (await SB.api('/api/dict')).brands || []; renderDict(); }
+  catch (e) { document.getElementById('dict-body').innerHTML = '<div class="empty-state">Ошибка</div>'; }
+}
+function renderDict() {
+  if (!DICT) return;
+  const q = document.getElementById('dict-search').value.trim().toLowerCase();
+  let list = DICT;
+  if (q) list = DICT.map(b => ({...b, products: b.products.filter(p => p.name.toLowerCase().includes(q) || b.brand.toLowerCase().includes(q))}))
+                    .filter(b => b.brand.toLowerCase().includes(q) || b.products.length);
+  document.getElementById('dict-body').innerHTML = list.map(b => `
+    <div class="card">
+      <div class="card-title" style="text-transform:none;font-size:14px;color:var(--text)">
+        ${SB.esc(b.brand)} <span class="muted" style="font-weight:400">· ${b.product_count} товаров · ${b.categories.map(SB.esc).join(', ')}</span>
+      </div>
+      <div class="table-wrap"><table class="tbl"><thead><tr><th>Продукт</th><th>Категория</th></tr></thead>
+      <tbody>${b.products.map(p => `<tr><td>${SB.esc(p.name)}</td><td><span class="badge neutral">${SB.esc(p.category||'—')}</span></td></tr>`).join('')}</tbody>
+      </table></div>
+    </div>`).join('') || '<div class="empty-state">Ничего не найдено</div>';
+}
+
+window.addEventListener('hashchange', () => showTab(SB.tabFromHash(catalogTabs, 'catalog')));
+showTab(SB.tabFromHash(catalogTabs, 'catalog'));
+load();
+</script>
+</body>
+</html>

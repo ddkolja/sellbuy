@@ -1,0 +1,779 @@
+[
+  {
+    "product_uid": "712507166512",
+    "variant_index_before": 0,
+    "old_sku": "VBPHAP15P256BK",
+    "new_sku": "VB-IP17PM-256GB-SLV-SE",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "712507166512",
+    "variant_index_before": 1,
+    "old_sku": "SKU0001-2",
+    "new_sku": "VB-IP17PM-256GB-CORG-SE",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "712507166512",
+    "variant_index_before": 2,
+    "old_sku": "SKU0001-3",
+    "new_sku": "VB-IP17PM-256GB-DBLU-SE",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "712507166512",
+    "variant_index_before": 3,
+    "old_sku": "SKU0001-4",
+    "new_sku": "VB-IP17PM-512GB-SLV-SE",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "712507166512",
+    "variant_index_before": 4,
+    "old_sku": "SKU0001-5",
+    "new_sku": "VB-IP17PM-512GB-DBLU-SE",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "712507166512",
+    "variant_index_before": 5,
+    "old_sku": "SKU0001-6",
+    "new_sku": "VB-IP17PM-512GB-CORG-SE",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "712507166512",
+    "variant_index_before": 6,
+    "old_sku": "SKU0001-7",
+    "new_sku": "VB-IP17PM-1TB-SLV-SE",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "712507166512",
+    "variant_index_before": 7,
+    "old_sku": "SKU0001-8",
+    "new_sku": "VB-IP17PM-1TB-DBLU-SE",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "712507166512",
+    "variant_index_before": 8,
+    "old_sku": "SKU0001-9",
+    "new_sku": "VB-IP17PM-1TB-CORG-SE",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "712507166512",
+    "variant_index_before": 9,
+    "old_sku": "SKU0001-10",
+    "new_sku": "VB-IP17PM-2TB-SLV-SE",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "712507166512",
+    "variant_index_before": 10,
+    "old_sku": "SKU0001-10-11",
+    "new_sku": "VB-IP17PM-2TB-DBLU-SE",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "712507166512",
+    "variant_index_before": 11,
+    "old_sku": "SKU0001-10-12",
+    "new_sku": "VB-IP17PM-2TB-CORG-SE",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "712507166512",
+    "variant_index_before": 12,
+    "old_sku": "SKU0001-10-13",
+    "new_sku": "VB-IP17PM-256GB-SLV-ES",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "712507166512",
+    "variant_index_before": 13,
+    "old_sku": "SKU0001-10-14",
+    "new_sku": "VB-IP17PM-256GB-DBLU-ES",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "712507166512",
+    "variant_index_before": 14,
+    "old_sku": "SKU0001-10-15",
+    "new_sku": "VB-IP17PM-256GB-CORG-ES",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "712507166512",
+    "variant_index_before": 15,
+    "old_sku": "SKU0001-10-16",
+    "new_sku": "VB-IP17PM-512GB-SLV-ES",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "712507166512",
+    "variant_index_before": 16,
+    "old_sku": "SKU0001-10-17",
+    "new_sku": "VB-IP17PM-512GB-DBLU-ES",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "712507166512",
+    "variant_index_before": 17,
+    "old_sku": "SKU0001-10-18",
+    "new_sku": "VB-IP17PM-512GB-CORG-ES",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "712507166512",
+    "variant_index_before": 18,
+    "old_sku": "SKU0001-10-19",
+    "new_sku": "VB-IP17PM-1TB-SLV-ES",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "712507166512",
+    "variant_index_before": 19,
+    "old_sku": "SKU0001-10-110",
+    "new_sku": "VB-IP17PM-1TB-DBLU-ES",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "712507166512",
+    "variant_index_before": 20,
+    "old_sku": "SKU0001-10-110-21",
+    "new_sku": "VB-IP17PM-1TB-CORG-ES",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "712507166512",
+    "variant_index_before": 21,
+    "old_sku": "SKU0001-10-110-22",
+    "new_sku": "VB-IP17PM-2TB-SLV-ES",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "712507166512",
+    "variant_index_before": 22,
+    "old_sku": "SKU0001-10-110-23",
+    "new_sku": "VB-IP17PM-2TB-DBLU-ES",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "712507166512",
+    "variant_index_before": 23,
+    "old_sku": "SKU0001-10-110-24",
+    "new_sku": "VB-IP17PM-2TB-CORG-ES",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "182708573992",
+    "variant_index_before": 0,
+    "old_sku": "SKU0003",
+    "new_sku": "VB-IP17P-256GB-SLV-SE",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "182708573992",
+    "variant_index_before": 1,
+    "old_sku": "SKU0004",
+    "new_sku": "VB-IP17P-256GB-CORG-SE",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "182708573992",
+    "variant_index_before": 2,
+    "old_sku": "SKU0005",
+    "new_sku": "VB-IP17P-256GB-DBLU-SE",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "901632530762",
+    "variant_index_before": 0,
+    "old_sku": "",
+    "new_sku": "VB-IP17-256GB-BLK-SE",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "901632530762",
+    "variant_index_before": 1,
+    "old_sku": "",
+    "new_sku": "VB-IP17-256GB-WHT-SE",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "901632530762",
+    "variant_index_before": 2,
+    "old_sku": "",
+    "new_sku": "VB-IP17-256GB-MBLU-SE",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "901632530762",
+    "variant_index_before": 3,
+    "old_sku": "",
+    "new_sku": "VB-IP17-256GB-SAGE-SE",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "901632530762",
+    "variant_index_before": 4,
+    "old_sku": "",
+    "new_sku": "VB-IP17-256GB-LAV-SE",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "683176530742",
+    "variant_index_before": 0,
+    "old_sku": "",
+    "new_sku": "VB-IPAIR-256GB-CWHT-ES",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "683176530742",
+    "variant_index_before": 1,
+    "old_sku": "",
+    "new_sku": "VB-IPAIR-256GB-SBLK-ES",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "683176530742",
+    "variant_index_before": 2,
+    "old_sku": "",
+    "new_sku": "VB-IPAIR-256GB-IBLU-ES",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "683176530742",
+    "variant_index_before": 3,
+    "old_sku": "",
+    "new_sku": "VB-IPAIR-256GB-LGLD-ES",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "434254988702",
+    "variant_index_before": 0,
+    "old_sku": "",
+    "new_sku": "VB-IP16-128GB-BLK-SE",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "434254988702",
+    "variant_index_before": 1,
+    "old_sku": "",
+    "new_sku": "VB-IP16-128GB-WHT-SE",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "434254988702",
+    "variant_index_before": 2,
+    "old_sku": "",
+    "new_sku": "VB-IP16-128GB-PNK-SE",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "434254988702",
+    "variant_index_before": 3,
+    "old_sku": "",
+    "new_sku": "VB-IP16-128GB-TEAL-SE",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "434254988702",
+    "variant_index_before": 4,
+    "old_sku": "",
+    "new_sku": "VB-IP16-128GB-ULTR-SE",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "448499439692",
+    "variant_index_before": 0,
+    "old_sku": "",
+    "new_sku": "VB-IP16PLUS-128GB-BLK-SE",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "448499439692",
+    "variant_index_before": 1,
+    "old_sku": "",
+    "new_sku": "VB-IP16PLUS-128GB-WHT-SE",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "448499439692",
+    "variant_index_before": 2,
+    "old_sku": "",
+    "new_sku": "VB-IP16PLUS-128GB-PNK-SE",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "448499439692",
+    "variant_index_before": 3,
+    "old_sku": "",
+    "new_sku": "VB-IP16PLUS-128GB-TEAL-SE",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "448499439692",
+    "variant_index_before": 4,
+    "old_sku": "",
+    "new_sku": "VB-IP16PLUS-128GB-ULTR-SE",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "512635467942",
+    "variant_index_before": 0,
+    "old_sku": "",
+    "new_sku": "VB-IP16P-128GB-BTI-SE",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "512635467942",
+    "variant_index_before": 1,
+    "old_sku": "",
+    "new_sku": "VB-IP16P-128GB-WTI-SE",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "512635467942",
+    "variant_index_before": 2,
+    "old_sku": "",
+    "new_sku": "VB-IP16P-128GB-NTI-SE",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "512635467942",
+    "variant_index_before": 3,
+    "old_sku": "",
+    "new_sku": "VB-IP16P-128GB-DTI-SE",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "125463305532",
+    "variant_index_before": 0,
+    "old_sku": "",
+    "new_sku": "VB-IP16PM-256GB-BTI-SE",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "125463305532",
+    "variant_index_before": 1,
+    "old_sku": "",
+    "new_sku": "VB-IP16PM-256GB-WTI-SE",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "125463305532",
+    "variant_index_before": 2,
+    "old_sku": "",
+    "new_sku": "VB-IP16PM-256GB-NTI-SE",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "125463305532",
+    "variant_index_before": 3,
+    "old_sku": "",
+    "new_sku": "VB-IP16PM-256GB-DTI-SE",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "527954853022",
+    "variant_index_before": 0,
+    "old_sku": "",
+    "new_sku": "VB-IP16E-128GB-BLK-SE",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "527954853022",
+    "variant_index_before": 1,
+    "old_sku": "",
+    "new_sku": "VB-IP16E-128GB-WHT-SE",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "527954853022",
+    "variant_index_before": 2,
+    "old_sku": "",
+    "new_sku": "VB-IP16E-256GB-BLK-SE",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "527954853022",
+    "variant_index_before": 3,
+    "old_sku": "",
+    "new_sku": "VB-IP16E-256GB-WHT-SE",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "527954853022",
+    "variant_index_before": 4,
+    "old_sku": "",
+    "new_sku": "VB-IP16E-512GB-BLK-SE",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "527954853022",
+    "variant_index_before": 5,
+    "old_sku": "",
+    "new_sku": "VB-IP16E-512GB-WHT-SE",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "850836329152",
+    "variant_index_before": 0,
+    "old_sku": "",
+    "new_sku": "VB-APMAX24-USBC-MID",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "850836329152",
+    "variant_index_before": 1,
+    "old_sku": "",
+    "new_sku": "VB-APMAX24-USBC-BLU",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "850836329152",
+    "variant_index_before": 2,
+    "old_sku": "",
+    "new_sku": "VB-APMAX24-USBC-PUR",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "850836329152",
+    "variant_index_before": 3,
+    "old_sku": "",
+    "new_sku": "VB-APMAX24-USBC-STAR",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "850836329152",
+    "variant_index_before": 4,
+    "old_sku": "",
+    "new_sku": "VB-APMAX24-USBC-ORG",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "483301371862",
+    "variant_index_before": null,
+    "old_sku": "",
+    "new_sku": "VB-APPRO3",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "468893600252",
+    "variant_index_before": null,
+    "old_sku": "",
+    "new_sku": "VB-AP4",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "937366376502",
+    "variant_index_before": null,
+    "old_sku": "",
+    "new_sku": "VB-APPRO2-USBC",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "529455482412",
+    "variant_index_before": null,
+    "old_sku": "",
+    "new_sku": "VB-AW-S10",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "293211969362",
+    "variant_index_before": null,
+    "old_sku": "",
+    "new_sku": "VB-AW-S11",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "579722390922",
+    "variant_index_before": null,
+    "old_sku": "",
+    "new_sku": "VB-AW-SE2",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "538068686122",
+    "variant_index_before": null,
+    "old_sku": "",
+    "new_sku": "VB-AW-SE3",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "656408817922",
+    "variant_index_before": null,
+    "old_sku": "",
+    "new_sku": "VB-SGW8",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "784169001652",
+    "variant_index_before": null,
+    "old_sku": "",
+    "new_sku": "VB-SGW8C",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "702126761842",
+    "variant_index_before": null,
+    "old_sku": "",
+    "new_sku": "VB-SGWULTRA",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "978655691492",
+    "variant_index_before": null,
+    "old_sku": "",
+    "new_sku": "VB-SL-FHP",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "657162432722",
+    "variant_index_before": null,
+    "old_sku": "",
+    "new_sku": "VB-SL-HPKIT",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "816733023792",
+    "variant_index_before": null,
+    "old_sku": "",
+    "new_sku": "VB-SL-V3",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "334545063152",
+    "variant_index_before": null,
+    "old_sku": "",
+    "new_sku": "VB-SL-V5MINI",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "876306822602",
+    "variant_index_before": null,
+    "old_sku": "",
+    "new_sku": "VB-PLAUD-NOTE",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "140666733642",
+    "variant_index_before": null,
+    "old_sku": "",
+    "new_sku": "VB-PLAUD-NOTEPIN",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "770275279562",
+    "variant_index_before": null,
+    "old_sku": "",
+    "new_sku": "VB-APENCIL2",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "391677283462",
+    "variant_index_before": null,
+    "old_sku": "",
+    "new_sku": "VB-APENCILPRO",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "713634777442",
+    "variant_index_before": null,
+    "old_sku": "",
+    "new_sku": "VB-DYSON-PH05",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "620936992022",
+    "variant_index_before": null,
+    "old_sku": "",
+    "new_sku": "VB-SGS25U",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "678557356222",
+    "variant_index_before": null,
+    "old_sku": "",
+    "new_sku": "VB-YA-MAX-ZB",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "829945771052",
+    "variant_index_before": null,
+    "old_sku": "",
+    "new_sku": "VB-VK-NEO",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "501389696142",
+    "variant_index_before": null,
+    "old_sku": "",
+    "new_sku": "VB-YA-ST2",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "458677296142",
+    "variant_index_before": null,
+    "old_sku": "",
+    "new_sku": "VB-YA-DUO",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "194102353512",
+    "variant_index_before": null,
+    "old_sku": "",
+    "new_sku": "VB-YA-LIGHT2",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "968397535852",
+    "variant_index_before": null,
+    "old_sku": "",
+    "new_sku": "VB-YA-LIGHT",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "426218214332",
+    "variant_index_before": null,
+    "old_sku": "",
+    "new_sku": "VB-YA-MIDI",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "603247728862",
+    "variant_index_before": null,
+    "old_sku": "",
+    "new_sku": "VB-YA-MINI2-CLOCK",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "237339710852",
+    "variant_index_before": null,
+    "old_sku": "",
+    "new_sku": "VB-YA-MINI2",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "311651410822",
+    "variant_index_before": null,
+    "old_sku": "",
+    "new_sku": "VB-YA-MINI3-CLOCK",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "996789891822",
+    "variant_index_before": null,
+    "old_sku": "",
+    "new_sku": "VB-YA-MINI3PRO",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "475781260422",
+    "variant_index_before": null,
+    "old_sku": "",
+    "new_sku": "VB-YA-STREET",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "644921990262",
+    "variant_index_before": null,
+    "old_sku": "",
+    "new_sku": "VB-IPAD11-2025",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "544182970212",
+    "variant_index_before": null,
+    "old_sku": "",
+    "new_sku": "VB-IPADAIR11-M3",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "909587298222",
+    "variant_index_before": null,
+    "old_sku": "",
+    "new_sku": "VB-YA-AMBI-LAMP",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "470626917902",
+    "variant_index_before": null,
+    "old_sku": "",
+    "new_sku": "VB-YA-HUB",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "436027967642",
+    "variant_index_before": null,
+    "old_sku": "",
+    "new_sku": "VB-YA-IPCAM",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "270703852792",
+    "variant_index_before": null,
+    "old_sku": "",
+    "new_sku": "VB-DJI-POCKET3-CC",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "133484054442",
+    "variant_index_before": null,
+    "old_sku": "",
+    "new_sku": "VB-DJI-MAVIC3-BAT",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "362624812322",
+    "variant_index_before": null,
+    "old_sku": "",
+    "new_sku": "VB-DJI-MAVIC3-BATKIT",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "902518041162",
+    "variant_index_before": null,
+    "old_sku": "",
+    "new_sku": "VB-DJI-MAVIC3T-PROP",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "300115042892",
+    "variant_index_before": null,
+    "old_sku": "",
+    "new_sku": "VB-AMOUSE3",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "395358878392",
+    "variant_index_before": null,
+    "old_sku": "",
+    "new_sku": "VB-WHOOP-MG-LIFE",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "193308314512",
+    "variant_index_before": null,
+    "old_sku": "",
+    "new_sku": "VB-WHOOP-PEAK",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "720916601402",
+    "variant_index_before": null,
+    "old_sku": "",
+    "new_sku": "VB-SGBUDS3PRO",
+    "status": "verified_saved"
+  },
+  {
+    "product_uid": "958462506053",
+    "variant_index_before": null,
+    "old_sku": "",
+    "new_sku": "VB-MBA15-M4",
+    "status": "verified_saved"
+  }
+]

@@ -1,0 +1,401 @@
+[
+  {
+    "full_name": "iPhone 18 Pro 256GB",
+    "flags": "",
+    "supplier_price": 105500,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:52:11+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro Max 256GB",
+    "flags": "",
+    "supplier_price": 114200,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:52:11+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro 256GB Silver eSIM",
+    "flags": "US",
+    "supplier_price": 153000,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro 256GB Glacier eSIM",
+    "flags": "US",
+    "supplier_price": 156000,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro 256GB Burgundy eSIM",
+    "flags": "US",
+    "supplier_price": 158000,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro 256GB Silver eSIM",
+    "flags": "KR",
+    "supplier_price": 159200,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro 256GB Glacier SIM",
+    "flags": "KR",
+    "supplier_price": 161000,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro 256GB Silver SIM",
+    "flags": "KR",
+    "supplier_price": 161000,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro 256GB Black SIM",
+    "flags": "KR",
+    "supplier_price": 162000,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro 256GB Black eSIM",
+    "flags": "KR",
+    "supplier_price": 162200,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro 256GB Burgundy eSIM",
+    "flags": "KR",
+    "supplier_price": 165900,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro Max 256GB Silver eSIM",
+    "flags": "US",
+    "supplier_price": 177000,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro Max 256GB Glacier eSIM",
+    "flags": "US",
+    "supplier_price": 178000,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro 512GB Silver eSIM",
+    "flags": "AE",
+    "supplier_price": 180000,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro Max 256GB Glacier eSIM",
+    "flags": "AE",
+    "supplier_price": 180000,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro Max 256GB Black eSIM",
+    "flags": "US",
+    "supplier_price": 181000,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro Max 256GB Glacier eSIM",
+    "flags": "HK",
+    "supplier_price": 182000,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro Max 256GB Silver SIM",
+    "flags": "KR",
+    "supplier_price": 182000,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro 512GB Black eSIM",
+    "flags": "US",
+    "supplier_price": 184000,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro 512GB Glacier eSIM",
+    "flags": "US",
+    "supplier_price": 184000,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro 512GB Silver eSIM",
+    "flags": "US",
+    "supplier_price": 184000,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro 512GB Silver SIM",
+    "flags": "KR",
+    "supplier_price": 184000,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro Max 256GB Black SIM",
+    "flags": "KR",
+    "supplier_price": 184000,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro 512GB Silver eSIM",
+    "flags": "KR",
+    "supplier_price": 184500,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro Max 256GB Glacier SIM",
+    "flags": "KR",
+    "supplier_price": 185000,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro 512GB Black SIM",
+    "flags": "KR",
+    "supplier_price": 186000,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro 512GB Glacier SIM",
+    "flags": "KR",
+    "supplier_price": 186000,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro 512GB Black eSIM",
+    "flags": "KR",
+    "supplier_price": 186200,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro 512GB Burgundy eSIM",
+    "flags": "KR",
+    "supplier_price": 187000,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro Max 512GB Glacier eSIM",
+    "flags": "US",
+    "supplier_price": 188000,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro Max 512GB Silver eSIM",
+    "flags": "US",
+    "supplier_price": 188000,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro Max 512GB Black eSIM",
+    "flags": "US",
+    "supplier_price": 189000,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro 512GB Burgundy SIM",
+    "flags": "KR",
+    "supplier_price": 190000,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro Max 512GB Glacier eSIM",
+    "flags": "HK",
+    "supplier_price": 191500,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro Max 512GB Silver eSIM",
+    "flags": "EU",
+    "supplier_price": 193200,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro Max 512GB Glacier SIM",
+    "flags": "KR",
+    "supplier_price": 194000,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro Max 512GB Silver SIM",
+    "flags": "KR",
+    "supplier_price": 196000,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro Max 512GB Black SIM",
+    "flags": "KR",
+    "supplier_price": 197000,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro Max 512GB Burgundy eSIM",
+    "flags": "US",
+    "supplier_price": 207000,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro 1TB Black eSIM",
+    "flags": "US",
+    "supplier_price": 215000,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro 1TB Glacier eSIM",
+    "flags": "US",
+    "supplier_price": 215000,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro 1TB Silver eSIM",
+    "flags": "US",
+    "supplier_price": 215000,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro Max 1TB Black eSIM",
+    "flags": "US",
+    "supplier_price": 222000,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro Max 1TB Glacier eSIM",
+    "flags": "US",
+    "supplier_price": 222000,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro Max 1TB Silver eSIM",
+    "flags": "US",
+    "supplier_price": 227000,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro 1TB Black eSIM",
+    "flags": "AE",
+    "supplier_price": 230000,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro Max 1TB Silver eSIM",
+    "flags": "AE",
+    "supplier_price": 240000,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro Max 1TB Burgundy eSIM",
+    "flags": "US",
+    "supplier_price": 249000,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro Max 1TB Black eSIM",
+    "flags": "HK",
+    "supplier_price": 250000,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro 2TB Burgundy eSIM",
+    "flags": "US",
+    "supplier_price": 292000,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro Max 2TB Burgundy eSIM",
+    "flags": "US",
+    "supplier_price": 302000,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro Max 2TB Black eSIM",
+    "flags": "US",
+    "supplier_price": 307000,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro Max 2TB Black eSIM",
+    "flags": "HK",
+    "supplier_price": 320000,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro 2TB Black eSIM",
+    "flags": "AE",
+    "supplier_price": 330000,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro 2TB Burgundy eSIM",
+    "flags": "AE",
+    "supplier_price": 330000,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro 2TB Burgundy eSIM",
+    "flags": "HK",
+    "supplier_price": 330000,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  },
+  {
+    "full_name": "iPhone 18 Pro 2TB Silver eSIM",
+    "flags": "AE",
+    "supplier_price": 330000,
+    "supplier": "Горбушка Чат",
+    "updated_at": "2026-09-25T14:01:22+00:00"
+  }
+]

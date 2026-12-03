@@ -1,0 +1,12 @@
+[Unit]
+Description=Veranda supplier-group post ideas via Avitka
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+WorkingDirectory=/opt/veranda-product-scout
+ExecStart=/root/sellbuybot/venv/bin/python /opt/veranda-product-scout/scout.py
+TimeoutStartSec=15min
+
