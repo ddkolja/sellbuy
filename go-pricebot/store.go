@@ -43,16 +43,16 @@ type Variant struct {
 
 type Catalog struct {
 	Categories  []Category
-	Models      []Model            // «дорогое выше»: сортировка по MaxPrice убыв.
+	Models      []Model             // «дорогое выше»: сортировка по MaxPrice убыв.
 	Variants    map[int64][]Variant // model_id → позиции, цена убыв.
 	VariantByID map[int64]Variant
 }
 
 type Store struct {
-	pool        *pgxpool.Pool
-	salesReady  bool // есть ли sales.customers/sales.orders
-	retailCol   string
-	variantCol  string
+	pool       *pgxpool.Pool
+	salesReady bool // есть ли sales.customers/sales.orders
+	retailCol  string
+	variantCol string
 
 	mu      sync.Mutex
 	loaded  time.Time
@@ -165,29 +165,7 @@ func (s *Store) loadCatalog(ctx context.Context) (*Catalog, error) {
 
 	// позиции с ценами; цена 0/NULL → позиции в списки не попадают,
 	// но карточка по id всё равно доступна с «уточняйте»
-	priceSelect := ""
-	if s.retailCol != "" {
-		priceSelect = fmt.Sprintf(`
-			LEFT JOIN catalog.current_offers o ON o.%s = v.id
-			    AND COALESCE(o.%s, 0) > 0`, s.variantCol, s.retailCol)
-	}
-	q := `
-		SELECT v.id, v.model_id, v.display_name,
-		       COALESCE(o.` + s.retailCol + `, 0) AS price,
-		       m.category_id, m.brand, m.name
-		FROM catalog.variants v
-		JOIN catalog.models m ON m.id = v.model_id AND m.status = 'active'
-		WHERE v.status = 'active'` + priceSelect + `
-		ORDER BY v.display_name`
-	if s.retailCol == "" {
-		q = `
-		SELECT v.id, v.model_id, v.display_name, 0,
-		       m.category_id, m.brand, m.name
-		FROM catalog.variants v
-		JOIN catalog.models m ON m.id = v.model_id AND m.status = 'active'
-		WHERE v.status = 'active'
-		ORDER BY v.display_name`
-	}
+	q := catalogVariantsQuery(s.variantCol, s.retailCol)
 	rows, err = s.pool.Query(ctx, q)
 	if err != nil {
 		return nil, fmt.Errorf("variants: %w", err)
@@ -238,6 +216,25 @@ func (s *Store) loadCatalog(ctx context.Context) (*Catalog, error) {
 		return c.Models[i].Name < c.Models[j].Name
 	})
 	return c, nil
+}
+
+func catalogVariantsQuery(variantCol, retailCol string) string {
+	if variantCol == "" || retailCol == "" {
+		return `SELECT v.id, v.model_id, v.display_name, 0,
+			m.category_id, m.brand, m.name
+			FROM catalog.variants v
+			JOIN catalog.models m ON m.id = v.model_id AND m.status = 'active'
+			WHERE v.status = 'active'
+			ORDER BY v.display_name`
+	}
+	return fmt.Sprintf(`SELECT v.id, v.model_id, v.display_name,
+		COALESCE(o.%s, 0) AS price, m.category_id, m.brand, m.name
+		FROM catalog.variants v
+		JOIN catalog.models m ON m.id = v.model_id AND m.status = 'active'
+		LEFT JOIN catalog.current_offers o ON o.%s = v.id
+			AND COALESCE(o.%s, 0) > 0
+		WHERE v.status = 'active'
+		ORDER BY v.display_name`, retailCol, variantCol, retailCol)
 }
 
 // ─── Клиенты и заказы (схема sales) ────────────────────────

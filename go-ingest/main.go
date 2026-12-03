@@ -88,9 +88,25 @@ func main() {
 		if *backfill > 0 {
 			return backfillSources(ctx, *backfill)
 		}
-		<-ctx.Done()
-		log.Print("останавливаюсь по сигналу")
-		return nil
+		// Telegram updates are not a durable queue. Reconcile recent history after a
+		// restart and periodically, so missed updates still reach the price parser.
+		reconcile := func() {
+			if err := backfillSources(ctx, 50); err != nil && ctx.Err() == nil {
+				log.Printf("сверка истории чатов: %v", err)
+			}
+		}
+		reconcile()
+		ticker := time.NewTicker(30 * time.Minute)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				log.Print("останавливаюсь по сигналу")
+				return nil
+			case <-ticker.C:
+				reconcile()
+			}
+		}
 	}); err != nil {
 		log.Fatalf("клиент: %v", err)
 	}
@@ -244,8 +260,15 @@ func saveMessageAs(ctx context.Context, sourceID int64, mc tg.MessageClass) erro
 		return nil
 	}
 	chatID := -(1000000000000 + sourceChat(ctx, msg))
-	_ = sourceID
-	_ = chatID
+	// Avoid downloading the same Excel document on every reconciliation pass.
+	var exists bool
+	if err := db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM ingest.raw_messages WHERE chat_id=$1 AND message_id=$2)`,
+		chatID, msg.ID).Scan(&exists); err != nil {
+		return err
+	}
+	if exists {
+		return nil
+	}
 	kind, text, doc := "text", msg.Message, (*tg.Document)(nil)
 	if msg.Media != nil {
 		if md, ok := msg.Media.(*tg.MessageMediaDocument); ok {
