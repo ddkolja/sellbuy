@@ -124,6 +124,21 @@ func (m *Matcher) match(candidates []Candidate, sourceID int64) {
 		if len(matches) == 0 {
 			matches = byName[norm]
 		}
+		if len(matches) == 0 {
+			// Канонизация (порт Python-эталона) — только когда точного матча нет.
+			// Отказ канонизации (CPO, уценка, под заказ…) — не цена, а карантин.
+			canon, reject := canonicalizeName(candidates[i].Name)
+			if reject != "" {
+				candidates[i].MatchStatus = "unmatched"
+				continue
+			}
+			if canon != "" {
+				cn := normalizedName(canon)
+				if matches = aliases[cn]; len(matches) == 0 {
+					matches = byName[cn]
+				}
+			}
+		}
 		switch len(matches) {
 		case 0:
 			candidates[i].MatchStatus = "unmatched"
