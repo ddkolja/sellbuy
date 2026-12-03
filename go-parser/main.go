@@ -132,6 +132,9 @@ func drain(ctx context.Context, matcher *Matcher) (int, error) {
 		if err != nil {
 			return 0, fmt.Errorf("сообщение %d: %w", m.id, err)
 		}
+		if err := saveParseResult(ctx, tx, m.id, stats); err != nil {
+			return 0, fmt.Errorf("результат разбора %d: %w", m.id, err)
+		}
 		if stats.offered+stats.unmatched+stats.ambiguous > 0 {
 			log.Printf("чат %d сооб. %d: цены %d, без матча %d, двусмысленно %d",
 				m.chatID, m.messageID, stats.offered, stats.unmatched, stats.ambiguous)
@@ -147,7 +150,30 @@ func drain(ctx context.Context, matcher *Matcher) (int, error) {
 	return count, nil
 }
 
-type parseStats struct{ offered, unmatched, ambiguous int }
+type parseStats struct {
+	offered, unmatched, ambiguous int
+	parseError                    string
+}
+
+func saveParseResult(ctx context.Context, tx pgx.Tx, rawID int64, stats parseStats) error {
+	status := "parsed"
+	if stats.parseError != "" {
+		status = "error"
+	} else if stats.unmatched+stats.ambiguous > 0 {
+		status = "review"
+	}
+	_, err := tx.Exec(ctx, `
+		INSERT INTO catalog.parse_results
+		    (raw_message_id, status, offered_count, unmatched_count, ambiguous_count, error_text, parsed_at, attempt_count)
+		VALUES ($1,$2,$3,$4,$5,$6,now(),1)
+		ON CONFLICT (raw_message_id) DO UPDATE SET
+		    status=EXCLUDED.status, offered_count=EXCLUDED.offered_count,
+		    unmatched_count=EXCLUDED.unmatched_count, ambiguous_count=EXCLUDED.ambiguous_count,
+		    error_text=EXCLUDED.error_text, parsed_at=now(),
+		    attempt_count=catalog.parse_results.attempt_count+1`,
+		rawID, status, stats.offered, stats.unmatched, stats.ambiguous, stats.parseError)
+	return err
+}
 
 // loadRadarSources — источники-радары (created_by='radar'): их сообщения идут
 // в спрос (public.listings), а не в цены.
@@ -187,12 +213,16 @@ func saveDemand(ctx context.Context, tx pgx.Tx, m rawMessage) error {
 
 func processMessage(ctx context.Context, tx pgx.Tx, matcher *Matcher, rules []markupRule, m rawMessage) (parseStats, error) {
 	var stats parseStats
+	if _, err := tx.Exec(ctx, `DELETE FROM catalog.parse_candidates WHERE raw_message_id = $1`, m.id); err != nil {
+		return stats, err
+	}
 	var candidates []Candidate
 	if m.kind == "document" && m.filePath != nil && strings.EqualFold(filepath.Ext(*m.filePath), ".xlsx") {
 		parsed, err := parseExcelCandidates(*m.filePath)
 		if err != nil {
 			log.Printf("excel %s: %v", *m.filePath, err)
-			return stats, nil // сырое сохранено, вернёмся при починке
+			stats.parseError = err.Error()
+			return stats, nil
 		}
 		candidates = parsed
 	} else if strings.TrimSpace(m.text) != "" {
@@ -201,7 +231,20 @@ func processMessage(ctx context.Context, tx pgx.Tx, matcher *Matcher, rules []ma
 	if len(candidates) == 0 {
 		return stats, nil
 	}
-	matcher.match(candidates)
+	matcher.match(candidates, m.sourceID)
+	for _, c := range candidates {
+		var variantID any
+		if c.VariantID > 0 {
+			variantID = c.VariantID
+		}
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO catalog.parse_candidates
+			    (raw_message_id, source_id, line_number, sheet_name, product_name, price_rub, match_status, variant_id)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+			m.id, m.sourceID, c.Line, c.Sheet, c.Name, c.PriceRUB, c.MatchStatus, variantID); err != nil {
+			return stats, err
+		}
+	}
 
 	// Сообщение-источник (идемпотентно).
 	sum := sha256.Sum256([]byte(m.text + fmt.Sprint(m.filePath)))
@@ -219,7 +262,15 @@ func processMessage(ctx context.Context, tx pgx.Tx, matcher *Matcher, rules []ma
 		return stats, err
 	}
 
-	validUntil := nextNineMSK()
+	// Перепарсинг правленого сообщения: прежние офферы гасим, актуальные
+	// строки ниже вернут себе accepted через ON CONFLICT DO UPDATE.
+	if _, err := tx.Exec(ctx, `
+		UPDATE catalog.offers SET state='expired', updated_at=now()
+		WHERE message_id=$1 AND state='accepted'`, srcMsgID); err != nil {
+		return stats, err
+	}
+
+	validUntil := nextNineMSKFrom(m.posted)
 	for _, c := range candidates {
 		if c.MatchStatus != "exact" || c.PriceRUB <= 0 || c.VariantID <= 0 {
 			switch c.MatchStatus {
@@ -243,7 +294,12 @@ func processMessage(ctx context.Context, tx pgx.Tx, matcher *Matcher, rules []ma
 			    (variant_id, message_id, source_line, supplier_price_rub, retail_price_rub,
 			     state, observed_at, valid_until)
 			VALUES ($1, $2, $3, $4, $5, 'accepted', $6, $7)
-			ON CONFLICT DO NOTHING`,
+			ON CONFLICT (message_id, source_line, variant_id) DO UPDATE SET
+			    supplier_price_rub = EXCLUDED.supplier_price_rub,
+			    retail_price_rub   = EXCLUDED.retail_price_rub,
+			    state              = 'accepted',
+			    valid_until        = EXCLUDED.valid_until,
+			    updated_at         = now()`,
 			c.VariantID, srcMsgID, c.Line, c.PriceRUB, retail, m.posted, validUntil,
 		); err != nil {
 			return stats, err
@@ -318,11 +374,15 @@ func applyMarkup(supplier int, r markupRule) int64 {
 
 // nextNineMSK: цена живёт до ближайших 09:00 Москвы (сегодня до 9, после 9 — завтра).
 func nextNineMSK() time.Time {
+	return nextNineMSKFrom(time.Now())
+}
+
+func nextNineMSKFrom(at time.Time) time.Time {
 	msk, err := time.LoadLocation("Europe/Moscow")
 	if err != nil {
 		msk = time.FixedZone("MSK", 3*3600)
 	}
-	now := time.Now().In(msk)
+	now := at.In(msk)
 	nine := time.Date(now.Year(), now.Month(), now.Day(), 9, 0, 0, 0, msk)
 	if now.Before(nine) {
 		return nine

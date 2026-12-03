@@ -328,9 +328,26 @@ func handleOne(ctx context.Context, upd tg.UpdateClass) error {
 		return saveMessage(ctx, u.Message)
 	case *tg.UpdateNewMessage:
 		return saveMessage(ctx, u.Message)
+	case *tg.UpdateEditChannelMessage:
+		return saveMessage(ctx, u.Message)
+	case *tg.UpdateEditMessage:
+		return saveMessage(ctx, u.Message)
 	}
 	return nil
 }
+
+// upsertRawMessageSQL: новое сообщение вставляется; правка с изменённым текстом
+// или файлом обновляет строку и сбрасывает processed_at — парсер пересчитает цены.
+const upsertRawMessageSQL = `
+	INSERT INTO ingest.raw_messages (source_id, chat_id, message_id, posted_at, kind, text, file_path)
+	VALUES ($1,$2,$3,$4,$5,$6,$7)
+	ON CONFLICT (chat_id, message_id) DO UPDATE SET
+	    text = EXCLUDED.text,
+	    file_path = COALESCE(EXCLUDED.file_path, ingest.raw_messages.file_path),
+	    edited_at = now(),
+	    processed_at = NULL
+	WHERE ingest.raw_messages.text IS DISTINCT FROM EXCLUDED.text
+	   OR (EXCLUDED.file_path IS NOT NULL AND ingest.raw_messages.file_path IS DISTINCT FROM EXCLUDED.file_path)`
 
 func saveMessage(ctx context.Context, mc tg.MessageClass) error {
 	msg, ok := mc.(*tg.Message)
@@ -366,10 +383,7 @@ func saveMessage(ctx context.Context, mc tg.MessageClass) error {
 		}
 	}
 
-	if _, err := db.Exec(ctx, `
-		INSERT INTO ingest.raw_messages (source_id, chat_id, message_id, posted_at, kind, text, file_path)
-		VALUES ($1,$2,$3,$4,$5,$6,$7)
-		ON CONFLICT (chat_id, message_id) DO NOTHING`,
+	if _, err := db.Exec(ctx, upsertRawMessageSQL,
 		sourceID, chatID, msg.ID, posted, kind, text, path,
 	); err != nil {
 		log.Printf("запись сообщения %d: %v", msg.ID, err)
