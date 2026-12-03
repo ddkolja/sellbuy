@@ -8,17 +8,21 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
+	"os/signal"
 	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -28,7 +32,7 @@ var (
 	db        *pgxpool.Pool
 	botToken  string
 	adminChat int64
-	catCache   catalogCache
+	catCache  catalogCache
 )
 
 type variant struct {
@@ -77,19 +81,31 @@ type indexEntry struct {
 
 func main() {
 	log.SetFlags(log.LstdFlags | log.Lshortfile)
+	if err := run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func run() error {
 	dsn := flag.String("dsn", envStr("DATABASE_URL", "postgres://localhost:5432/sellbuy"), "PostgreSQL DSN")
 	listen := flag.String("listen", envStr("LISTEN", "127.0.0.1:8148"), "адрес")
 	flag.Parse()
 
-	botToken = os.Getenv("PRICEBOT_TOKEN")
+	botToken = envStr("PRICEBOT_TOKEN", os.Getenv("BOT_TOKEN"))
 	adminChat, _ = strconv.ParseInt(envStr("ADMIN_CHAT_ID", "297946910"), 10, 64)
 
 	var err error
 	db, err = pgxpool.New(context.Background(), *dsn)
 	if err != nil {
-		log.Fatalf("база: %v", err)
+		return fmt.Errorf("база: %w", err)
 	}
 	defer db.Close()
+	pingCtx, cancelPing := context.WithTimeout(context.Background(), 5*time.Second)
+	if err := db.Ping(pingCtx); err != nil {
+		cancelPing()
+		return fmt.Errorf("база недоступна: %w", err)
+	}
+	cancelPing()
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/v1/health", handleHealth)
@@ -102,18 +118,54 @@ func main() {
 	mux.HandleFunc("/api/v1/search", handleSearch)
 
 	log.Printf("catalog API на %s", *listen)
-	log.Fatal(http.ListenAndServe(*listen, cors(mux)))
+	listener, err := net.Listen("tcp", *listen)
+	if err != nil {
+		return err
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+	return serveHTTP(ctx, listener, cors(mux))
+}
+
+func serveHTTP(ctx context.Context, listener net.Listener, handler http.Handler) error {
+	server := &http.Server{
+		Handler:           handler,
+		ReadHeaderTimeout: 5 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
+	done := make(chan struct{})
+	go func() {
+		select {
+		case <-ctx.Done():
+			shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			if err := server.Shutdown(shutdownCtx); err != nil {
+				log.Printf("catalog API shutdown: %v", err)
+			}
+		case <-done:
+		}
+	}()
+	err := server.Serve(listener)
+	close(done)
+	if errors.Is(err, http.ErrServerClosed) {
+		return nil
+	}
+	return err
 }
 
 func cors(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		origin := r.Header.Get("Origin")
-		if origin == "" {
-			origin = "*"
-		}
 		h := w.Header()
-		h.Set("Access-Control-Allow-Origin", origin)
 		h.Set("Vary", "Origin")
+		switch origin {
+		case "https://verandaby.ru", "https://www.verandaby.ru", "https://sellbuybot.dieza.net":
+			h.Set("Access-Control-Allow-Origin", origin)
+		case "":
+		default:
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
 		h.Set("Access-Control-Allow-Headers", "Content-Type")
 		h.Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
 		if r.Method == http.MethodOptions {
@@ -356,7 +408,10 @@ func handleOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Items    []struct{ Key string `json:"key"`; Quantity int `json:"quantity"` } `json:"items"`
+		Items []struct {
+			Key      string `json:"key"`
+			Quantity int    `json:"quantity"`
+		} `json:"items"`
 		Phone    string `json:"phone"`
 		Name     string `json:"name"`
 		Telegram string `json:"telegram"`
@@ -370,6 +425,11 @@ func handleOrder(w http.ResponseWriter, r *http.Request) {
 		len(body.Items) == 0 || len(body.Items) > 50 || len(strings.TrimSpace(body.Phone)) < 6 {
 		send(w, 400, map[string]interface{}{"ok": false, "reason": "invalid",
 			"message": "Корзина пуста или не заполнен телефон"})
+		return
+	}
+	if len(body.Phone) > 80 || len(body.Name) > 200 || len(body.Telegram) > 200 ||
+		len(body.Comment) > 2000 || len(body.Address) > 500 || len(body.Delivery) > 40 {
+		send(w, 400, map[string]interface{}{"ok": false, "reason": "invalid"})
 		return
 	}
 	_, index, _, _, err := loadCatalog()
@@ -446,8 +506,13 @@ func handleOrder(w http.ResponseWriter, r *http.Request) {
 	}
 	var number int64
 	if err := tx.QueryRow(ctx, `
-		INSERT INTO sales.orders (customer_id, status, total_rub, created_at)
-		VALUES ($1, 'new', $2, now()) RETURNING id`, customerID, total).Scan(&number); err != nil {
+		INSERT INTO sales.orders
+		    (customer_id, status, total_rub, created_at, source, contact_telegram,
+		     delivery_method, delivery_address, customer_comment, payment_method)
+		VALUES ($1, 'new', $2, now(), $3, $4, $5, $6, $7, 'cash_on_delivery')
+		RETURNING id`, customerID, total, source, strings.TrimSpace(body.Telegram),
+		strings.TrimSpace(body.Delivery), strings.TrimSpace(body.Address),
+		strings.TrimSpace(body.Comment)).Scan(&number); err != nil {
 		send(w, 502, map[string]interface{}{"ok": false, "reason": "internal"})
 		return
 	}
@@ -478,7 +543,9 @@ func handleOrders(w http.ResponseWriter, r *http.Request) {
 		send(w, 405, map[string]interface{}{"ok": false, "reason": "method"})
 		return
 	}
-	var body struct{ InitData string `json:"tg_init_data"` }
+	var body struct {
+		InitData string `json:"tg_init_data"`
+	}
 	_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<18)).Decode(&body)
 	tgID, _ := validateInitData(body.InitData)
 	if tgID == 0 {
@@ -499,11 +566,11 @@ func handleOrders(w http.ResponseWriter, r *http.Request) {
 	}
 	defer rows.Close()
 	type order struct {
-		ID int64 `json:"order_id"`
-		Status string `json:"status"`
-		Total int `json:"total"`
+		ID        int64  `json:"order_id"`
+		Status    string `json:"status"`
+		Total     int    `json:"total"`
 		CreatedAt string `json:"created_at"`
-		Items string `json:"items"`
+		Items     string `json:"items"`
 	}
 	var out []order
 	for rows.Next() {
@@ -518,6 +585,10 @@ func handleOrders(w http.ResponseWriter, r *http.Request) {
 		}
 		out = append(out, o)
 	}
+	if err := rows.Err(); err != nil {
+		send(w, 502, map[string]interface{}{"ok": false, "reason": "internal"})
+		return
+	}
 	send(w, 200, map[string]interface{}{"ok": true, "orders": out})
 }
 
@@ -526,7 +597,9 @@ func handleMe(w http.ResponseWriter, r *http.Request) {
 		send(w, 405, map[string]interface{}{"ok": false, "reason": "method"})
 		return
 	}
-	var body struct{ InitData string `json:"tg_init_data"` }
+	var body struct {
+		InitData string `json:"tg_init_data"`
+	}
 	_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<18)).Decode(&body)
 	tgID, tgName := validateInitData(body.InitData)
 	if tgID == 0 {
@@ -549,7 +622,9 @@ func handleSearch(w http.ResponseWriter, r *http.Request) {
 		send(w, 405, map[string]interface{}{"ok": false, "reason": "method"})
 		return
 	}
-	var body struct{ Query string `json:"query"` }
+	var body struct {
+		Query string `json:"query"`
+	}
 	_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&body)
 	q := strings.TrimSpace(body.Query)
 	if len(q) < 2 {
@@ -570,8 +645,15 @@ func handleSearch(w http.ResponseWriter, r *http.Request) {
 	var out []string
 	for rows.Next() {
 		var name string
-		_ = rows.Scan(&name)
+		if err := rows.Scan(&name); err != nil {
+			send(w, 502, map[string]interface{}{"ok": false, "reason": "internal"})
+			return
+		}
 		out = append(out, name)
+	}
+	if err := rows.Err(); err != nil {
+		send(w, 502, map[string]interface{}{"ok": false, "reason": "internal"})
+		return
 	}
 	send(w, 200, map[string]interface{}{"ok": true, "results": out})
 }
@@ -580,21 +662,25 @@ func handleSearch(w http.ResponseWriter, r *http.Request) {
 
 // validateInitData проверяет подпись Telegram и возвращает (id, имя).
 func validateInitData(raw string) (int64, string) {
-	if raw == "" || botToken == "" {
+	if raw == "" || len(raw) > 16384 || botToken == "" {
 		return 0, ""
 	}
 	values, err := url.ParseQuery(raw)
-	if err != nil {
+	if err != nil || len(values["hash"]) != 1 || len(values["auth_date"]) != 1 || len(values["user"]) != 1 {
 		return 0, ""
 	}
-	signature := values.Get("hash")
-	if signature == "" {
+	authUnix, err := strconv.ParseInt(values.Get("auth_date"), 10, 64)
+	if err != nil || authUnix > time.Now().Unix()+60 || authUnix < time.Now().Add(-24*time.Hour).Unix() {
 		return 0, ""
 	}
-	values.Del("hash")
 	keys := make([]string, 0, len(values))
-	for k := range values {
-		keys = append(keys, k)
+	for k, entries := range values {
+		if len(entries) != 1 {
+			return 0, ""
+		}
+		if k != "hash" && k != "signature" {
+			keys = append(keys, k)
+		}
 	}
 	sort.Strings(keys)
 	var check strings.Builder
@@ -604,10 +690,12 @@ func validateInitData(raw string) (int64, string) {
 		}
 		fmt.Fprintf(&check, "%s=%s", k, values.Get(k))
 	}
-	secret := sha256.Sum256([]byte(botToken))
-	mac := hmac.New(sha256.New, secret[:])
+	secretMAC := hmac.New(sha256.New, []byte("WebAppData"))
+	secretMAC.Write([]byte(botToken))
+	mac := hmac.New(sha256.New, secretMAC.Sum(nil))
 	mac.Write([]byte(check.String()))
-	if !hmac.Equal([]byte(signature), []byte(hex.EncodeToString(mac.Sum(nil)))) {
+	provided, err := hex.DecodeString(values.Get("hash"))
+	if err != nil || !hmac.Equal(provided, mac.Sum(nil)) {
 		return 0, ""
 	}
 	var user struct {

@@ -1,0 +1,24 @@
+[Unit]
+Description=Veranda BY Go website (staged)
+After=network-online.target postgresql@17-main.service sellbuy-api.service
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/opt/sellbuy/site
+EnvironmentFile=/etc/sellbuy/site.env
+EnvironmentFile=/etc/sellbuy/pricebot.env
+Environment=LISTEN=127.0.0.1:8150
+ExecStart=/opt/sellbuy/site/sellbuy-site
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/lib/sellbuy/site-uploads
+MemoryMax=256M
+
+[Install]
+WantedBy=multi-user.target

@@ -1,2 +1,0 @@
-Target dependency graph (1 target)
-Target 'VerandaBY' in project 'VerandaBY' (no dependencies)

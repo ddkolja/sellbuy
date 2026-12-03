@@ -12,7 +12,7 @@ func TestExactVariantMatcher(t *testing.T) {
 		{Name: "iPhone Test 256GB Black eSIM", PriceRUB: 100000},
 		{Name: "iPhone Test 512GB Black eSIM", PriceRUB: 110000},
 	}
-	m.match(candidates)
+	m.match(candidates, 4)
 	if candidates[0].VariantID != 42 || candidates[0].MatchStatus != "exact" {
 		t.Fatalf("exact: %+v", candidates[0])
 	}
@@ -21,6 +21,22 @@ func TestExactVariantMatcher(t *testing.T) {
 	}
 	if candidates[2].VariantID != 0 || candidates[2].MatchStatus != "unmatched" {
 		t.Fatalf("unmatched: %+v", candidates[2])
+	}
+}
+
+func TestSourceScopedApprovedAlias(t *testing.T) {
+	m := &Matcher{byAlias: map[int64]map[string][]matchedVariant{
+		4: {normalizedName("Poco F9 256Gb Black"): {{ID: 42, Key: "poco"}}},
+	}}
+	first := []Candidate{{Name: "Poco F9 256GB Black"}}
+	m.match(first, 4)
+	if first[0].VariantID != 42 || first[0].MatchStatus != "exact" {
+		t.Fatalf("confirmed alias: %+v", first[0])
+	}
+	second := []Candidate{{Name: "Poco F9 256GB Black"}}
+	m.match(second, 5)
+	if second[0].MatchStatus != "unmatched" {
+		t.Fatalf("alias leaked across sources: %+v", second[0])
 	}
 }
 

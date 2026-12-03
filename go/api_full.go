@@ -133,6 +133,11 @@ func handleWebLoginClaim(w http.ResponseWriter, r *http.Request) {
 		sendError(w, http.StatusUnauthorized, "Not authenticated yet")
 		return
 	}
+	role := roleFor(userID, username)
+	if role == "" {
+		sendError(w, http.StatusForbidden, "У этого аккаунта нет доступа к панели")
+		return
+	}
 
 	// Создаём сессионный cookie и запоминаем его в той же строке —
 	// по нему /api/me узнаёт пользователя после перезагрузки страницы.
@@ -149,6 +154,8 @@ func handleWebLoginClaim(w http.ResponseWriter, r *http.Request) {
 		Value:    sessionCookie,
 		Path:     "/",
 		HttpOnly: true,
+		Secure:   true,
+		SameSite: http.SameSiteLaxMode,
 		MaxAge:   86400, // 24 часа
 	})
 
@@ -156,7 +163,7 @@ func handleWebLoginClaim(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, map[string]interface{}{
 		"status":   "approved",
 		"uid":      userID,
-		"role":     roleFor(userID, username),
+		"role":     role,
 		"username": username,
 	})
 }
@@ -250,6 +257,9 @@ func idListFromEnv(name string, fallback []int64) []int64 {
 
 // AuthenticateWebUser вызывается ботом когда пользователь подтверждает вход
 func AuthenticateWebUser(challenge string, userID int64, username string) bool {
+	if roleFor(userID, username) == "" {
+		return false
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
@@ -545,7 +555,121 @@ func handleParserMonitor(w http.ResponseWriter, r *http.Request) {
 // ===== КАТАЛОГ =====
 
 func handleCatalog(w http.ResponseWriter, r *http.Request) {
-	sendOK(w, map[string]interface{}{"items": []interface{}{}})
+	limit := 4000
+	if raw := r.URL.Query().Get("limit"); raw != "" {
+		if n, err := strconv.Atoi(raw); err == nil && n > 0 && n < limit {
+			limit = n
+		}
+	}
+	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	category := strings.TrimSpace(r.URL.Query().Get("category"))
+	if len(q) > 120 || len(category) > 120 {
+		sendError(w, http.StatusBadRequest, "invalid filter")
+		return
+	}
+	rows, err := db.Pool.Query(r.Context(), `
+		SELECT m.id,m.brand,m.name,c.name,v.display_name,
+		       co.supplier_price_rub,co.retail_price_rub,co.source_label,co.observed_at
+		FROM catalog.current_offers co
+		JOIN catalog.variants v ON v.id=co.variant_id
+		JOIN catalog.models m ON m.id=v.model_id
+		JOIN catalog.categories c ON c.id=m.category_id
+		WHERE ($1='' OR c.name=$1) AND ($2='' OR v.display_name ILIKE '%'||$2||'%' OR m.brand ILIKE '%'||$2||'%')
+		ORDER BY c.sort_order,m.brand,m.name,v.display_name LIMIT $3`, category, q, limit)
+	if err != nil {
+		sendError(w, http.StatusInternalServerError, "database error")
+		return
+	}
+	type offer struct {
+		Supplier string `json:"supplier"`
+		Price    int    `json:"price"`
+		Age      int    `json:"age"`
+	}
+	type variant struct {
+		FullName      string  `json:"full_name"`
+		SupplierPrice int     `json:"supplier_price"`
+		OurPrice      int     `json:"our_price"`
+		Markup        int     `json:"markup"`
+		Supplier      string  `json:"supplier"`
+		PriceTime     string  `json:"price_time"`
+		PriceAge      int     `json:"price_age"`
+		Manual        string  `json:"manual"`
+		Offers        []offer `json:"offers"`
+	}
+	type group struct {
+		Brand        string    `json:"brand"`
+		Product      string    `json:"product"`
+		Category     string    `json:"category"`
+		VariantCount int       `json:"variant_count"`
+		PriceMin     int       `json:"price_min"`
+		PriceMax     int       `json:"price_max"`
+		Variants     []variant `json:"variants"`
+	}
+	groups := []group{}
+	byModel := map[int64]int{}
+	for rows.Next() {
+		var modelID int64
+		var brand, name, cat, full, source string
+		var buy, retail int
+		var observed time.Time
+		if err := rows.Scan(&modelID, &brand, &name, &cat, &full, &buy, &retail, &source, &observed); err != nil {
+			rows.Close()
+			sendError(w, http.StatusInternalServerError, "database error")
+			return
+		}
+		idx, ok := byModel[modelID]
+		if !ok {
+			idx = len(groups)
+			byModel[modelID] = idx
+			groups = append(groups, group{Brand: brand, Product: name, Category: cat, PriceMin: retail, PriceMax: retail, Variants: []variant{}})
+		}
+		g := &groups[idx]
+		g.VariantCount++
+		if retail < g.PriceMin {
+			g.PriceMin = retail
+		}
+		if retail > g.PriceMax {
+			g.PriceMax = retail
+		}
+		age := int(time.Since(observed).Hours() / 24)
+		if age < 0 {
+			age = 0
+		}
+		g.Variants = append(g.Variants, variant{FullName: full, SupplierPrice: buy, OurPrice: retail,
+			Markup: retail - buy, Supplier: source, PriceTime: observed.In(time.FixedZone("MSK", 3*3600)).Format("02.01 15:04"),
+			PriceAge: age, Offers: []offer{{Supplier: source, Price: buy, Age: age}}})
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		sendError(w, http.StatusInternalServerError, "database error")
+		return
+	}
+	rows.Close()
+	categoryRows, err := db.Pool.Query(r.Context(), `SELECT c.name,count(DISTINCT m.id)
+		FROM catalog.current_offers co JOIN catalog.variants v ON v.id=co.variant_id
+		JOIN catalog.models m ON m.id=v.model_id JOIN catalog.categories c ON c.id=m.category_id
+		GROUP BY c.name ORDER BY c.name`)
+	if err != nil {
+		sendError(w, http.StatusInternalServerError, "database error")
+		return
+	}
+	categories := []map[string]interface{}{}
+	for categoryRows.Next() {
+		var name string
+		var count int
+		if categoryRows.Scan(&name, &count) == nil {
+			categories = append(categories, map[string]interface{}{"name": name, "count": count})
+		}
+	}
+	categoryRows.Close()
+	var suspicious int
+	db.Pool.QueryRow(r.Context(), `SELECT count(*) FROM catalog.parse_candidates WHERE match_status IN ('unmatched','ambiguous')`).Scan(&suspicious)
+	total := 0
+	for _, g := range groups {
+		total += g.VariantCount
+	}
+	sendOK(w, map[string]interface{}{"products": len(groups), "total": total, "categories": categories,
+		"suspicious": suspicious, "matched": len(groups), "catalog": groups})
 }
 
 func handleCategories(w http.ResponseWriter, r *http.Request) {
@@ -575,15 +699,50 @@ func handleCategories(w http.ResponseWriter, r *http.Request) {
 // ===== РАДАР =====
 
 func handleRadarSave(w http.ResponseWriter, r *http.Request) {
-	if r.Method != "POST" {
+	if r.Method != http.MethodPost {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	sendOKSimple(w, "Radar settings saved")
+	body, err := decodeRadarBody(w, r)
+	if err != nil {
+		sendError(w, http.StatusBadRequest, "invalid JSON")
+		return
+	}
+	uid, err := radarUserID(body)
+	if err != nil {
+		sendError(w, http.StatusBadRequest, "invalid user_id")
+		return
+	}
+	if authenticatedUserID(r) != uid {
+		sendError(w, http.StatusForbidden, "forbidden")
+		return
+	}
+	current, err := loadRadarSettings(r.Context(), uid)
+	if err != nil {
+		sendError(w, http.StatusInternalServerError, "failed to load settings")
+		return
+	}
+	updated, err := parseRadarSettingsInput(current, body)
+	if err != nil {
+		sendError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err := saveRadarSettings(r.Context(), uid, updated); err != nil {
+		sendError(w, http.StatusInternalServerError, "failed to save settings")
+		return
+	}
+	sendOK(w, map[string]any{"ok": true, "status": updated.Status})
 }
 
 func handleRadarPresets(w http.ResponseWriter, r *http.Request) {
-	sendOK(w, map[string]interface{}{"presets": []interface{}{}})
+	switch r.Method {
+	case http.MethodGet:
+		handleRadarPresetsList(w, r)
+	case http.MethodPost:
+		handleRadarPresetSave(w, r)
+	default:
+		sendError(w, http.StatusMethodNotAllowed, "Method not allowed")
+	}
 }
 
 // ===== АВТОПОСТИНГ =====
@@ -597,32 +756,11 @@ func handleAutopost(w http.ResponseWriter, r *http.Request) {
 // ===== ШАБЛОНЫ =====
 
 func handleTemplates(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	rows, err := db.Pool.Query(ctx, "SELECT id, name, text, created_at FROM templates ORDER BY name")
-
-	var templates []map[string]interface{}
-	if err == nil {
-		defer rows.Close()
-		for rows.Next() {
-			var id int64
-			var name, text string
-			var createdAt time.Time
-			if err := rows.Scan(&id, &name, &text, &createdAt); err == nil {
-				templates = append(templates, map[string]interface{}{
-					"id": id, "name": name, "text": text, "created_at": createdAt.Format(time.RFC3339),
-				})
-			}
-		}
-	}
-	sendOK(w, map[string]interface{}{"templates": templates})
+	handleTemplateListOrDelete(w, r)
 }
 
 func handleTemplatesAdd(w http.ResponseWriter, r *http.Request) {
-	if r.Method != "POST" {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-	sendOKSimple(w, "Template added")
+	handleTemplateUpsert(w, r, false)
 }
 
 // ===== ПРАЙС-ЛИСТ =====
@@ -656,15 +794,156 @@ func handleRequestsSend(w http.ResponseWriter, r *http.Request) {
 // ===== ПРАВИЛА =====
 
 func handleRules(w http.ResponseWriter, r *http.Request) {
-	sendOK(w, map[string]interface{}{"rules": []interface{}{}})
+	id, err := strconv.ParseInt(strings.TrimPrefix(r.URL.Path, "/api/rules/"), 10, 64)
+	if err != nil || id <= 0 {
+		sendError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	switch r.Method {
+	case http.MethodGet:
+		if authenticatedUserID(r) != id {
+			sendError(w, http.StatusForbidden, "forbidden")
+			return
+		}
+		rows, err := db.Pool.Query(r.Context(), `
+			SELECT r.id, r.user_id, r.preset_id, r.template_id, r.enabled, r.created_at,
+			       COALESCE(p.name,''), COALESCE(t.name,''), COALESCE(t.text,'')
+			FROM public.autoreply_rules r
+			LEFT JOIN public.radar_filter_presets p ON p.id=r.preset_id AND p.user_id=r.user_id
+			LEFT JOIN public.templates t ON t.id=r.template_id AND t.user_id=r.user_id
+			WHERE r.user_id=$1 ORDER BY r.id DESC`, id)
+		if err != nil {
+			sendError(w, http.StatusInternalServerError, "failed to load rules")
+			return
+		}
+		defer rows.Close()
+		type rule struct {
+			ID           int64  `json:"id"`
+			UserID       int64  `json:"user_id"`
+			PresetID     int64  `json:"preset_id"`
+			TemplateID   int64  `json:"template_id"`
+			Enabled      bool   `json:"enabled"`
+			CreatedAt    string `json:"created_at"`
+			PresetName   string `json:"preset_name"`
+			TemplateName string `json:"template_name"`
+			TemplateText string `json:"template_text"`
+		}
+		out := []rule{}
+		for rows.Next() {
+			var item rule
+			var at time.Time
+			if err := rows.Scan(&item.ID, &item.UserID, &item.PresetID, &item.TemplateID,
+				&item.Enabled, &at, &item.PresetName, &item.TemplateName, &item.TemplateText); err != nil {
+				sendError(w, http.StatusInternalServerError, "failed to read rules")
+				return
+			}
+			item.CreatedAt = at.Format(time.RFC3339)
+			out = append(out, item)
+		}
+		if err := rows.Err(); err != nil {
+			sendError(w, http.StatusInternalServerError, "failed to read rules")
+			return
+		}
+		sendJSON(w, http.StatusOK, out)
+	case http.MethodDelete:
+		uid, err := strconv.ParseInt(r.URL.Query().Get("user_id"), 10, 64)
+		if err != nil || uid <= 0 {
+			sendError(w, http.StatusBadRequest, "invalid user_id")
+			return
+		}
+		if authenticatedUserID(r) != uid {
+			sendError(w, http.StatusForbidden, "forbidden")
+			return
+		}
+		tag, err := db.Pool.Exec(r.Context(),
+			`DELETE FROM public.autoreply_rules WHERE id=$1 AND user_id=$2`, id, uid)
+		if err != nil {
+			sendError(w, http.StatusInternalServerError, "failed to delete rule")
+			return
+		}
+		if tag.RowsAffected() == 0 {
+			sendError(w, http.StatusNotFound, "rule not found")
+			return
+		}
+		sendOK(w, map[string]any{"ok": true})
+	default:
+		sendError(w, http.StatusMethodNotAllowed, "Method not allowed")
+	}
 }
 
 func handleRulesSave(w http.ResponseWriter, r *http.Request) {
-	if r.Method != "POST" {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+	if r.Method != http.MethodPost {
+		sendError(w, http.StatusMethodNotAllowed, "Method not allowed")
 		return
 	}
-	sendOKSimple(w, "Rules saved")
+	var body struct {
+		UserID     int64 `json:"user_id"`
+		PresetID   int64 `json:"preset_id"`
+		TemplateID int64 `json:"template_id"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16*1024)).Decode(&body); err != nil ||
+		body.UserID <= 0 || body.PresetID <= 0 || body.TemplateID <= 0 {
+		sendError(w, http.StatusBadRequest, "invalid rule")
+		return
+	}
+	if authenticatedUserID(r) != body.UserID {
+		sendError(w, http.StatusForbidden, "forbidden")
+		return
+	}
+	var id int64
+	err := db.Pool.QueryRow(r.Context(), `
+		INSERT INTO public.autoreply_rules (user_id,preset_id,template_id,enabled)
+		SELECT $1,p.id,t.id,true FROM public.radar_filter_presets p
+		JOIN public.templates t ON t.id=$3 AND t.user_id=$1
+		WHERE p.id=$2 AND p.user_id=$1 RETURNING id`,
+		body.UserID, body.PresetID, body.TemplateID).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		sendError(w, http.StatusNotFound, "preset or template not found")
+		return
+	}
+	if err != nil {
+		sendError(w, http.StatusInternalServerError, "failed to save rule")
+		return
+	}
+	sendOK(w, map[string]any{"ok": true, "id": id})
+}
+
+func handleRulesToggle(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		sendError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+	var body struct {
+		UserID  int64           `json:"user_id"`
+		RuleID  int64           `json:"rule_id"`
+		Enabled json.RawMessage `json:"enabled"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16*1024)).Decode(&body); err != nil ||
+		body.UserID <= 0 || body.RuleID <= 0 {
+		sendError(w, http.StatusBadRequest, "invalid rule")
+		return
+	}
+	if authenticatedUserID(r) != body.UserID {
+		sendError(w, http.StatusForbidden, "forbidden")
+		return
+	}
+	enabled, err := radarBool(body.Enabled)
+	if err != nil {
+		sendError(w, http.StatusBadRequest, "invalid enabled")
+		return
+	}
+	tag, err := db.Pool.Exec(r.Context(),
+		`UPDATE public.autoreply_rules SET enabled=$3 WHERE id=$1 AND user_id=$2`,
+		body.RuleID, body.UserID, enabled)
+	if err != nil {
+		sendError(w, http.StatusInternalServerError, "failed to update rule")
+		return
+	}
+	if tag.RowsAffected() == 0 {
+		sendError(w, http.StatusNotFound, "rule not found")
+		return
+	}
+	sendOK(w, map[string]any{"ok": true})
 }
 
 // ===== МОИ ЧАТЫ =====
@@ -687,7 +966,14 @@ func initAPI() *http.ServeMux {
 		sendOK(w, map[string]string{"status": "ok"})
 	})
 	mux.HandleFunc("/api/auth/logout", func(w http.ResponseWriter, r *http.Request) {
-		http.SetCookie(w, &http.Cookie{Name: "session", Value: "", Path: "/", MaxAge: -1})
+		if r.Method != http.MethodPost {
+			sendError(w, http.StatusMethodNotAllowed, "Method not allowed")
+			return
+		}
+		if cookie, err := r.Cookie("session"); err == nil {
+			db.Pool.Exec(r.Context(), `UPDATE web_login_sessions SET session_cookie=NULL WHERE session_cookie=$1`, cookie.Value)
+		}
+		http.SetCookie(w, &http.Cookie{Name: "session", Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode})
 		sendOKSimple(w, "Logged out")
 	})
 
@@ -724,6 +1010,7 @@ func initAPI() *http.ServeMux {
 	// Шаблоны
 	mux.HandleFunc("/api/templates/", handleTemplates)
 	mux.HandleFunc("/api/templates/add", handleTemplatesAdd)
+	mux.HandleFunc("/api/templates/update", func(w http.ResponseWriter, r *http.Request) { handleTemplateUpsert(w, r, true) })
 
 	// Прайс-лист
 	mux.HandleFunc("/api/pricelist/", handlePricelist)
@@ -738,6 +1025,7 @@ func initAPI() *http.ServeMux {
 	// Правила
 	mux.HandleFunc("/api/rules/", handleRules)
 	mux.HandleFunc("/api/rules/save", handleRulesSave)
+	mux.HandleFunc("/api/rules/toggle", handleRulesToggle)
 
 	// Мои чаты
 	mux.HandleFunc("/api/my_chats/", handleMyChats)

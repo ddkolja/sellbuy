@@ -235,6 +235,13 @@ func (b *Bot) handleLoginCommand(ctx context.Context, b_ *bot.Bot, update *model
 	challenge := param[6:]
 	userID := update.Message.From.ID
 	username := update.Message.From.Username
+	if roleFor(userID, username) == "" {
+		b_.SendMessage(ctx, &bot.SendMessageParams{
+			ChatID: update.Message.Chat.ID,
+			Text:   "❌ У этого аккаунта нет доступа к панели.",
+		})
+		return
+	}
 
 	if AuthenticateWebUser(challenge, userID, username) {
 		b_.SendMessage(ctx, &bot.SendMessageParams{

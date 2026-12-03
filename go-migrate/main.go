@@ -334,7 +334,7 @@ func sqliteIntToBool(v any) any {
 }
 
 func sqliteCols(sdb *sql.DB, table string) ([]string, error) {
-	rows, err := sdb.Query("PRAGMA table_info(" + table + ")")
+	rows, err := sdb.Query("PRAGMA table_info(" + quoteIdentifier(table) + ")")
 	if err != nil {
 		return nil, err
 	}
@@ -391,9 +391,13 @@ func intersect(a, b []string) []string {
 func quoteAll(cols []string) string {
 	quoted := make([]string, len(cols))
 	for i, c := range cols {
-		quoted[i] = "\"" + c + "\""
+		quoted[i] = quoteIdentifier(c)
 	}
 	return strings.Join(quoted, ",")
+}
+
+func quoteIdentifier(name string) string {
+	return `"` + strings.ReplaceAll(name, `"`, `""`) + `"`
 }
 
 func insertSQL(table string, cols []string) string {
@@ -402,7 +406,7 @@ func insertSQL(table string, cols []string) string {
 		ph[i] = fmt.Sprintf("$%d", i+1)
 	}
 	return fmt.Sprintf(`INSERT INTO public.%s (%s) VALUES (%s) ON CONFLICT DO NOTHING`,
-		table, quoteAll(cols), strings.Join(ph, ","))
+		quoteIdentifier(table), quoteAll(cols), strings.Join(ph, ","))
 }
 
 // importRadarChats — чаты радара спроса (kind='radar') отдельной меткой created_by='radar'.

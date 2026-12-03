@@ -201,19 +201,24 @@ func handleRadarFeed(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleRadarPresetsList(w http.ResponseWriter, r *http.Request) {
+	uid := authenticatedUserID(r)
+	if uid <= 0 {
+		sendError(w, http.StatusForbidden, "forbidden")
+		return
+	}
 	rows, err := db.Pool.Query(r.Context(), `
 		SELECT id, user_id, name, COALESCE(data,'{}'::jsonb)::text
-		FROM public.radar_filter_presets ORDER BY id`)
+		FROM public.radar_filter_presets WHERE user_id=$1 ORDER BY id DESC`, uid)
 	if err != nil {
 		sendError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	defer rows.Close()
 	type preset struct {
-		ID      int64           `json:"id"`
-		UserID  int64           `json:"user_id"`
-		Name    string          `json:"name"`
-		Filters json.RawMessage `json:"filters"`
+		ID     int64           `json:"id"`
+		UserID int64           `json:"user_id"`
+		Name   string          `json:"name"`
+		Data   json.RawMessage `json:"data"`
 	}
 	out := []preset{}
 	for rows.Next() {
@@ -223,8 +228,12 @@ func handleRadarPresetsList(w http.ResponseWriter, r *http.Request) {
 			sendError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
-		p.Filters = json.RawMessage(f)
+		p.Data = json.RawMessage(f)
 		out = append(out, p)
+	}
+	if err := rows.Err(); err != nil {
+		sendError(w, http.StatusInternalServerError, "failed to read presets")
+		return
 	}
 	sendJSON(w, http.StatusOK, out)
 }
@@ -232,22 +241,26 @@ func handleRadarPresetsList(w http.ResponseWriter, r *http.Request) {
 // handleRadarPresetsByUser — пресеты пользователя: фронт зовёт /api/radar/presets/<user_id>.
 func handleRadarPresetsByUser(w http.ResponseWriter, r *http.Request) {
 	uid, err := strconv.ParseInt(r.PathValue("uid"), 10, 64)
-	if err != nil {
+	if err != nil || uid <= 0 {
 		sendError(w, http.StatusBadRequest, "bad uid")
+		return
+	}
+	if authenticatedUserID(r) != uid {
+		sendError(w, http.StatusForbidden, "forbidden")
 		return
 	}
 	rows, err := db.Pool.Query(r.Context(), `
 		SELECT id, name, COALESCE(data,'{}'::jsonb)::text
-		FROM public.radar_filter_presets WHERE user_id=$1 ORDER BY id`, uid)
+		FROM public.radar_filter_presets WHERE user_id=$1 ORDER BY id DESC`, uid)
 	if err != nil {
 		sendError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	defer rows.Close()
 	type preset struct {
-		ID      int64           `json:"id"`
-		Name    string          `json:"name"`
-		Filters json.RawMessage `json:"filters"`
+		ID   int64           `json:"id"`
+		Name string          `json:"name"`
+		Data json.RawMessage `json:"data"`
 	}
 	out := []preset{}
 	for rows.Next() {
@@ -257,46 +270,81 @@ func handleRadarPresetsByUser(w http.ResponseWriter, r *http.Request) {
 			sendError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
-		p.Filters = json.RawMessage(f)
+		p.Data = json.RawMessage(f)
 		out = append(out, p)
+	}
+	if err := rows.Err(); err != nil {
+		sendError(w, http.StatusInternalServerError, "failed to read presets")
+		return
 	}
 	sendJSON(w, http.StatusOK, out)
 }
 
 func handleRadarPresetSave(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		ID      *int64          `json:"id"`
-		UserID  int64           `json:"user_id"`
-		Name    string          `json:"name"`
-		Filters json.RawMessage `json:"filters"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || strings.TrimSpace(body.Name) == "" {
-		sendError(w, http.StatusBadRequest, "invalid")
+	body, err := decodeRadarBody(w, r)
+	if err != nil {
+		sendError(w, http.StatusBadRequest, "invalid JSON")
 		return
 	}
-	if len(body.Filters) == 0 {
-		body.Filters = json.RawMessage("{}")
+	uid, err := radarUserID(body)
+	if err != nil {
+		sendError(w, http.StatusBadRequest, "invalid user_id")
+		return
 	}
-	var id int64
-	if body.ID != nil {
-		_, err := db.Pool.Exec(r.Context(),
-			`UPDATE public.radar_filter_presets SET name=$2, data=$3::jsonb WHERE id=$1`,
-			*body.ID, body.Name, string(body.Filters))
-		if err != nil {
-			sendError(w, http.StatusInternalServerError, err.Error())
+	if authenticatedUserID(r) != uid {
+		sendError(w, http.StatusForbidden, "forbidden")
+		return
+	}
+	var name string
+	if err := json.Unmarshal(body["name"], &name); err != nil || strings.TrimSpace(name) == "" || len(name) > 100 {
+		sendError(w, http.StatusBadRequest, "invalid name")
+		return
+	}
+	name = strings.TrimSpace(name)
+	var existingID int64
+	if raw, ok := body["id"]; ok {
+		if err := json.Unmarshal(raw, &existingID); err != nil || existingID <= 0 {
+			sendError(w, http.StatusBadRequest, "invalid id")
 			return
 		}
-		id = *body.ID
+	}
+	delete(body, "user_id")
+	delete(body, "name")
+	delete(body, "id")
+	data, err := json.Marshal(body)
+	if err != nil {
+		sendError(w, http.StatusBadRequest, "invalid data")
+		return
+	}
+	var id int64
+	if existingID > 0 {
+		tag, err := db.Pool.Exec(r.Context(),
+			`UPDATE public.radar_filter_presets SET name=$3, data=$4::jsonb, updated_at=now()
+			 WHERE id=$1 AND user_id=$2`, existingID, uid, name, string(data))
+		if err != nil {
+			sendError(w, http.StatusInternalServerError, "failed to save preset")
+			return
+		}
+		if tag.RowsAffected() == 0 {
+			sendError(w, http.StatusNotFound, "preset not found")
+			return
+		}
+		id = existingID
 	} else {
+		if _, err := db.Pool.Exec(r.Context(),
+			`INSERT INTO public.users (user_id) VALUES ($1) ON CONFLICT DO NOTHING`, uid); err != nil {
+			sendError(w, http.StatusInternalServerError, "failed to save preset")
+			return
+		}
 		if err := db.Pool.QueryRow(r.Context(), `
 			INSERT INTO public.radar_filter_presets (user_id, name, data)
 			VALUES ($1,$2,$3::jsonb) RETURNING id`,
-			body.UserID, body.Name, string(body.Filters)).Scan(&id); err != nil {
-			sendError(w, http.StatusInternalServerError, err.Error())
+			uid, name, string(data)).Scan(&id); err != nil {
+			sendError(w, http.StatusInternalServerError, "failed to save preset")
 			return
 		}
 	}
-	sendOK(w, map[string]any{"id": id})
+	sendOK(w, map[string]any{"ok": true, "id": id})
 }
 
 func handleRadarPresetDelete(w http.ResponseWriter, r *http.Request) {
@@ -305,12 +353,26 @@ func handleRadarPresetDelete(w http.ResponseWriter, r *http.Request) {
 		sendError(w, http.StatusBadRequest, "bad id")
 		return
 	}
-	if _, err := db.Pool.Exec(r.Context(),
-		`DELETE FROM public.radar_filter_presets WHERE id=$1`, id); err != nil {
-		sendError(w, http.StatusInternalServerError, err.Error())
+	uid, err := strconv.ParseInt(r.URL.Query().Get("user_id"), 10, 64)
+	if err != nil || uid <= 0 {
+		sendError(w, http.StatusBadRequest, "bad user_id")
 		return
 	}
-	sendOK(w, map[string]any{"status": "ok"})
+	if authenticatedUserID(r) != uid {
+		sendError(w, http.StatusForbidden, "forbidden")
+		return
+	}
+	tag, err := db.Pool.Exec(r.Context(),
+		`DELETE FROM public.radar_filter_presets WHERE id=$1 AND user_id=$2`, id, uid)
+	if err != nil {
+		sendError(w, http.StatusInternalServerError, "failed to delete preset")
+		return
+	}
+	if tag.RowsAffected() == 0 {
+		sendError(w, http.StatusNotFound, "preset not found")
+		return
+	}
+	sendOK(w, map[string]any{"ok": true})
 }
 
 func handleRequestsSavedV2(w http.ResponseWriter, r *http.Request) {
@@ -385,9 +447,9 @@ func handleChats(w http.ResponseWriter, r *http.Request) {
 	}
 	defer rows.Close()
 	type chat struct {
-		ChatID    int64  `json:"chat_id"`
-		Messages  int    `json:"messages"`
-		LastAt    string `json:"last_at"`
+		ChatID   int64  `json:"chat_id"`
+		Messages int    `json:"messages"`
+		LastAt   string `json:"last_at"`
 	}
 	out := []chat{}
 	for rows.Next() {
@@ -413,7 +475,6 @@ func clampDays(s string) int {
 	}
 	return n
 }
-
 
 // Обёртки с проверкой метода (паттерны без метода ради совместимости ServeMux).
 
@@ -470,52 +531,43 @@ func handleRadarSettings(w http.ResponseWriter, r *http.Request) {
 		sendError(w, http.StatusBadRequest, "bad uid")
 		return
 	}
+	if authenticatedUserID(r) != uid {
+		sendError(w, http.StatusForbidden, "forbidden")
+		return
+	}
 	if r.Method == http.MethodPost {
-		var body map[string]any
-		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-			sendError(w, http.StatusBadRequest, "invalid")
+		body, err := decodeRadarBody(w, r)
+		if err != nil {
+			sendError(w, http.StatusBadRequest, "invalid JSON")
 			return
 		}
-		getStr := func(k string) any { return body[k] }
-		_, _ = db.Pool.Exec(r.Context(), `
-			INSERT INTO public.radar_settings (user_id, status, show_wtb, show_wts,
-				show_spam, show_ads, show_other, plus_words, minus_words, updated_at)
-			VALUES ($1,'active', COALESCE($2::bool,true), COALESCE($3::bool,true),
-			        false,false,false, COALESCE($4::text,''), COALESCE($5::text,''), now())
-			ON CONFLICT (user_id) DO UPDATE SET
-			  show_wtb = COALESCE($2::bool, radar_settings.show_wtb),
-			  show_wts = COALESCE($3::bool, radar_settings.show_wts),
-			  plus_words = COALESCE($4::text, radar_settings.plus_words),
-			  minus_words = COALESCE($5::text, radar_settings.minus_words),
-			  updated_at = now()`,
-			uid, getStr("show_wtb"), getStr("show_wts"), getStr("plus_words"), getStr("minus_words"))
+		current, err := loadRadarSettings(r.Context(), uid)
+		if err != nil {
+			sendError(w, http.StatusInternalServerError, "failed to load settings")
+			return
+		}
+		updated, err := parseRadarSettingsInput(current, body)
+		if err != nil {
+			sendError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if err := saveRadarSettings(r.Context(), uid, updated); err != nil {
+			sendError(w, http.StatusInternalServerError, "failed to save settings")
+			return
+		}
+		sendJSON(w, http.StatusOK, updated)
+		return
 	}
-	sendJSON(w, http.StatusOK, radarSettingsOf(r, uid))
-}
-
-func radarSettingsOf(r *http.Request, uid int64) map[string]any {
-	s := map[string]any{
-		"status": "active", "show_wtb": true, "show_wts": true,
-		"show_spam": false, "show_ads": false, "show_other": false,
-		"plus_words": "", "minus_words": "", "categories": "", "monitor_chats": "",
+	if r.Method != http.MethodGet {
+		sendError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
 	}
-	var wtb, wts, spam, ads, other, ignored bool
-	var cats, excCats, incBrands, excBrands, plus, minus string
-	err := db.Pool.QueryRow(r.Context(), `
-		SELECT COALESCE(show_wtb,true), COALESCE(show_wts,true), COALESCE(show_spam,false),
-		       COALESCE(show_ads,false), COALESCE(show_other,false), COALESCE(show_ignored,false),
-		       COALESCE(categories,''), COALESCE(exclude_categories,''), COALESCE(include_brands,''),
-		       COALESCE(exclude_brands,''), COALESCE(plus_words,''), COALESCE(minus_words,'')
-		FROM public.radar_settings WHERE user_id=$1`, uid).
-		Scan(&wtb, &wts, &spam, &ads, &other, &ignored, &cats, &excCats, &incBrands, &excBrands, &plus, &minus)
-	if err == nil {
-		s["show_wtb"], s["show_wts"], s["show_spam"], s["show_ads"] = wtb, wts, spam, ads
-		s["show_other"], s["show_ignored"] = other, ignored
-		s["categories"], s["exclude_categories"] = cats, excCats
-		s["include_brands"], s["exclude_brands"] = incBrands, excBrands
-		s["plus_words"], s["minus_words"] = plus, minus
+	settings, err := loadRadarSettings(r.Context(), uid)
+	if err != nil {
+		sendError(w, http.StatusInternalServerError, "failed to load settings")
+		return
 	}
-	return s
+	sendJSON(w, http.StatusOK, settings)
 }
 
 // handlePricelistUser — GET /api/pricelist/<uid>: голый массив позиций пользователя.

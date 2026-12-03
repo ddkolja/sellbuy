@@ -16,11 +16,12 @@ type matchedVariant struct {
 }
 
 // Matcher сопоставляет имена позиций из прайсов с каталогом.
-// Каталог читается из PostgreSQL и обновляется раз в 5 минут.
+// Каталог и подтверждённые псевдонимы перечитываются перед очередным пакетом.
 type Matcher struct {
 	db      *pgxpool.Pool
 	loaded  time.Time
 	byName  map[string][]matchedVariant
+	byAlias map[int64]map[string][]matchedVariant
 	mu      sync.RWMutex
 }
 
@@ -51,7 +52,7 @@ func normalizedName(name string) string {
 // refresh перечитывает активные позиции из каталога не чаще раза в 5 минут.
 func (m *Matcher) refresh(ctx context.Context) error {
 	m.mu.RLock()
-	fresh := time.Since(m.loaded) < 5*time.Minute
+	fresh := time.Since(m.loaded) < 4*time.Second
 	m.mu.RUnlock()
 	if fresh {
 		return nil
@@ -82,18 +83,47 @@ func (m *Matcher) refresh(ctx context.Context) error {
 	if err := rows.Err(); err != nil {
 		return err
 	}
+	aliasRows, err := m.db.Query(ctx, `SELECT a.source_id, a.raw_name, v.id, v.canonical_key
+		FROM catalog.variant_aliases a JOIN catalog.variants v ON v.id=a.variant_id
+		JOIN catalog.models m ON m.id=v.model_id
+		WHERE v.status IN ('active','draft') AND m.status='active'`)
+	if err != nil {
+		return err
+	}
+	defer aliasRows.Close()
+	byAlias := make(map[int64]map[string][]matchedVariant)
+	for aliasRows.Next() {
+		var sourceID, id int64
+		var raw, key string
+		if err := aliasRows.Scan(&sourceID, &raw, &id, &key); err != nil {
+			return err
+		}
+		if byAlias[sourceID] == nil {
+			byAlias[sourceID] = make(map[string][]matchedVariant)
+		}
+		norm := normalizedName(raw)
+		byAlias[sourceID][norm] = append(byAlias[sourceID][norm], matchedVariant{id, key})
+	}
+	if err := aliasRows.Err(); err != nil {
+		return err
+	}
 	m.mu.Lock()
-	m.byName, m.loaded = byName, time.Now()
+	m.byName, m.byAlias, m.loaded = byName, byAlias, time.Now()
 	m.mu.Unlock()
 	return nil
 }
 
-func (m *Matcher) match(candidates []Candidate) {
+func (m *Matcher) match(candidates []Candidate, sourceID int64) {
 	m.mu.RLock()
 	byName := m.byName
+	aliases := m.byAlias[sourceID]
 	m.mu.RUnlock()
 	for i := range candidates {
-		matches := byName[normalizedName(candidates[i].Name)]
+		norm := normalizedName(candidates[i].Name)
+		matches := aliases[norm]
+		if len(matches) == 0 {
+			matches = byName[norm]
+		}
 		switch len(matches) {
 		case 0:
 			candidates[i].MatchStatus = "unmatched"

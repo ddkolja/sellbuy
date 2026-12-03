@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log"
 	"net/http"
 	"os"
@@ -18,18 +19,18 @@ func StartWebApp(ctx context.Context, addr string) error {
 
 	// Создаём API маршруты
 	apiMux := initAPI()
-	
+
 	// Создаём сервер для статических файлов
 	fileServer := http.FileServer(http.Dir(webappDir))
-	
+
 	mux := http.NewServeMux()
-	
+
 	// API маршруты
-	mux.Handle("/api/", apiMux)
-	
+	mux.Handle("/api/", protectedAPI(apiMux))
+
 	// Статические файлы
 	mux.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir(filepath.Join(webappDir, "static")))))
-	
+
 	// HTML страницы
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		cleanPath := filepath.Clean(r.URL.Path)
@@ -37,9 +38,9 @@ func StartWebApp(ctx context.Context, addr string) error {
 			http.Error(w, "Forbidden", http.StatusForbidden)
 			return
 		}
-		
+
 		filePath := filepath.Join(webappDir, cleanPath)
-		
+
 		if info, err := os.Stat(filePath); err == nil && info.IsDir() {
 			indexFile := filepath.Join(filePath, "index.html")
 			if _, err := os.Stat(indexFile); err == nil {
@@ -47,12 +48,12 @@ func StartWebApp(ctx context.Context, addr string) error {
 				return
 			}
 		}
-		
+
 		if _, err := os.Stat(filePath); err == nil {
 			fileServer.ServeHTTP(w, r)
 			return
 		}
-		
+
 		http.ServeFile(w, r, filepath.Join(webappDir, "index.html"))
 	})
 
@@ -63,13 +64,24 @@ func StartWebApp(ctx context.Context, addr string) error {
 		IdleTimeout:       120 * time.Second,
 	}
 
+	done := make(chan struct{})
 	go func() {
-		<-ctx.Done()
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		server.Shutdown(shutdownCtx)
+		select {
+		case <-ctx.Done():
+			shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			if err := server.Shutdown(shutdownCtx); err != nil {
+				log.Printf("WebApp shutdown: %v", err)
+			}
+		case <-done:
+		}
 	}()
 
 	log.Printf("🌐 WebApp server on %s", addr)
-	return server.ListenAndServe()
+	err := server.ListenAndServe()
+	close(done)
+	if errors.Is(err, http.ErrServerClosed) {
+		return nil
+	}
+	return err
 }

@@ -14,14 +14,20 @@ type Database struct {
 	Pool *pgxpool.Pool
 }
 
-func NewDatabase(dbURL string) (*Database, error) {
+func NewDatabase(ctx context.Context, dbURL string) (*Database, error) {
 	config, err := pgxpool.ParseConfig(dbURL)
 	if err != nil {
 		return nil, err
 	}
 
-	pool, err := pgxpool.NewWithConfig(context.Background(), config)
+	pool, err := pgxpool.NewWithConfig(ctx, config)
 	if err != nil {
+		return nil, err
+	}
+	pingCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	if err := pool.Ping(pingCtx); err != nil {
+		pool.Close()
 		return nil, err
 	}
 
@@ -56,6 +62,9 @@ func GetStats(ctx context.Context) (map[string]int, error) {
 		}
 		stats[msgType] = count
 		stats["total"] += count
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 
 	if _, ok := stats["wtb"]; !ok {
@@ -98,6 +107,9 @@ func GetRecentListings(ctx context.Context, limit int) ([]Listing, error) {
 		}
 		listings = append(listings, l)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	return listings, nil
 }
 
@@ -130,6 +142,9 @@ func GetPricelistItems(ctx context.Context, userID int64, limit int) ([]Pricelis
 		}
 		items = append(items, item)
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	return items, nil
 }
 
@@ -157,6 +172,9 @@ func GetCategories(ctx context.Context) ([]Category, error) {
 			return nil, err
 		}
 		cats = append(cats, cat)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	return cats, nil
 }

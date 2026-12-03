@@ -8,10 +8,10 @@ import (
 // Ключ — telegram user id. После рестарта корзина пуста — принято.
 
 const (
-	maxCartLines   = 40 // как MAX_LINES старого cart.py
-	maxCartQty     = 99
-	checkoutPhone  = "phone"
-	checkoutAddr   = "address"
+	maxCartLines    = 40 // как MAX_LINES старого cart.py
+	maxCartQty      = 99
+	checkoutPhone   = "phone"
+	checkoutAddr    = "address"
 	checkoutConfirm = "confirm"
 )
 
@@ -21,11 +21,11 @@ type CartLine struct {
 }
 
 type Session struct {
-	Lang    string // "ru" | "by"
-	Cart     []CartLine // порядок добавления сохраняется
-	Stage    string     // шаг оформления: "" / phone / address / confirm
-	Phone    string
-	Address  string
+	Lang    string     // "ru" | "by"
+	Cart    []CartLine // порядок добавления сохраняется
+	Stage   string     // шаг оформления: "" / phone / address / confirm
+	Phone   string
+	Address string
 }
 
 type Sessions struct {
@@ -73,6 +73,9 @@ func (s *Sessions) ToggleLang(uid int64) string {
 
 // CartAdd — добавить позицию; false — корзина переполнена.
 func (s *Sessions) CartAdd(uid int64, variantID int64) bool {
+	if variantID <= 0 {
+		return false
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	sess := s.get(uid)
