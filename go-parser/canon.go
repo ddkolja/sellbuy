@@ -83,6 +83,12 @@ func canonicalizeName(name string) (canon, reject string) {
 	if reject != "" {
 		return "", reject
 	}
+	// Порядок как в эталоне: iPad раньше iPhone, чехлы и ремешки — не канонизируем.
+	if !strings.Contains(low, "case") && !strings.Contains(low, "чехол") &&
+		!strings.Contains(low, "ремешок") && !strings.Contains(low, "ремешк") &&
+		(strings.Contains(low, "ipad") || strings.Contains(low, "ipro")) {
+		return canonIPad(low)
+	}
 	if strings.Contains(low, "iphone") && !strings.Contains(low, "case") && !strings.Contains(low, "чехол") {
 		return canonIPhone(low)
 	}
