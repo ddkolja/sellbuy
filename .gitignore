@@ -57,3 +57,6 @@ output/
 wordpress/server/live_catalog_*.json
 server_patch/current_*/sources.json
 tilda_iphone18_import.csv
+
+# Миграции БД — часть кода, в git обязательно
+!go/migrations/*.sql
