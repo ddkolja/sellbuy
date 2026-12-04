@@ -22,6 +22,11 @@ func TestCanonicalizeNameIPhone(t *testing.T) {
 		{"iPhone 17 Pro 256 под заказ", "", "под заказ — не в наличии"},
 		{"iPhone 17 Pro 256 black white silver", "", "перечисление нескольких цветов в одной строке"},
 		{"iPhone 17 Pro 256 уценка", "", "уценка/нестандартная комплектация — на ручную проверку"},
+		// форматы из реального прайса (выгрузка с прода)
+		{"Apple iPhone 17 Pro 256Gb SIM+eSIM Blue", "iPhone 17 Pro 256GB Blue SIM + eSIM", ""},
+		{"Apple iPhone 18 Pro Max 256Gb eSIM Burgundy", "iPhone 18 Pro Max 256GB Burgundy eSIM", ""},
+		{"iPhone 18 Pro 256 Gb Glacier sim+e-sim", "iPhone 18 Pro 256GB Glacier SIM + eSIM", ""},
+		{"iPhone 18 Pro 1 TB Black e-sim", "iPhone 18 Pro 1TB Black eSIM", ""},
 		{"чехол iphone 17 pro", "", ""},
 		{"Samsung Galaxy S26 256", "", ""},
 	}

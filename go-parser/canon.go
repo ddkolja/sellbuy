@@ -25,6 +25,8 @@ var (
 	digitSlashRE  = regexp.MustCompile(`\d\s*/\s*\d`)
 	cpoRE         = regexp.MustCompile(`\bcpo\b|refurb|восстановл|(?:^|[^\p{L}\p{N}_])реф(?:[^\p{L}\p{N}_]|$)`)
 	iphoneSlashRE = regexp.MustCompile(`\b1[1-9]e?(?:/\s*(?:1[1-9]e?|air|pro|max))+\b`)
+	spacedUnitRE  = regexp.MustCompile(`(?i)\b(\d{1,4})\s+(gb|tb|гб|тб)\b`)
+	simPlusESimRE = regexp.MustCompile(`\bsim\s*\+\s*esim\b|\besim\s*\+\s*sim\b`)
 	simNumRE      = regexp.MustCompile(`\b([12])\s*sim\b`)
 	dualSimRE     = regexp.MustCompile(`\bdual\s*sim\b`)
 	nanoSimRE     = regexp.MustCompile(`\bnano\s*[- ]?\s*sim\b`)
@@ -39,6 +41,7 @@ var iphoneColorWords = setOf(
 	"starlight", "titanium", "natural", "desert", "teal", "ultramarine",
 	"sage", "lavender", "mist", "cloud", "sky", "light", "deep", "space",
 	"cosmic", "coral", "sierra", "alpine",
+	"burgundy", "glacier", // iPhone 18 Pro: цвета из каталога
 )
 
 var colorTypos = map[string]string{"lavemder": "lavender", "lavander": "lavender", "blak": "black", "wite": "white", "siver": "silver"}
@@ -101,6 +104,11 @@ func canonIPhone(low string) (string, string) {
 		return "", "CPO/восстановленный — не новый товар"
 	}
 	low = iphoneSlashRE.ReplaceAllString(low, " ")
+	// Реальные форматы поставщиков (по выгрузке с прода): «256 Gb», «e-sim»,
+	// «SIM+eSIM» слитно. Эталон Python их не знал и отправлял в «неизвестное слово».
+	low = spacedUnitRE.ReplaceAllString(low, "$1$2")
+	low = strings.ReplaceAll(low, "e-sim", "esim")
+	low = simPlusESimRE.ReplaceAllString(low, "simesim")
 	low = simNumRE.ReplaceAllString(low, "${1}sim")
 	low = dualSimRE.ReplaceAllString(low, "dualsim")
 	low = nanoSimRE.ReplaceAllString(low, "sim")
@@ -158,6 +166,9 @@ func canonIPhone(low string) (string, string) {
 			continue
 		}
 		switch t {
+		case "simesim":
+			sim = "SIM + eSIM"
+			continue
 		case "esim", "еsim": // вторая — кириллическая «е»
 			if sim == "SIM" || sim == "SIM + eSIM" {
 				sim = "SIM + eSIM"
