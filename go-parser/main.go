@@ -281,6 +281,25 @@ func processMessage(ctx context.Context, tx pgx.Tx, matcher *Matcher, rules []ma
 			}
 			continue
 		}
+		// Защита от опечаток поставщика (191510 → 1915100): цена вне коридора
+		// вокруг медианы этого варианта за 7 дней — в карантин, не в прайс.
+		if bad, why, err := priceOutlier(ctx, tx, c.VariantID, srcMsgID, c.PriceRUB, m.posted); err != nil {
+			return stats, err
+		} else if bad {
+			if _, err := tx.Exec(ctx, `
+				INSERT INTO catalog.offers
+				    (variant_id, message_id, source_line, supplier_price_rub, state, review_reason, observed_at)
+				VALUES ($1, $2, $3, $4, 'quarantine', $5, $6)
+				ON CONFLICT (message_id, source_line, variant_id) DO UPDATE SET
+				    supplier_price_rub = EXCLUDED.supplier_price_rub, state = 'quarantine',
+				    review_reason = EXCLUDED.review_reason, updated_at = now()`,
+				c.VariantID, srcMsgID, c.Line, c.PriceRUB, why, m.posted); err != nil {
+				return stats, err
+			}
+			log.Printf("карантин: вариант %d, цена %d — %s", c.VariantID, c.PriceRUB, why)
+			stats.ambiguous++
+			continue
+		}
 		rule, err := markupFor(ctx, tx, rules, c.VariantID)
 		if err != nil {
 			return stats, err
