@@ -33,9 +33,14 @@ var (
 // variants, infers missing SIM/colour, or publishes a price.
 func parseCandidates(text string) []Candidate {
 	out := make([]Candidate, 0)
+	sectionCtx := "" // «iPhone», если выше стоял заголовок раздела без цены
 	for i, raw := range strings.Split(text, "\n") {
 		line := strings.TrimSpace(raw)
 		if len(line) < 5 || len(line) > 200 || strings.Contains(line, "|") || noiseRE.MatchString(line) {
+			continue
+		}
+		if !priceRE.MatchString(line) && !thousandsRE.MatchString(line) {
+			sectionCtx = headerContext(line, sectionCtx)
 			continue
 		}
 		matches := priceRE.FindAllStringSubmatchIndex(line, -1)
@@ -94,11 +99,12 @@ func parseCandidates(text string) []Candidate {
 				value, _ := strconv.Atoi(line[m[2]:m[3]])
 				name := cleanName(line[:m[0]])
 				if value >= 10 && value <= 990 && containsLetter(name) {
-					out = append(out, Candidate{Line: i + 1, Name: name, PriceRUB: value * 1000, Region: regionRE.FindString(line), Confidence: "review"})
+					out = append(out, Candidate{Line: i + 1, Name: applySectionContext(name, sectionCtx), PriceRUB: value * 1000, Region: regionRE.FindString(line), Confidence: "review"})
 				}
 			}
 			continue
 		}
+		chosen.Name = applySectionContext(chosen.Name, sectionCtx)
 		out = append(out, *chosen)
 	}
 	return out

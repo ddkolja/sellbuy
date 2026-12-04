@@ -133,6 +133,11 @@ func (m *Matcher) match(candidates []Candidate, sourceID int64) {
 				continue
 			}
 			if canon != "" {
+				// SIM-тип по флагу региона, если поставщик не написал его в строке.
+				// Неизвестное сочетание (например HK + iPhone 18) — не угадываем.
+				canon = withRegionSIM(canon, candidates[i].Region)
+			}
+			if canon != "" {
 				cn := normalizedName(canon)
 				if matches = aliases[cn]; len(matches) == 0 {
 					matches = byName[cn]
