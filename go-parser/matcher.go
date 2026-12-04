@@ -26,7 +26,7 @@ type Matcher struct {
 }
 
 var storageSpaceRE = regexp.MustCompile(`(?i)(\d+)\s+(gb|tb|гб|тб)\b`)
-var trimPunctRE = regexp.MustCompile(`[•*.,:;()\[\]{}]`)
+var trimPunctRE = regexp.MustCompile(`[•·*.,:;()\[\]{}]`) // «·» — разделитель канона iPad
 
 func normalizedName(name string) string {
 	name = regionRE.ReplaceAllString(name, "")
