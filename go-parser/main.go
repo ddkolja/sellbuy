@@ -36,6 +36,7 @@ func main() {
 	log.SetFlags(log.LstdFlags | log.Lshortfile)
 	dsn := flag.String("dsn", envStr("DATABASE_URL", "postgres://localhost:5432/sellbuy"), "PostgreSQL DSN")
 	once := flag.Bool("once", false, "разобрать накопленное и выйти")
+	dry := flag.Bool("dry", false, "пробный разбор: показать, что получилось, и откатить транзакцию")
 	flag.Parse()
 
 	var err error
@@ -53,7 +54,7 @@ func main() {
 		if err := matcher.refresh(ctx); err != nil {
 			log.Printf("каталог: %v", err)
 		}
-		n, err := drain(ctx, matcher)
+		n, err := drain(ctx, matcher, *dry)
 		if err != nil {
 			log.Fatalf("конвейер: %v", err)
 		}
@@ -79,7 +80,9 @@ type rawMessage struct {
 }
 
 // drain берёт порцию необработанных сообщений и превращает в offers.
-func drain(ctx context.Context, matcher *Matcher) (int, error) {
+// В пробном режиме транзакция откатывается: ни цены, ни отметки об обработке
+// не сохраняются, поэтому прогон можно делать на боевой базе.
+func drain(ctx context.Context, matcher *Matcher, dry bool) (int, error) {
 	tx, err := db.Begin(ctx)
 	if err != nil {
 		return 0, err
@@ -144,6 +147,10 @@ func drain(ctx context.Context, matcher *Matcher) (int, error) {
 		}
 		count++
 	}
+	if dry {
+		log.Printf("пробный прогон: %d сообщений, изменения не сохранены", count)
+		return count, nil
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return 0, err
 	}
@@ -151,8 +158,8 @@ func drain(ctx context.Context, matcher *Matcher) (int, error) {
 }
 
 type parseStats struct {
-	offered, unmatched, ambiguous int
-	parseError                    string
+	offered, unmatched, ambiguous, drafted int
+	parseError                             string
 }
 
 func saveParseResult(ctx context.Context, tx pgx.Tx, rawID int64, stats parseStats) error {
@@ -232,6 +239,7 @@ func processMessage(ctx context.Context, tx pgx.Tx, matcher *Matcher, rules []ma
 		return stats, nil
 	}
 	matcher.match(candidates, m.sourceID)
+	autoDraft(ctx, tx, candidates, &stats)
 	for _, c := range candidates {
 		var variantID any
 		if c.VariantID > 0 {
