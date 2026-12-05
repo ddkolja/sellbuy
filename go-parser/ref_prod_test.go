@@ -1,7 +1,7 @@
 package main
 
 import (
-	"bufio"
+	"encoding/csv"
 	"os"
 	"path/filepath"
 	"sort"
@@ -28,7 +28,14 @@ func TestProdReference(t *testing.T) {
 			byName[n] = append(byName[n], matchedVariant{id, f[1]})
 		}
 	}
-	m := &Matcher{byName: byName, byAlias: map[int64]map[string][]matchedVariant{}}
+	byGen := map[string][]matchedVariant{}
+	for _, f := range readTSV(t, filepath.Join(dir, "variants.tsv")) {
+		id, _ := strconv.ParseInt(f[0], 10, 64)
+		for _, g := range genericKeys(f[2]) {
+			byGen[g] = append(byGen[g], matchedVariant{id, f[1]})
+		}
+	}
+	m := &Matcher{byGen: byGen, byName: byName, byAlias: map[int64]map[string][]matchedVariant{}}
 
 	var total, oldExact, newExact, rejected, ambiguous int
 	unresolved := map[string]int{}
@@ -95,11 +102,19 @@ func readTSV(t *testing.T, path string) [][]string {
 		t.Fatal(err)
 	}
 	defer f.Close()
+	// Выгрузка сделана как CSV с табуляцией: кавычки вокруг названий с дюймами
+	// («Galaxy Tab S10 Lite 10.9" …») — часть формата, а не имени.
+	r := csv.NewReader(f)
+	r.Comma = '	'
+	r.FieldsPerRecord = -1
+	r.LazyQuotes = true
+	rows, err := r.ReadAll()
+	if err != nil {
+		t.Fatal(err)
+	}
 	var out [][]string
-	sc := bufio.NewScanner(f)
-	sc.Buffer(make([]byte, 1<<20), 1<<20)
-	for sc.Scan() {
-		if p := strings.Split(sc.Text(), "\t"); len(p) >= 2 {
+	for _, p := range rows {
+		if len(p) >= 2 {
 			out = append(out, p)
 		}
 	}

@@ -22,6 +22,8 @@ type Matcher struct {
 	loaded  time.Time
 	byName  map[string][]matchedVariant
 	byAlias map[int64]map[string][]matchedVariant
+	byGen   map[string][]matchedVariant // genericKey → варианты
+	byNoSIM map[string][]matchedVariant // iPhone без SIM-суффикса → варианты
 	mu      sync.RWMutex
 }
 
@@ -30,6 +32,7 @@ var trimPunctRE = regexp.MustCompile(`[•·*.,:;()\[\]{}]`) // «·» — ра�
 
 func normalizedName(name string) string {
 	name = regionRE.ReplaceAllString(name, "")
+	name = gkEmojiRE.ReplaceAllString(name, " ")
 	name = strings.ToLower(strings.TrimSpace(name))
 	name = strings.NewReplacer("ё", "е", "гб", "gb", "тб", "tb").Replace(name)
 	name = storageSpaceRE.ReplaceAllString(name, "$1$2")
@@ -61,12 +64,14 @@ func (m *Matcher) refresh(ctx context.Context) error {
 		SELECT v.id, v.canonical_key, v.display_name
 		FROM catalog.variants v
 		JOIN catalog.models m ON m.id = v.model_id
-		WHERE v.status IN ('active','draft') AND m.status = 'active'`)
+		WHERE v.status IN ('active','draft') AND m.status IN ('active','draft')`)
 	if err != nil {
 		return err
 	}
 	defer rows.Close()
 	byName := make(map[string][]matchedVariant)
+	byGen := make(map[string][]matchedVariant)
+	byNoSIM := make(map[string][]matchedVariant)
 	for rows.Next() {
 		var id int64
 		var key, name string
@@ -79,6 +84,14 @@ func (m *Matcher) refresh(ctx context.Context) error {
 		if norm := normalizedName(name); norm != "" {
 			byName[norm] = append(byName[norm], matchedVariant{id, key})
 		}
+		for _, g := range genericKeys(name) {
+			byGen[g] = append(byGen[g], matchedVariant{id, key})
+		}
+		if strings.HasPrefix(strings.ToLower(name), "iphone") {
+			if n := stripSIM(normalizedName(name)); n != "" {
+				byNoSIM[n] = append(byNoSIM[n], matchedVariant{id, key})
+			}
+		}
 	}
 	if err := rows.Err(); err != nil {
 		return err
@@ -86,7 +99,7 @@ func (m *Matcher) refresh(ctx context.Context) error {
 	aliasRows, err := m.db.Query(ctx, `SELECT a.source_id, a.raw_name, v.id, v.canonical_key
 		FROM catalog.variant_aliases a JOIN catalog.variants v ON v.id=a.variant_id
 		JOIN catalog.models m ON m.id=v.model_id
-		WHERE v.status IN ('active','draft') AND m.status='active'`)
+		WHERE v.status IN ('active','draft') AND m.status IN ('active','draft')`)
 	if err != nil {
 		return err
 	}
@@ -108,7 +121,7 @@ func (m *Matcher) refresh(ctx context.Context) error {
 		return err
 	}
 	m.mu.Lock()
-	m.byName, m.byAlias, m.loaded = byName, byAlias, time.Now()
+	m.byName, m.byAlias, m.byGen, m.byNoSIM, m.loaded = byName, byAlias, byGen, byNoSIM, time.Now()
 	m.mu.Unlock()
 	return nil
 }
@@ -116,6 +129,8 @@ func (m *Matcher) refresh(ctx context.Context) error {
 func (m *Matcher) match(candidates []Candidate, sourceID int64) {
 	m.mu.RLock()
 	byName := m.byName
+	byGen := m.byGen
+	byNoSIM := m.byNoSIM
 	aliases := m.byAlias[sourceID]
 	m.mu.RUnlock()
 	for i := range candidates {
@@ -142,6 +157,21 @@ func (m *Matcher) match(candidates []Candidate, sourceID int64) {
 				if matches = aliases[cn]; len(matches) == 0 {
 					matches = byName[cn]
 				}
+				// SIM не указан и флага нет: сопоставляем, только если у этой
+				// комплектации в каталоге ровно один SIM-вариант (решение владельца).
+				if len(matches) == 0 && candidates[i].Region == "" && strings.HasPrefix(cn, "iphone") && stripSIM(cn) == cn {
+					if one := byNoSIM[cn]; len(one) == 1 {
+						matches = one
+					}
+				}
+			}
+		}
+		if len(matches) == 0 {
+			// Последний шаг: симметричный ключ для семейств без своей канонизации.
+			for _, g := range genericKeys(candidates[i].Name) {
+				if matches = byGen[g]; len(matches) > 0 {
+					break
+				}
 			}
 		}
 		switch len(matches) {
@@ -156,3 +186,8 @@ func (m *Matcher) match(candidates []Candidate, sourceID int64) {
 		}
 	}
 }
+
+var simTailRE = regexp.MustCompile(`\s+(?:sim\s*\+\s*esim|esim|2\s*sim|sim)$`)
+
+// stripSIM убирает SIM-суффикс из нормализованного имени iPhone.
+func stripSIM(n string) string { return simTailRE.ReplaceAllString(n, "") }

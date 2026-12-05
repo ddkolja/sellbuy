@@ -25,14 +25,22 @@ func TestProdMessages(t *testing.T) {
 	}
 	byName := map[string][]matchedVariant{}
 	display := map[int64]string{}
+	byGen := map[string][]matchedVariant{}
+	byNoSIM := map[string][]matchedVariant{}
 	for _, f := range readTSV(t, filepath.Join(dir, "variants.tsv")) {
 		id, _ := strconv.ParseInt(f[0], 10, 64)
 		display[id] = f[2]
+		for _, g := range genericKeys(f[2]) {
+			byGen[g] = append(byGen[g], matchedVariant{id, f[1]})
+		}
+		if n := stripSIM(normalizedName(f[2])); len(f[2]) > 6 && f[2][:6] == "iPhone" {
+			byNoSIM[n] = append(byNoSIM[n], matchedVariant{id, f[1]})
+		}
 		if n := normalizedName(f[2]); n != "" {
 			byName[n] = append(byName[n], matchedVariant{id, f[1]})
 		}
 	}
-	m := &Matcher{byName: byName, byAlias: map[int64]map[string][]matchedVariant{}}
+	m := &Matcher{byNoSIM: byNoSIM, byGen: byGen, byName: byName, byAlias: map[int64]map[string][]matchedVariant{}}
 
 	type key struct {
 		src, msg int64
@@ -71,14 +79,10 @@ func TestProdMessages(t *testing.T) {
 		switch {
 		case !ok:
 			missing++
-			if len(missingEx) < 10 {
-				missingEx = append(missingEx, fmt.Sprintf("src %d msg %d стр %d %s %d₽", k.src, k.msg, k.line, display[k.variant], p))
-			}
+			missingEx = append(missingEx, fmt.Sprintf("src %d msg %d стр %d %s %d₽", k.src, k.msg, k.line, display[k.variant], p))
 		case g != p:
 			changed++
-			if len(changedEx) < 10 {
-				changedEx = append(changedEx, fmt.Sprintf("%s: прод %d, новый %d", display[k.variant], p, g))
-			}
+			changedEx = append(changedEx, fmt.Sprintf("%s: прод %d, новый %d", display[k.variant], p, g))
 		default:
 			same++
 		}
