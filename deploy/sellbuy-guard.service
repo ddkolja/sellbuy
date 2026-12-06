@@ -1,0 +1,8 @@
+[Unit]
+Description=SellBuy guard — проверка служб и очереди парсера
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/sellbuy-guard.sh
