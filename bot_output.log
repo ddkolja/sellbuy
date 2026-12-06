@@ -1,4 +1,0 @@
-Traceback (most recent call last):
-  File "/Users/nikolai/Coding/Antigravity/sellbuybot/main.py", line 7, in <module>
-    from pyrogram import Client, filters
-ModuleNotFoundError: No module named 'pyrogram'
