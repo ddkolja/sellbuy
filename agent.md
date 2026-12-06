@@ -7,7 +7,7 @@
 - Публичный `verandaby.shop` переведён на Go-сайт (`sellbuy-site` на `127.0.0.1:8150`). `verandaby.ru` редиректит на `.shop`. WordPress оставлен для `/wp-admin/`, `/wp-login.php`, `/wp-json/`, `/wp-content/` и `/wp-includes/`; конфиг nginx — `deploy/verandaby.shop.conf` в репозитории.
 - `sellbuy-parser` обновлён сборкой из коммита `1594d49` (AirPods/Galaxy, авто-черновики каталога); резервная копия бинарника лежит рядом с суффиксом `.bak-20261206-14c4db5`.
 - PostgreSQL 19: sellbuy живёт в отдельном кластере `19/sellbuy` на `127.0.0.1:5434` (кластер `19/main` на 5433 — CRM и dieza); включены `pg_stat_statements`, `pg_trgm`, `pg_cron`; trigram-индексы на `catalog.variants.display_name` и `catalog.models.name`; настройки под SSD в `/etc/postgresql/19/sellbuy/conf.d/10-sellbuy-tuning.conf`; ежедневный `ANALYZE` в 04:15 через pg_cron. Кластер 17 и его устаревшие копии crm/dieza_omr удалены 6.12; резервные дампы — `/var/backups/sellbuy-pg17-20261206.dump` и `/var/backups/pg17-full-20261206.sql.gz`.
-- Установлены Netdata (`127.0.0.1:19999` за ufw) и Uptime Kuma (Docker, `127.0.0.1:3001`, требует первичной настройки в браузере). Алерты в Telegram не настроены: нужен chat id.
+- Мониторинг: Netdata (`127.0.0.1:19999`, закрыт ufw) шлёт алерты в Telegram (`/etc/netdata/health_alarm_notify.conf`, тестовое уведомление доставлено); Uptime Kuma (Docker, `127.0.0.1:3001`) проверяет сайт и `/api/v1/health` каждые 60 секунд и уведомляет в Telegram. Учётные данные администратора Uptime Kuma хранятся у владельца.
 - Диск: удалён кэш сборки Docker, снимок `os-upgrade-20261114`, старые бинарники и образы, журнал ограничен 500 МБ; занятость снизилась с 82% до 39% (свободно ~119 ГБ).
 
 Разделы ниже проверялись 26–27 ноября; расхождения с этого списка считать устаревшими.
