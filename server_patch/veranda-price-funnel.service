@@ -1,0 +1,9 @@
+[Unit]
+Description=Read-only iPhone price funnel audit
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/root/pricebot
+ExecStart=/root/pricebot/venv/bin/python /root/pricebot/price_funnel_audit.py

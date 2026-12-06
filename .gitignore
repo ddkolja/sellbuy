@@ -71,3 +71,23 @@ bot_output.log
 
 # Claude Code agent tooling
 .claude/
+
+# из ddkolja/sellbuy
+data/
+output/
+.pytest_cache/
+.preview/
+.claude/settings.local.json
+.DS_Store
+*.py[cod]
+*.pem
+*.key
+*.p8
+.env.*
+*.before*
+wordpress/server/live_catalog_*.json
+server_patch/current_*/sources.json
+tilda_iphone18_import.csv
+
+# Миграции БД — часть кода, в git обязательно
+!go/migrations/*.sql

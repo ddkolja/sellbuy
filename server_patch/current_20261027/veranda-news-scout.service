@@ -1,0 +1,11 @@
+[Unit]
+Description=Veranda product news from reviewed public channels via Avitka
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+WorkingDirectory=/opt/veranda-product-scout
+ExecStart=/root/sellbuybot/venv/bin/python /opt/veranda-product-scout/news_scout.py
+TimeoutStartSec=5min

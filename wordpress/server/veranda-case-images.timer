@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily exact-SKU official case photo refresh
+
+[Timer]
+OnCalendar=*-*-* 11:15:00
+Persistent=true
+Unit=veranda-case-images.service
+
+[Install]
+WantedBy=timers.target

@@ -47,6 +47,10 @@ func parseCandidates(text string) []Candidate {
 		if noiseRE.MatchString(line) {
 			continue
 		}
+		if !priceRE.MatchString(line) && !thousandsRE.MatchString(line) {
+			sectionCtx = headerContext(line, sectionCtx)
+			continue
+		}
 		matches := priceRE.FindAllStringSubmatchIndex(line, -1)
 		var chosen *Candidate
 		explicitCount := 0

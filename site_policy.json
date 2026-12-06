@@ -1,0 +1,51 @@
+{
+  "mode": "catalog_without_prices",
+  "max_models": 20,
+  "selection": "explicit_allowlist",
+  "families": [
+    "iPhone",
+    "Samsung smartphones",
+    "AirPods",
+    "Apple Watch",
+    "MacBook",
+    "DJI",
+    "Yandex Alice speakers"
+  ],
+  "selected_model_ids": [
+    "vb-model-001",
+    "vb-model-002",
+    "vb-model-003",
+    "vb-model-004",
+    "vb-model-005",
+    "vb-model-006",
+    "vb-model-007",
+    "vb-model-008",
+    "vb-model-009",
+    "vb-model-010",
+    "vb-model-011",
+    "vb-model-012",
+    "vb-model-013",
+    "vb-model-014",
+    "vb-model-015",
+    "vb-model-016",
+    "vb-model-017",
+    "vb-model-018",
+    "vb-model-019",
+    "vb-model-020"
+  ],
+  "pricing": {
+    "tax": "0.06",
+    "bank": "0.01",
+    "rounding_rub": 100,
+    "markup_rub": {
+      "iPhone": 6000
+    },
+    "unconfigured_family": "hide_in_sales_mode"
+  },
+  "freshness": {
+    "timezone": "Europe/Moscow",
+    "require_supplier_confirmation_today": true,
+    "missing_or_expired_price": "hide_in_sales_mode",
+    "rereading_old_message_confirms_price": false
+  }
+}

@@ -1,0 +1,12 @@
+[Unit]
+Description=Audit iPhone price coverage during the Moscow trading day
+
+[Timer]
+OnCalendar=*-*-* 10:45:00 Europe/Moscow
+OnCalendar=*-*-* 13:00:00 Europe/Moscow
+OnCalendar=*-*-* 18:45:00 Europe/Moscow
+Persistent=true
+Unit=veranda-price-funnel.service
+
+[Install]
+WantedBy=timers.target
