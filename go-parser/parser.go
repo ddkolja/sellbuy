@@ -36,11 +36,15 @@ func parseCandidates(text string) []Candidate {
 	sectionCtx := "" // «iPhone», если выше стоял заголовок раздела без цены
 	for i, raw := range strings.Split(text, "\n") {
 		line := strings.TrimSpace(raw)
-		if len(line) < 5 || len(line) > 200 || strings.Contains(line, "|") || noiseRE.MatchString(line) {
+		if len(line) < 5 || len(line) > 200 || strings.Contains(line, "|") {
 			continue
 		}
 		if !priceRE.MatchString(line) && !thousandsRE.MatchString(line) {
+			// Заголовок раздела («Прайс Galaxy S») нередко содержит слово «прайс».
 			sectionCtx = headerContext(line, sectionCtx)
+			continue
+		}
+		if noiseRE.MatchString(line) {
 			continue
 		}
 		matches := priceRE.FindAllStringSubmatchIndex(line, -1)

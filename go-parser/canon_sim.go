@@ -10,8 +10,8 @@ import (
 // угадывается. Отличия от эталона:
 //   - eSIM-only страны (США, Япония, ЗАЛ…) → eSIM для всех поколений 14 и новее
 //     (эталон перечислял 14–17, потому что новых не существовало);
-//   - HK/MO и CN для поколения 18+ остаются «неизвестно» — правила Apple для
-//     них ещё не подтверждены, эталон тоже отдавал пусто.
+//   - HK/MO для поколения 18+ → SIM + eSIM (решение владельца 2026-12-04, как у 17);
+//   - CN для поколения 18+ остаётся «неизвестно» — правило не подтверждено.
 
 var (
 	esimOnlyCountries = setOf("US", "CA", "MX", "JP", "AE", "SA", "BH", "KW", "QA", "OM", "GU", "PR", "VI")
@@ -72,7 +72,7 @@ func iphoneSimForRegion(model, region string) string {
 		}
 		return ""
 	case hkMoCountries[region]:
-		if gen == 17 && !isE {
+		if gen >= 17 && !isE {
 			return "SIM + eSIM"
 		}
 		if strings.Contains(model, "mini") && (gen == 12 || gen == 13) {

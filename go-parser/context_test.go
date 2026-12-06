@@ -59,7 +59,7 @@ func TestIPhoneSimForRegion(t *testing.T) {
 		{"18 pro 256gb", "KR", "SIM + eSIM"},
 		{"17 pro 256gb", "HK", "SIM + eSIM"},
 		{"16 pro 256gb", "HK", "2 SIM"},
-		{"18 pro 256gb", "HK", ""}, // неизвестно — не угадываем
+		{"18 pro 256gb", "HK", "SIM + eSIM"}, // решение владельца 2026-12-04
 		{"18 pro 256gb", "CN", ""},
 		{"17 256gb", "CN", "2 SIM"},
 		{"air 256gb", "CN", "eSIM"},
@@ -78,7 +78,25 @@ func TestIPhoneSimForRegion(t *testing.T) {
 	if got := withRegionSIM("iPhone 17 Pro 256GB Black eSIM", "🇭🇰"); got != "iPhone 17 Pro 256GB Black eSIM" {
 		t.Errorf("SIM из строки должен быть главнее региона: %q", got)
 	}
-	if got := withRegionSIM("iPhone 18 Pro 256GB Black", "🇭🇰"); got != "" {
-		t.Errorf("HK+18 должен остаться неизвестным: %q", got)
+	if got := withRegionSIM("iPhone 18 Pro 256GB Black", "🇭🇰"); got != "iPhone 18 Pro 256GB Black SIM + eSIM" {
+		t.Errorf("HK+18 → SIM + eSIM: %q", got)
+	}
+}
+
+func TestGalaxySectionContext(t *testing.T) {
+	txt := "Прайс Galaxy S\n\n➖➖➖➖➖➖➖➖➖➖➖➖\n• S25 12/256Gb (SM-S931B) Mint 🇮🇳 - 49000₽\n• S26 Ultra 12/256Gb Black 🇷🇺 - 99000₽\n➖➖➖➖➖➖➖➖➖➖➖➖\nПрайс Прочее\n• Xiaomi Power Bank 3 10000 2USB Silver PB100DZM  - 1700₽\n• A57 5G 8/256Gb Black - 30000₽\n"
+	cs := parseCandidates(txt)
+	var names []string
+	for _, c := range cs {
+		names = append(names, c.Name)
+	}
+	want := []string{"Galaxy S25 12/256Gb (SM-S931B) Mint 🇮🇳", "Galaxy S26 Ultra 12/256Gb Black 🇷🇺", "Xiaomi Power Bank 3 10000 2USB Silver PB100DZM", "A57 5G 8/256Gb Black"}
+	if len(names) != len(want) {
+		t.Fatalf("got %q", names)
+	}
+	for i := range want {
+		if names[i] != want[i] {
+			t.Errorf("%d: got %q want %q", i, names[i], want[i])
+		}
 	}
 }

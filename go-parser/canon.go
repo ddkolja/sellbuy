@@ -95,6 +95,10 @@ func canonicalizeName(name string) (canon, reject string) {
 	if strings.Contains(low, "iphone") && !strings.Contains(low, "case") && !strings.Contains(low, "чехол") {
 		return canonIPhone(low)
 	}
+	if (strings.Contains(low, "airpods") || strings.Contains(low, "earpods")) &&
+		!strings.Contains(low, "case") && !strings.Contains(low, "чехол") {
+		return canonAirPods(low)
+	}
 	return "", ""
 }
 
@@ -138,9 +142,11 @@ func canonIPhone(low string) (string, string) {
 			gen = m[1] + m[2]
 			continue
 		}
-		if (t == "air" || t == "se") && gen == "" {
+		if (t == "air" || t == "se" || t == "duo") && gen == "" {
 			if t == "se" {
 				gen = "SE"
+			} else if t == "duo" {
+				gen = "Duo"
 			} else {
 				gen = "Air"
 			}
@@ -161,7 +167,7 @@ func canonIPhone(low string) (string, string) {
 			storage = t[:1] + "TB"
 			continue
 		}
-		if iphoneColorWords[t] {
+		if iphoneColorWords[t] || t == "night" || t == "star" {
 			colors = append(colors, upperFirst(t))
 			continue
 		}
@@ -198,8 +204,21 @@ func canonIPhone(low string) (string, string) {
 		return "", "iPhone без объёма памяти"
 	}
 	var base string
+	colorStr := strings.Join(colors, " ")
 	if hasMod("air") || gen == "Air" {
 		base = "iPhone Air"
+		colorStr = airColor(colorStr)
+		if sim == "" {
+			sim = "eSIM" // у Air только eSIM
+		}
+	} else if gen == "Duo" {
+		base = "iPhone Duo"
+		if colorStr == "White" {
+			colorStr = "Star White"
+		}
+		if sim == "" {
+			sim = "eSIM"
+		}
 	} else {
 		base = "iPhone " + gen
 		for _, m := range []string{"pro", "max", "plus", "mini"} {
@@ -213,7 +232,7 @@ func canonIPhone(low string) (string, string) {
 		}
 	}
 	parts := []string{base}
-	for _, p := range []string{storage, strings.Join(colors, " "), sim} {
+	for _, p := range []string{storage, colorStr, sim} {
 		if p != "" {
 			parts = append(parts, p)
 		}
@@ -226,4 +245,19 @@ func upperFirst(s string) string {
 		return string(unicode.ToUpper(r)) + s[i+len(string(r)):]
 	}
 	return s
+}
+
+// airColor — поставщики пишут короткие цвета, в каталоге iPhone Air — полные.
+func airColor(c string) string {
+	switch c {
+	case "Blue":
+		return "Sky Blue"
+	case "Gold":
+		return "Light Gold"
+	case "White":
+		return "Cloud White"
+	case "Black":
+		return "Space Black"
+	}
+	return c
 }
