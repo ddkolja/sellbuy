@@ -8,6 +8,130 @@
   const tg = window.Telegram && window.Telegram.WebApp;
   const insideTg = !!(tg && tg.initData);
   const root = document.documentElement;
+  let loginGateRendered = false;
+  let loginChallenge = null;
+  let loginPollTimer = null;
+  let loginPollInFlight = false;
+  let loginRedirecting = false;
+
+  function scheduleLoginPoll(delay) {
+    clearTimeout(loginPollTimer);
+    if (loginChallenge && !loginRedirecting) {
+      loginPollTimer = setTimeout(pollTelegramLogin, delay);
+    }
+  }
+
+  async function prepareTelegramLogin() {
+    const button = document.getElementById("telegram-login-button");
+    const fallback = document.getElementById("telegram-login-fallback");
+    const status = document.getElementById("telegram-login-status");
+    try {
+      const response = await origFetch("/api/web-login/start", { method: "POST" });
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      loginChallenge = await response.json();
+      button.href = loginChallenge.telegram_url;
+      button.textContent = "Войти через Telegram";
+      button.removeAttribute("aria-disabled");
+      fallback.href = loginChallenge.telegram_web_url;
+      fallback.hidden = false;
+      status.textContent = "Нажмите кнопку и подтвердите вход в Telegram. Эта вкладка откроет панель сама.";
+      await pollTelegramLogin();
+    } catch (_) {
+      status.textContent = "Не удалось начать вход. Обновите страницу и попробуйте ещё раз.";
+    }
+  }
+
+  async function pollTelegramLogin() {
+    if (!loginChallenge || loginPollInFlight || loginRedirecting) return;
+    const status = document.getElementById("telegram-login-status");
+    if (!status) return;
+    clearTimeout(loginPollTimer);
+    loginPollInFlight = true;
+    try {
+      const response = await origFetch("/api/web-login/claim", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          challenge: loginChallenge.challenge,
+          browser_secret: loginChallenge.browser_secret,
+        }),
+      });
+      if (response.status === 410) {
+        loginChallenge = null;
+        status.textContent = "Время входа истекло. Обновите страницу и попробуйте ещё раз.";
+        return;
+      }
+      if (response.status === 403) {
+        loginChallenge = null;
+        status.textContent = "У этого аккаунта нет доступа к панели.";
+        return;
+      }
+      if (response.status === 401) {
+        status.textContent = "Ожидаю подтверждение в Telegram…";
+        return;
+      }
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      const data = await response.json();
+      if (data.status === "approved") {
+        // claim выдаёт cookie; переход возможен только если браузер его сохранил.
+        const meResponse = await origFetch("/api/me", { cache: "no-store" });
+        if (meResponse.status === 403) {
+          loginChallenge = null;
+          status.textContent = "У этого аккаунта нет доступа к панели.";
+          return;
+        }
+        if (!meResponse.ok) throw new Error("Session cookie was not accepted");
+        const me = await meResponse.json();
+        if (!me.uid || !me.role || me.uid !== data.uid) {
+          throw new Error("Session identity mismatch");
+        }
+        loginRedirecting = true;
+        loginChallenge = null;
+        localStorage.setItem("sb_uid", String(me.uid));
+        localStorage.setItem("sb_role", me.role);
+        status.textContent = "Вход подтверждён. Открываю панель…";
+        location.replace("/index.html");
+        return;
+      }
+    } catch (_) {
+      status.textContent = "Не удалось завершить вход. Проверяю соединение и повторю попытку…";
+    } finally {
+      loginPollInFlight = false;
+      scheduleLoginPoll(document.hidden ? 4000 : 1500);
+    }
+  }
+
+  // Фоновые таймеры замедляются, пока открыт Telegram. При возврате проверяем сразу.
+  window.addEventListener("focus", pollTelegramLogin);
+  window.addEventListener("pageshow", pollTelegramLogin);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) pollTelegramLogin();
+  });
+
+  function showLoginGate(message) {
+    const render = () => {
+      if (loginGateRendered) return;
+      loginGateRendered = true;
+      localStorage.removeItem("sb_token");
+      localStorage.removeItem("sb_role");
+      localStorage.removeItem("sb_uid");
+      document.cookie = "sb_token=; path=/; max-age=0; SameSite=Lax; Secure";
+      document.body.innerHTML =
+        '<div class="login-gate"><div class="lg-card">' +
+        '<div class="lg-logo">S</div>' +
+        '<h1 style="margin-bottom:8px">Вход в SellBuy</h1>' +
+        '<p class="muted" style="margin-bottom:18px">' +
+        (message || "Сессия отсутствует или закончилась. Подтвердите вход через Telegram.") +
+        '</p>' +
+        '<a id="telegram-login-button" class="btn block" href="#" aria-disabled="true" onclick="return this.getAttribute(\'aria-disabled\') !== \'true\'">Подготавливаю вход…</a>' +
+        '<a id="telegram-login-fallback" href="#" target="_blank" rel="noopener" hidden style="display:block;margin-top:14px;font-size:13px">Открыть Telegram в браузере</a>' +
+        '<p id="telegram-login-status" class="muted" style="margin-top:14px;font-size:12px">Подготовка безопасного входа…</p>' +
+        '</div></div>';
+      prepareTelegramLogin();
+    };
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", render, { once: true });
+    else render();
+  }
 
   // ── Тема ──────────────────────────────────────────────────
   if (insideTg) {
@@ -40,7 +164,7 @@
     localStorage.setItem("sb_token", tok);
     document.cookie = "sb_token=" + encodeURIComponent(tok) + "; path=/; max-age=" + 60 * 60 * 24 * 30 + "; SameSite=Lax; Secure";
     params.delete("token");
-    history.replaceState(null, "", location.pathname + (params.toString() ? "?" + params.toString() : ""));
+    history.replaceState(null, "", location.pathname + (params.toString() ? "?" + params.toString() : "") + location.hash);
   }
 
   // ── Идентификация пользователя ────────────────────────────
@@ -51,10 +175,10 @@
     const tok = localStorage.getItem("sb_token") || "";
     const p = tok.split(":");
     if (p.length === 3) return parseInt(p[0]) || 0;
-    return 0;
+    return parseInt(localStorage.getItem("sb_uid") || "0") || 0;
   }
 
-  const authorized = () => insideTg || !!localStorage.getItem("sb_token");
+  const authorized = () => insideTg || !!localStorage.getItem("sb_token") || !!localStorage.getItem("sb_uid");
 
   // ── fetch: авто-подстановка авторизации для /api/ ─────────
   const origFetch = window.fetch.bind(window);
@@ -140,12 +264,24 @@
 
   // Роль пользователя: admin — вся панель, prices — только рабочее место «Цены»
   let ROLE = localStorage.getItem("sb_role") || "admin";
-  fetch("/api/me").then(r => r.ok ? r.json() : null).then(d => {
+  const sessionCheck = insideTg ? Promise.resolve() : fetch("/api/me").then(r => {
+    if (r.status === 401 || r.status === 403) {
+      showLoginGate(r.status === 403
+        ? "У этого аккаунта нет доступа к панели. Войдите через Telegram под аккаунтом сотрудника."
+        : undefined);
+      return null;
+    }
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return r.json();
+  }).then(d => {
     if (d && d.role && d.role !== ROLE) {
       ROLE = d.role;
       localStorage.setItem("sb_role", ROLE);
     }
-  }).catch(() => {});
+    if (d && d.uid) localStorage.setItem("sb_uid", String(d.uid));
+  }).catch(() => {
+    showLoginGate("Не удалось проверить вход. Проверьте соединение и обновите страницу.");
+  });
 
 
   // ── Отрисовка каркаса ─────────────────────────────────────
@@ -157,13 +293,7 @@
 
     // Гейт: страница требует входа, а его нет
     if (!authorized() && !document.body.hasAttribute("data-noauth")) {
-      document.body.innerHTML =
-        '<div class="login-gate"><div class="lg-card">' +
-        '<div class="lg-logo">S</div>' +
-        "<h1 style='margin-bottom:8px'>SellBuy</h1>" +
-        '<p class="muted" style="margin-bottom:18px">Панель управления торговым ботом.<br>Для входа открой Telegram-бота и отправь команду <b class="mono">/web</b> — бот пришлёт персональную ссылку.</p>' +
-        '<a class="btn block" href="https://t.me/" onclick="return false" style="pointer-events:none;opacity:.6">' + icons.key + " Вход по ссылке из бота</a>" +
-        "</div></div>";
+      showLoginGate();
       return;
     }
 
@@ -224,7 +354,10 @@
     esc: (s) => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])),
     api: async function (path, opts) {
       const r = await fetch(path, opts);
-      if (r.status === 401) {
+      if (r.status === 401 || r.status === 403) {
+        showLoginGate(r.status === 403
+          ? "У этого аккаунта нет доступа к разделу. Войдите через Telegram под аккаунтом сотрудника."
+          : undefined);
         // Telegram Desktop восстанавливает вкладку мини-аппа из кэша БЕЗ initData —
         // сессия «протухла». Лечится только переоткрытием мини-аппа.
         // (в обычном браузере tg тоже существует, но platform === 'unknown')
@@ -240,6 +373,8 @@
     },
   };
 
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", shell);
-  else shell();
+  sessionCheck.then(() => {
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", shell);
+    else shell();
+  });
 })();
