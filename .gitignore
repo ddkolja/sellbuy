@@ -3,12 +3,19 @@ venv*/
 __pycache__/
 *.pyc
 .env
+.env.*
+!.env.example
+!.env.*.example
 *.db
 *.db-wal
 *.db-shm
 *.sqlite
 *.sqlite3
 *.sql
+!go/migrations/*.sql
+!go-api/order_details.sql
+!go-parser/parse_review.sql
+!go-site/*.sql
 *.bak
 *.bak-*
 *.bak2-*
@@ -18,6 +25,12 @@ debug*.py
 test_*.py
 .venv-mac/
 .idea/
+.vscode/
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
 *.log
 *.exp
 
@@ -37,6 +50,24 @@ ios/*.xcodeproj/xcuserdata/
 
 # Go binary
 go/sellbuybot-go
+go/*-linux
+go-api/*-linux
+go-ingest/*-linux
+go-migrate/*-linux
+go-parser/*-linux
+go-pricebot/*-linux
+go-site/*-linux
+go-ingest/sellbuy-ingest
+go-parser/sellbuy-parser
+*.exe
+
+# Python and test caches
+.pytest_cache/
+
+# Local test output
+coverage.out
+parser_test_output.txt
+bot_output.log
 
 # Claude Code agent tooling
 .claude/
