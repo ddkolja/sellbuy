@@ -6,7 +6,7 @@ import Observation
 @MainActor
 @Observable
 final class Store {
-    static let base = URL(string: "https://verandaby.ru/api/v1")!
+    static let base = URL(string: "https://verandaby.shop/api/v1")!
 
     private(set) var items: [Item] = []
     private(set) var prices: [String: Int] = [:]

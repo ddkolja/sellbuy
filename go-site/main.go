@@ -57,7 +57,7 @@ type catalogOption struct {
 var layout = template.Must(template.New("layout").Parse(`<!doctype html><html lang="ru"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{{.Title}} — Veranda BY</title>
-<link rel="canonical" href="https://verandaby.ru{{.Canonical}}">
+<link rel="canonical" href="https://verandaby.shop{{.Canonical}}">
 <link rel="icon" type="image/png" href="/wp-content/themes/veranda-theme/assets/veranda-logo.png">
 <link rel="stylesheet" href="/wp-content/themes/veranda-theme/style.css">
 <link rel="stylesheet" href="/wp-content/themes/veranda-theme/editorial.css">
@@ -103,6 +103,7 @@ func page(w http.ResponseWriter, r *http.Request, slug string) {
 		return
 	}
 	html = strings.ReplaceAll(html, "https://verandaby.ru/", "/")
+	html = strings.ReplaceAll(html, "https://verandaby.shop/", "/")
 	if slug != "home" && !strings.HasPrefix(strings.TrimSpace(html), "<main") {
 		html = `<main class="page-wrap"><div class="container"><h1 class="page-title">` + template.HTMLEscapeString(title) + `</h1>` + html + `</div></main>`
 	}

@@ -37,7 +37,7 @@ func LoadConfig() *Config {
 		cfg.DatabaseURL = "postgres://localhost:5432/sellbuy"
 	}
 	if cfg.ShopURL == "" {
-		cfg.ShopURL = "https://verandaby.ru/shop/"
+		cfg.ShopURL = "https://verandaby.shop/shop/"
 	}
 	if cfg.ManagerURL == "" {
 		cfg.ManagerURL = "https://t.me/veranda_by39"

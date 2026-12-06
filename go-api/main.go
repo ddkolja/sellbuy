@@ -159,7 +159,8 @@ func cors(next http.Handler) http.Handler {
 		h := w.Header()
 		h.Set("Vary", "Origin")
 		switch origin {
-		case "https://verandaby.ru", "https://www.verandaby.ru", "https://sellbuybot.dieza.net":
+		case "https://verandaby.shop", "https://www.verandaby.shop",
+			"https://verandaby.ru", "https://www.verandaby.ru", "https://sellbuybot.dieza.net":
 			h.Set("Access-Control-Allow-Origin", origin)
 		case "":
 		default:

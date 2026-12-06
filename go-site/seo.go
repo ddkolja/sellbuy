@@ -8,7 +8,7 @@ import (
 
 func robots(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	w.Write([]byte("User-agent: *\nAllow: /\nDisallow: /manage/\nSitemap: https://verandaby.ru/sitemap.xml\n"))
+	w.Write([]byte("User-agent: *\nAllow: /\nDisallow: /manage/\nSitemap: https://verandaby.shop/sitemap.xml\n"))
 }
 
 func sitemap(w http.ResponseWriter, r *http.Request) {
@@ -31,7 +31,7 @@ func sitemap(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		b.WriteString(`<url><loc>`)
-		xml.EscapeText(&b, []byte("https://verandaby.ru"+path))
+		xml.EscapeText(&b, []byte("https://verandaby.shop"+path))
 		b.WriteString(`</loc></url>`)
 	}
 	if rows.Err() != nil {
