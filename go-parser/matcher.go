@@ -24,6 +24,7 @@ type Matcher struct {
 	byAlias map[int64]map[string][]matchedVariant
 	byGen   map[string][]matchedVariant // genericKey → варианты
 	byNoSIM map[string][]matchedVariant // iPhone без SIM-суффикса → варианты
+	byNo5G  map[string][]matchedVariant // имя без «5G» → варианты
 	mu      sync.RWMutex
 }
 
@@ -35,6 +36,7 @@ func normalizedName(name string) string {
 	name = gkEmojiRE.ReplaceAllString(name, " ")
 	name = strings.ToLower(strings.TrimSpace(name))
 	name = strings.NewReplacer("ё", "е", "гб", "gb", "тб", "tb").Replace(name)
+	name = airPodsRE.ReplaceAllString(name, "airpods")
 	name = storageSpaceRE.ReplaceAllString(name, "$1$2")
 	name = trimPunctRE.ReplaceAllString(name, " ")
 	// Эти два сокращения цветов продавцов зафиксированы в каталоге
@@ -72,6 +74,7 @@ func (m *Matcher) refresh(ctx context.Context) error {
 	byName := make(map[string][]matchedVariant)
 	byGen := make(map[string][]matchedVariant)
 	byNoSIM := make(map[string][]matchedVariant)
+	byNo5G := make(map[string][]matchedVariant)
 	for rows.Next() {
 		var id int64
 		var key, name string
@@ -83,6 +86,9 @@ func (m *Matcher) refresh(ctx context.Context) error {
 		}
 		if norm := normalizedName(name); norm != "" {
 			byName[norm] = append(byName[norm], matchedVariant{id, key})
+			if s := strip5G(norm); s != norm {
+				byNo5G[s] = append(byNo5G[s], matchedVariant{id, key})
+			}
 		}
 		for _, g := range genericKeys(name) {
 			byGen[g] = append(byGen[g], matchedVariant{id, key})
@@ -121,7 +127,7 @@ func (m *Matcher) refresh(ctx context.Context) error {
 		return err
 	}
 	m.mu.Lock()
-	m.byName, m.byAlias, m.byGen, m.byNoSIM, m.loaded = byName, byAlias, byGen, byNoSIM, time.Now()
+	m.byName, m.byAlias, m.byGen, m.byNoSIM, m.byNo5G, m.loaded = byName, byAlias, byGen, byNoSIM, byNo5G, time.Now()
 	m.mu.Unlock()
 	return nil
 }
@@ -131,6 +137,7 @@ func (m *Matcher) match(candidates []Candidate, sourceID int64) {
 	byName := m.byName
 	byGen := m.byGen
 	byNoSIM := m.byNoSIM
+	byNo5G := m.byNo5G
 	aliases := m.byAlias[sourceID]
 	m.mu.RUnlock()
 	for i := range candidates {
@@ -167,6 +174,15 @@ func (m *Matcher) match(candidates []Candidate, sourceID int64) {
 			}
 		}
 		if len(matches) == 0 {
+			// «5G» поставщика — маркетинговая пометка, в каталоге её обычно нет.
+			// Принимаем только единственный вариант, иначе не угадываем.
+			if s := strip5G(norm); s != norm {
+				if one := byNo5G[s]; len(one) == 1 {
+					matches = one
+				}
+			}
+		}
+		if len(matches) == 0 {
 			// Последний шаг: симметричный ключ для семейств без своей канонизации.
 			for _, g := range genericKeys(candidates[i].Name) {
 				if matches = byGen[g]; len(matches) > 0 {
@@ -191,3 +207,10 @@ var simTailRE = regexp.MustCompile(`\s+(?:sim\s*\+\s*esim|esim|2\s*sim|sim)$`)
 
 // stripSIM убирает SIM-суффикс из нормализованного имени iPhone.
 func stripSIM(n string) string { return simTailRE.ReplaceAllString(n, "") }
+
+var g5RE = regexp.MustCompile(`\b5g\b`)
+
+// strip5G убирает пометку 5G из нормализованного имени.
+func strip5G(n string) string {
+	return strings.Join(strings.Fields(g5RE.ReplaceAllString(n, " ")), " ")
+}

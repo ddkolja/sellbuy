@@ -26,6 +26,7 @@ var (
 	thousandsRE = regexp.MustCompile(`(?i)[-–—]\s*(\d{2,3})\s*(?:[тtкk]\.?|тыс\.?)?\s*$`)
 	regionRE    = regexp.MustCompile(`🇪🇺|🇭🇰|🇺🇸|🇯🇵|🇰🇷|🇦🇪|🇨🇳|🇬🇧|🇷🇺`)
 	noiseRE     = regexp.MustCompile(`(?i)прайс|отзывы|ваканси|работа|доставка|под\s+заказ|предзаказ|в\s+пути|ожидает|нет\s+в\s+налич|дефект|скол|вмятин|уценка|восстановлен|\bASIS\b|\blocked\b|активирован|обменка|куплю`)
+	quantityRE  = regexp.MustCompile(`(?i)^(от|from)\s*\d+\s*(шт\.?|pcs?\.?)?$`)
 	spaceRE     = regexp.MustCompile(`\s+`)
 )
 
@@ -75,7 +76,7 @@ func parseCandidates(text string) []Candidate {
 				continue
 			}
 			name := cleanName(line[:m[0]])
-			if name == "" || !containsLetter(name) {
+			if name == "" || !containsLetter(name) || quantityRE.MatchString(name) {
 				continue
 			}
 			confidence := "review"
@@ -106,7 +107,7 @@ func parseCandidates(text string) []Candidate {
 			if m := thousandsRE.FindStringSubmatchIndex(line); m != nil {
 				value, _ := strconv.Atoi(line[m[2]:m[3]])
 				name := cleanName(line[:m[0]])
-				if value >= 10 && value <= 990 && containsLetter(name) {
+				if value >= 10 && value <= 990 && containsLetter(name) && !quantityRE.MatchString(name) {
 					out = append(out, Candidate{Line: i + 1, Name: applySectionContext(name, sectionCtx), PriceRUB: value * 1000, Region: regionRE.FindString(line), Confidence: "review"})
 				}
 			}
