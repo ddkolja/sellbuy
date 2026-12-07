@@ -2,8 +2,9 @@
 
 Актуально на 6 декабря 2026 года (московское время). Боевые пути и службы ниже проверены по SSH на `ubuntu@137.74.113.227`; перед правкой сверяйте исходники с серверным релизом.
 
-## Изменения 6 декабря 2026
+## Изменения 6–7 декабря 2026
 
+- Исправлена привилегия: у `sellbuy_ingest` не было `UPDATE` на `ingest.raw_messages`, поэтому `INSERT ... ON CONFLICT DO UPDATE` падал с `permission denied` и правки сообщений терялись. Выдан `GRANT UPDATE`, ingest перезапущен и догнал 687 сообщений; парсер разобрал очередь.
 - Публичный `verandaby.shop` переведён на Go-сайт (`sellbuy-site` на `127.0.0.1:8150`). `verandaby.ru` редиректит на `.shop`. WordPress оставлен для `/wp-admin/`, `/wp-login.php`, `/wp-json/`, `/wp-content/` и `/wp-includes/`; конфиг nginx — `deploy/verandaby.shop.conf` в репозитории.
 - `sellbuy-parser` обновлён сборкой из коммита `1594d49` (AirPods/Galaxy, авто-черновики каталога); резервная копия бинарника лежит рядом с суффиксом `.bak-20261206-14c4db5`.
 - PostgreSQL 19: sellbuy живёт в отдельном кластере `19/sellbuy` на `127.0.0.1:5434` (кластер `19/main` на 5433 — CRM и dieza); включены `pg_stat_statements`, `pg_trgm`, `pg_cron`; trigram-индексы на `catalog.variants.display_name` и `catalog.models.name`; настройки под SSD в `/etc/postgresql/19/sellbuy/conf.d/10-sellbuy-tuning.conf`; ежедневный `ANALYZE` в 04:15 через pg_cron. Кластер 17 и его устаревшие копии crm/dieza_omr удалены 6.12; резервные дампы — `/var/backups/sellbuy-pg17-20261206.dump` и `/var/backups/pg17-full-20261206.sql.gz`.

@@ -56,3 +56,11 @@ if out=$(sudo -u postgres psql -p 5434 -d sellbuy -Atc \
 else
   alarm "db" "🔴 PostgreSQL 19 недоступна: $(echo "$out" | head -1)"
 fi
+
+errs=$(journalctl -u sellbuy-ingest -u sellbuy-ingest-2 -u sellbuy-parser -u sellbuy-site -u sellbuy-api \
+  --since "10 min ago" -o cat 2>/dev/null | grep -cE 'SQLSTATE|panic:' || true)
+if [ "${errs:-0}" -ge 5 ] 2>/dev/null; then
+  alarm "dberr" "🔴 Ошибки БД в журналах служб за 10 минут: $errs"
+else
+  recover "dberr" "🟢 Ошибки БД в журналах прекратились"
+fi
