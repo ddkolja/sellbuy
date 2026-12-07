@@ -42,6 +42,7 @@ var (
 	draftStorRE   = regexp.MustCompile(`(?i)\b(\d{2,4})\s*(gb|гб)\b|\b([124])\s*(tb|тб)\b`)
 	draftMMRE     = regexp.MustCompile(`(?i)\b\d{2}\s*mm\b`)
 	draftBadRE    = regexp.MustCompile(`(?i)чехол|case|кабел|заряд|пленк|плёнк|стекл|ремеш|адаптер|держател|сумк|кейс|подставк|переходник|комплект|аксессуар|\bbuds\b|\bkit\b|bundle|\bстрап`)
+	draftSimRE    = regexp.MustCompile(`(?i)\b(?:e?sim|[12]\s*sim)\b`)
 	draftNoise    = map[string]bool{"5g": true, "nfc": true, "global": true, "dual": true, "sim": true, "ds": true, "smartphone": true, "смартфон": true}
 	draftInchRE   = regexp.MustCompile(`''|”|″`)
 )
@@ -71,6 +72,11 @@ func deriveDraft(name string) (draftSpec, string) {
 		category = "Планшеты"
 	default:
 		category = "Телефоны"
+	}
+	if category == "Телефоны" && !draftSimRE.MatchString(clean) {
+		// Без явного SIM/eSIM телефон в каталог не заводим: владелец запретил
+		// угадывать комплектацию.
+		return draftSpec{}, "телефон без указания SIM"
 	}
 
 	// Граница «модель | остальное» — первая метка памяти или размера корпуса.

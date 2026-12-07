@@ -32,6 +32,18 @@ func TestQuantityRE(t *testing.T) {
 	}
 }
 
+func TestDraftPhonesRequireSIM(t *testing.T) {
+	if _, why := deriveDraft("Samsung Galaxy S25 12/256GB Black"); why == "" {
+		t.Fatal("телефон без SIM не должен становиться черновиком")
+	}
+	if _, why := deriveDraft("Samsung Galaxy S25 12/256GB Black eSIM"); why != "" {
+		t.Fatalf("телефон с eSIM должен проходить: %s", why)
+	}
+	if _, why := deriveDraft("Samsung Galaxy Tab S10 6/128GB Gray"); why != "" {
+		t.Fatalf("планшет без SIM должен проходить: %s", why)
+	}
+}
+
 func TestMatchWithout5GUnique(t *testing.T) {
 	m := &Matcher{
 		byName:  map[string][]matchedVariant{},

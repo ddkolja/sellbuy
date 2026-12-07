@@ -16,6 +16,7 @@ __pycache__/
 !go-api/order_details.sql
 !go-parser/parse_review.sql
 !go-site/*.sql
+!scripts/*.sql
 *.bak
 *.bak-*
 *.bak2-*
