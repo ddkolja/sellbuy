@@ -92,6 +92,29 @@ func TestAccessoryDraft(t *testing.T) {
 	}
 }
 
+func TestYandexDraft(t *testing.T) {
+	cases := []struct {
+		name, model, category string
+	}{
+		{"🇷🇺Яндекс Эмби-лампа", "Яндекс Эмби-лампа", "Аксессуары"},
+		{"Яндекс Станция Макс Чёрный", "Яндекс Станция Макс", "Умные колонки"},
+		{"Яндекс Пульт", "Яндекс Пульт", "Аксессуары"},
+	}
+	for _, c := range cases {
+		d, why := deriveYandexDraft(c.name)
+		if why != "" {
+			t.Errorf("%q: отказ: %s", c.name, why)
+			continue
+		}
+		if d.Brand != "Яндекс" || d.Model != c.model || d.Category != c.category {
+			t.Errorf("%q: получили %+v", c.name, d)
+		}
+	}
+	if _, why := deriveYandexDraft("Яндекс Станция Миди Чёрный"); why == "" {
+		t.Error("существующая колонка не должна становиться новым товаром")
+	}
+}
+
 func TestDraftPhonesRequireSIM(t *testing.T) {
 	if _, why := deriveDraft("Samsung Galaxy S25 12/256GB Black"); why == "" {
 		t.Fatal("телефон без SIM не должен становиться черновиком")
