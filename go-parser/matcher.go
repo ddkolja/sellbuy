@@ -30,12 +30,23 @@ type Matcher struct {
 
 var storageSpaceRE = regexp.MustCompile(`(?i)(\d+)\s+(gb|tb|гб|тб)\b`)
 var trimPunctRE = regexp.MustCompile(`[•·*.,:;()\[\]{}]`) // «·» — разделитель канона iPad
+var parenRE = regexp.MustCompile(`(?i)\([^)]*(?:оранж|черн|бел|зел|сер|син|красн|фиолет|желт|розов|голуб|бирюз|коралл|лайм|ориг|копия)[^)]*\)`)
+var colorKorallRE = regexp.MustCompile(`(?i)коралл($|\s)`)
+var colorFioletRE = regexp.MustCompile(`(?i)фиолет(\.|$|\s)`)
+var wordChasyRE = regexp.MustCompile(`(?i)часы`)
 
 func normalizedName(name string) string {
 	name = regionRE.ReplaceAllString(name, "")
 	name = gkEmojiRE.ReplaceAllString(name, " ")
+	name = parenRE.ReplaceAllString(name, " ")
 	name = strings.ToLower(strings.TrimSpace(name))
 	name = strings.NewReplacer("ё", "е", "гб", "gb", "тб", "tb").Replace(name)
+	// «Яндекс Станция Миди» и «Яндекс Миди» — одна модель; «часы»/«часов»
+	// и короткие цвета продавца приводим к написанию каталога.
+	name = strings.ReplaceAll(name, "яндекс станция", "яндекс")
+	name = wordChasyRE.ReplaceAllString(name, "часов")
+	name = colorKorallRE.ReplaceAllString(name, "коралловый$1")
+	name = colorFioletRE.ReplaceAllString(name, "фиолетовый$1")
 	name = airPodsRE.ReplaceAllString(name, "airpods")
 	name = storageSpaceRE.ReplaceAllString(name, "$1$2")
 	name = trimPunctRE.ReplaceAllString(name, " ")

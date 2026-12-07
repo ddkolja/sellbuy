@@ -8,7 +8,12 @@ func TestNormalizedName(t *testing.T) {
 		"Air Pods Pro 3":         "airpods pro 3",
 		"🎮Dualsense Edge white":  "dualsense edge white",
 		"iPhone 17 256 Gb White": "iphone 17 256gb white",
-		"Яндекс Станция Стрит Black (Черный) 🇷🇺": "яндекс станция стрит black черный",
+		"Яндекс Станция Стрит Black (Черный) 🇷🇺": "яндекс стрит black",
+		"Яндекс Миди Оранжевый":                  "яндекс миди оранжевый",
+		"Яндекс Лайт 2 без часы Коралл":          "яндекс лайт 2 без часов коралловый",
+		"Яндекс Станция Мини 3 Про Серый":        "яндекс мини 3 про серый",
+		"Яндекс Станция Стрит Green (Зелёная)":   "яндекс стрит green",
+		"iPhone 17 Pro (Max) 256GB":              "iphone 17 pro max 256gb",
 	}
 	for in, want := range cases {
 		if got := normalizedName(in); got != want {
@@ -54,6 +59,36 @@ func TestAudioDraft(t *testing.T) {
 	}
 	if _, why := deriveAudioDraft("Чехол для AirPods 4"); why == "" {
 		t.Error("чехол не должен становиться товаром")
+	}
+}
+
+func TestAccessoryDraft(t *testing.T) {
+	cases := []struct {
+		name, brand, model string
+	}{
+		{"🔌Samsung 25W Type-C Black+cable (ОРИГ)", "Samsung", "25W Type-C Adapter"},
+		{"🔌Apple USB Type-C 20W Power Adapter MUVV3ZM/A", "Apple", "Power Adapter 20W"},
+		{"🔌Google Charger 45W USB-C White", "Google", "Charger 45W USB-C"},
+		{"🔌OnePlus SUPERVOOC 120w Dual Ports GaN с кабелем Белый", "OnePlus", "SUPERVOOC 120W GaN"},
+	}
+	for _, c := range cases {
+		d, why := deriveAccessoryDraft(c.name)
+		if why != "" {
+			t.Errorf("%q: отказ: %s", c.name, why)
+			continue
+		}
+		if d.Brand != c.brand || d.Model != c.model || d.Category != "Аксессуары" {
+			t.Errorf("%q: получили %+v", c.name, d)
+		}
+	}
+	for _, n := range []string{
+		"OnePlus 15 5G 12/256Gb CPH2747 Infinite Blackбез зарядки 🇪🇺",
+		"⛽️Зарядная станция (Оригинал)",
+		"Xiaomi Power Bank 3 10000 2USB Silver PB100DZM",
+	} {
+		if _, why := deriveAccessoryDraft(n); why == "" {
+			t.Errorf("%q не должен становиться адаптером", n)
+		}
 	}
 }
 

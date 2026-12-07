@@ -192,14 +192,17 @@ func autoDraft(ctx context.Context, tx pgx.Tx, cs []Candidate, stats *parseStats
 	}
 	for i := range cs {
 		c := &cs[i]
-		if c.MatchStatus != "unmatched" || c.PriceRUB < 3000 || c.PriceRUB > 700000 {
+		if c.MatchStatus != "unmatched" || c.PriceRUB <= 0 || c.PriceRUB > 700000 {
 			continue
 		}
-		d, why := deriveAudioDraft(c.Name)
+		d, why := deriveAccessoryDraft(c.Name)
+		if why != "" {
+			d, why = deriveAudioDraft(c.Name)
+		}
 		if why != "" {
 			d, why = deriveDraft(c.Name)
 		}
-		if why != "" {
+		if why != "" || (c.PriceRUB < 3000 && d.Category != "Аксессуары") {
 			continue
 		}
 		id, key, err := ensureDraft(ctx, tx, d)
