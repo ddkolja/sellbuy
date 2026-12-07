@@ -66,7 +66,7 @@ select id, model_id from (
            ) rn
     from vkeys d
     where d.status = 'draft'
-      and d.category in ('Планшеты', 'Часы', 'Аксессуары')
+      and d.category in ('Планшеты', 'Часы', 'Аксессуары', 'Наушники', 'Акустика')
       and exists (select 1 from catalog.offers o where o.variant_id = d.id)
       and not exists (
           select 1 from vkeys a

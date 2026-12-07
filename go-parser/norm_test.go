@@ -32,6 +32,31 @@ func TestQuantityRE(t *testing.T) {
 	}
 }
 
+func TestAudioDraft(t *testing.T) {
+	cases := []struct {
+		name, brand, model, category string
+	}{
+		{"🎧Air Pods 4", "Apple", "AirPods 4", "Наушники"},
+		{"🎧 Air Pods Pro 3", "Apple", "AirPods Pro 3", "Наушники"},
+		{"Samsung Galaxy Buds 4 Black/EU/PA 🇦🇪", "Samsung", "Galaxy Buds 4", "Наушники"},
+		{"Sony WH-1000XM6 Black", "Sony", "WH-1000XM6", "Наушники"},
+		{"Marshall Emberton III Cream", "Marshall", "Emberton III", "Акустика"},
+	}
+	for _, c := range cases {
+		d, why := deriveAudioDraft(c.name)
+		if why != "" {
+			t.Errorf("%q: отказ: %s", c.name, why)
+			continue
+		}
+		if d.Brand != c.brand || d.Model != c.model || d.Category != c.category {
+			t.Errorf("%q: получили %+v", c.name, d)
+		}
+	}
+	if _, why := deriveAudioDraft("Чехол для AirPods 4"); why == "" {
+		t.Error("чехол не должен становиться товаром")
+	}
+}
+
 func TestDraftPhonesRequireSIM(t *testing.T) {
 	if _, why := deriveDraft("Samsung Galaxy S25 12/256GB Black"); why == "" {
 		t.Fatal("телефон без SIM не должен становиться черновиком")

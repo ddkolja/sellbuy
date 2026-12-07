@@ -195,7 +195,10 @@ func autoDraft(ctx context.Context, tx pgx.Tx, cs []Candidate, stats *parseStats
 		if c.MatchStatus != "unmatched" || c.PriceRUB < 3000 || c.PriceRUB > 700000 {
 			continue
 		}
-		d, why := deriveDraft(c.Name)
+		d, why := deriveAudioDraft(c.Name)
+		if why != "" {
+			d, why = deriveDraft(c.Name)
+		}
 		if why != "" {
 			continue
 		}
