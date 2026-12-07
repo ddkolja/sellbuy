@@ -64,3 +64,11 @@ if [ "${errs:-0}" -ge 5 ] 2>/dev/null; then
 else
   recover "dberr" "🟢 Ошибки БД в журналах прекратились"
 fi
+
+offers=$(sudo -u postgres psql -p 5434 -d sellbuy -Atc \
+  "select count(*) from catalog.current_offers" 2>/dev/null || echo 0)
+if [ "${offers:-0}" -lt 10 ] 2>/dev/null; then
+  alarm "offers" "🔴 В каталоге нет актуальных цен: $offers предложений"
+else
+  recover "offers" "🟢 Актуальные цены в каталоге снова есть: $offers"
+fi
