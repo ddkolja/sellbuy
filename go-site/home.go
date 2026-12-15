@@ -116,7 +116,7 @@ var homeTmpl = template.Must(template.New("home").Parse(`<main class="hm">
 </section>
 <section class="hm-promo">
   <div class="hm-promo__copy"><h2>Выбирайте<br>с уверенностью.</h2><p>Подберём устройство, уточним цену и наличие перед покупкой.</p><a class="hm-btn hm-btn--light" href="/contacts/">Написать в Telegram</a></div>
-  <img class="hm-promo__img" src="` + themeAssets + `veranda-living-room-v2.png" alt="" loading="lazy">
+  <img class="hm-promo__img" src="` + themeAssets + `veranda-living-room-v2.webp" alt="" loading="lazy" width="1672" height="941">
 </section>
 <section class="hm-steps">
   <div class="hm-step"><span>01</span><b>Точная модель</b><p>Подберём устройство под ваши задачи.</p></div>
