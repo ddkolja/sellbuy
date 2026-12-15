@@ -50,6 +50,7 @@ func genericKey(name string) string {
 	s = gkEmojiRE.ReplaceAllString(s, " ")
 	s = draftRegionRE.ReplaceAllString(regionRE.ReplaceAllString(s, " "), " ")
 	s = strings.NewReplacer("ё", "е", "’", "'", "×", "x").Replace(s)
+	s = miPrefixRE.ReplaceAllString(s, "xiaomi $1")
 	s = gkInchRE.ReplaceAllString(s, " ")
 	s = gkSlashRE.ReplaceAllString(s, "/")
 	s = gkMemPairRE.ReplaceAllString(s, "$1/$2 ")
@@ -58,6 +59,10 @@ func genericKey(name string) string {
 		unit := "gb"
 		if g[2] == "tb" || g[2] == "тб" {
 			unit = "tb"
+		}
+		// 1024GB и 1TB — один объём: иначе один товар живёт под двумя ключами.
+		if g[1] == "1024" && unit == "gb" {
+			return "1tb"
 		}
 		return g[1] + unit
 	})

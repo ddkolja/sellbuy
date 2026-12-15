@@ -29,6 +29,10 @@ type Matcher struct {
 }
 
 var storageSpaceRE = regexp.MustCompile(`(?i)(\d+)\s+(gb|tb|гб|тб)\b`)
+// «1024GB» и «1TB» — одна и та же память; поставщики пишут оба варианта.
+var storage1024RE = regexp.MustCompile(`(?i)\b1024\s*(?:gb|гб)\b`)
+// «Mi 17 Ultra» у части поставщиков и «Xiaomi 17 Ultra» в каталоге — одна модель.
+var miPrefixRE = regexp.MustCompile(`^mi\s+(\d)`)
 var trimPunctRE = regexp.MustCompile(`[•·*.,:;()\[\]{}]`) // «·» — разделитель канона iPad
 var parenRE = regexp.MustCompile(`(?i)\([^)]*(?:оранж|черн|бел|зел|сер|син|красн|фиолет|желт|розов|голуб|бирюз|коралл|лайм|ориг|копия)[^)]*\)`)
 var colorKorallRE = regexp.MustCompile(`(?i)коралл($|\s)`)
@@ -49,6 +53,8 @@ func normalizedName(name string) string {
 	name = colorFioletRE.ReplaceAllString(name, "фиолетовый$1")
 	name = airPodsRE.ReplaceAllString(name, "airpods")
 	name = storageSpaceRE.ReplaceAllString(name, "$1$2")
+	name = storage1024RE.ReplaceAllString(name, "1tb")
+	name = miPrefixRE.ReplaceAllString(name, "xiaomi $1")
 	name = trimPunctRE.ReplaceAllString(name, " ")
 	// Эти два сокращения цветов продавцов зафиксированы в каталоге
 	// для семейства iPhone 17 Pro.

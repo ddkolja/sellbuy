@@ -14,6 +14,10 @@ func TestNormalizedName(t *testing.T) {
 		"Яндекс Станция Мини 3 Про Серый":        "яндекс мини 3 про серый",
 		"Яндекс Станция Стрит Green (Зелёная)":   "яндекс стрит green",
 		"iPhone 17 Pro (Max) 256GB":              "iphone 17 pro max 256gb",
+		"Mi 17 Ultra 16/1024Gb Black 🇪🇺":         "xiaomi 17 ultra 16/1tb black",
+		"Xiaomi 17 Ultra 16/1024GB Starlit Green": "xiaomi 17 ultra 16/1tb starlit green",
+		"Mi 15 12/512GB Green":                   "xiaomi 15 12/512gb green",
+		"Xiaomi 17 Ultra 16/1TB Black":           "xiaomi 17 ultra 16/1tb black",
 	}
 	for in, want := range cases {
 		if got := normalizedName(in); got != want {
