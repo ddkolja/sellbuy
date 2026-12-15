@@ -222,7 +222,13 @@ func loadCatalog() ([]section, map[string]indexEntry, int, int, error) {
 		FROM catalog.categories c
 		JOIN catalog.models m ON m.category_id = c.id
 		JOIN catalog.variants v ON v.model_id = m.id
-		LEFT JOIN catalog.current_offers co ON co.variant_id = v.id
+		LEFT JOIN (
+			-- Один вариант — одна строка: current_offers содержит оффер на каждого
+			-- поставщика, и прямой JOIN размножал варианты в выдаче каталога.
+			SELECT variant_id, min(retail_price_rub) AS retail_price_rub
+			FROM catalog.current_offers
+			GROUP BY variant_id
+		) co ON co.variant_id = v.id
 		LEFT JOIN catalog.variant_photos vp ON vp.variant_id = v.id
 		WHERE c.id IS NOT NULL AND m.status = 'active' AND v.status = 'active'
 		ORDER BY c.name, m.brand, m.name, v.display_name`)
