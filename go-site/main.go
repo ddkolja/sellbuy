@@ -54,27 +54,6 @@ type catalogOption struct {
 	Active      bool
 }
 
-var layout = template.Must(template.New("layout").Parse(`<!doctype html><html lang="ru"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{.Title}} — Veranda BY</title>
-<link rel="canonical" href="https://verandaby.shop{{.Canonical}}">
-<link rel="icon" type="image/png" href="/wp-content/themes/veranda-theme/assets/veranda-logo.png">
-<link rel="stylesheet" href="/wp-content/themes/veranda-theme/style.css">
-<link rel="stylesheet" href="/wp-content/themes/veranda-theme/editorial.css">
-<link rel="stylesheet" href="/wp-content/themes/veranda-theme/v2.css">
-<link rel="stylesheet" href="/wp-content/themes/veranda-theme/relaunch.css">
-<link rel="stylesheet" href="/site.css"></head><body>
-<div class="announcement">VERANDA BY · ТЕХНИКА С ЧЕЛОВЕЧЕСКИМ ПОДХОДОМ</div>
-<header class="site-header"><div class="container header-inner">
-<a class="brand-mark" href="/" aria-label="Veranda BY — главная"><img src="/wp-content/themes/veranda-theme/assets/veranda-logo.png" alt=""><span class="brand-wordmark">VERANDA BY<small>ТЕХНИКА И СЕРВИС</small></span></a>
-<nav class="main-nav" aria-label="Основное меню"><a href="/catalog/">Каталог</a><a href="/about/">О нас</a><a href="/delivery/">Доставка и оплата</a><a href="/contacts/">Контакты</a></nav>
-<div class="header-actions"><a class="phone-link" href="tel:+79030002848">+7 903 000 28 48</a><a class="cart-link" href="/request/">Корзина <span id="cart-count">0</span></a><button class="menu-toggle" aria-label="Открыть каталог" aria-controls="mobile-menu" aria-expanded="false" type="button">☰</button></div>
-</div><div class="mobile-menu" id="mobile-menu" hidden><div class="container"><a href="/catalog/">Каталог</a><a href="/about/">О магазине</a><a href="/contacts/">Контакты</a></div></div></header>
-{{.Content}}
-<footer class="site-footer"><div class="container"><div class="footer-inner"><div><a class="brand-mark brand-mark--footer" href="/"><img src="/wp-content/themes/veranda-theme/assets/veranda-logo.png" alt=""><span class="brand-wordmark">VERANDA BY<small>ТЕХНИКА И СЕРВИС</small></span></a><p>Подберём устройство, уточним цену и наличие перед покупкой.</p></div><div><strong>Магазин</strong><a href="/catalog/">Каталог</a><a href="/request/">Корзина</a><a href="/about/">О нас</a><a href="/delivery/">Доставка и оплата</a></div><div><strong>Контакты</strong><a href="tel:+79030002848">+7 903 000 28 48</a><p>Москва, Багратионовский проезд, 7к3<br>ТЦ «Горбушкин двор», 1 этаж, B1-039<br>Ежедневно 10:00–20:00</p></div></div><div class="copyright">© {{.Year}} Veranda BY. Перед покупкой менеджер подтвердит цену и наличие.</div></div></footer>
-<div class="contact-widget" id="contact-widget"><div class="contact-widget__panel" id="contact-widget-panel" hidden><div class="contact-widget__heading"><strong>Напишите нам</strong><span>Подскажем по товару и проверим цену.</span></div><a class="contact-widget__link" href="https://t.me/veranda_by39" target="_blank" rel="noopener noreferrer">Telegram ↗</a><a class="contact-widget__link" href="tel:+79030002848">Позвонить +7 903 000 28 48 ↗</a><a class="contact-widget__request" href="/request/">Проверить цену товаров в корзине →</a></div><button class="contact-widget__toggle" type="button" aria-controls="contact-widget-panel" aria-expanded="false">✦ Связаться</button></div>
-<script src="/site.js" defer></script></body></html>`))
-
 func render(w http.ResponseWriter, r *http.Request, title string, content template.HTML) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	canonical := r.URL.EscapedPath()
@@ -256,9 +235,6 @@ func catalogCategories(r *http.Request) ([]catalogOption, error) {
 			return nil, err
 		}
 		o.Label = o.Name
-		if o.Name == "Телефоны" {
-			o.Label = "Смартфоны"
-		}
 		out = append(out, o)
 	}
 	return out, rows.Err()
@@ -391,9 +367,6 @@ func catalog(w http.ResponseWriter, r *http.Request) {
 			i = len(sections)
 			sectionIndex[g.Category] = i
 			label := g.Category
-			if label == "Телефоны" {
-				label = "Смартфоны"
-			}
 			sections = append(sections, catalogSection{Name: g.Category, Label: label, Count: categoryResultCounts[g.Category]})
 		}
 		sections[i].Groups = append(sections[i].Groups, g)
@@ -476,7 +449,7 @@ func main() {
 			return
 		}
 		if r.URL.Path == "/" {
-			page(w, r, "home")
+			homePage(w, r)
 			return
 		}
 		path := strings.Trim(r.URL.Path, "/")
@@ -515,6 +488,7 @@ func main() {
 	mux.Handle("/wp-content/uploads/", http.StripPrefix("/wp-content/uploads/", allowedFiles(uploadDir, uploadExtensions)))
 	mux.Handle("/site-media/", http.StripPrefix("/site-media/", http.FileServer(http.Dir(env("SITE_MEDIA_DIR", "/var/lib/sellbuy/site-uploads")))))
 	mux.Handle("/site.js", http.FileServer(http.Dir(env("STATIC_DIR", "/opt/sellbuy/site/static"))))
+	mux.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir(env("STATIC_DIR", "/opt/sellbuy/site/static")))))
 	mux.Handle("/site.css", http.FileServer(http.Dir(env("STATIC_DIR", "/opt/sellbuy/site/static"))))
 	server := &http.Server{Addr: env("LISTEN", "127.0.0.1:8150"), Handler: mux, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 60 * time.Second}
 	log.Printf("Veranda Go site on %s", server.Addr)
