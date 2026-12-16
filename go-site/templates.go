@@ -37,6 +37,6 @@ var catalogTmpl = template.Must(template.New("catalog").Funcs(template.FuncMap{"
 
 var productTmpl = template.Must(template.New("product").Parse(`<main class="page-wrap"><div class="container"><nav class="site-breadcrumb"><a href="/catalog/">Каталог</a> / {{.Category}} / {{.Brand}}</nav>
 <div class="site-product"><div class="site-product__image">{{if .Photo}}<img src="{{.Photo}}" alt="{{.Title}}">{{end}}</div><div><span class="eyebrow">{{.Brand}} / {{.Model}}</span><h1>{{.Title}}</h1>
-<p class="site-product__price">{{if .Price}}{{.Price}} ₽{{else}}Узнать цену{{end}}</p><p>Менеджер подтвердит наличие и окончательную цену перед покупкой.</p>
+<p class="site-product__price">{{if .Price}}{{.Price}} ₽{{else}}Цена по запросу{{end}}</p><p>Менеджер подтвердит наличие и окончательную цену перед покупкой.</p>
 <button class="button site-add" type="button" data-id="{{.ID}}" data-name="{{.Title}}" data-price="{{.Price}}">Добавить в корзину</button>
 <div class="site-product__description">{{.Description}}</div></div></div></div></main>`))

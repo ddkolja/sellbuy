@@ -235,9 +235,6 @@ func catalogCategories(r *http.Request) ([]catalogOption, error) {
 			return nil, err
 		}
 		o.Label = o.Name
-		if o.Name == "Телефоны" {
-			o.Label = "Смартфоны"
-		}
 		out = append(out, o)
 	}
 	return out, rows.Err()
@@ -370,9 +367,6 @@ func catalog(w http.ResponseWriter, r *http.Request) {
 			i = len(sections)
 			sectionIndex[g.Category] = i
 			label := g.Category
-			if label == "Телефоны" {
-				label = "Смартфоны"
-			}
 			sections = append(sections, catalogSection{Name: g.Category, Label: label, Count: categoryResultCounts[g.Category]})
 		}
 		sections[i].Groups = append(sections[i].Groups, g)
