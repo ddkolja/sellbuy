@@ -1,0 +1,9 @@
+{
+  "name":"veranda-pond",
+  "private":true,
+  "type":"module",
+  "scripts":{"build":"node rig.mjs && node studio.mjs && esbuild scene.js --bundle --minify --format=esm --outfile=../static/pond/scene.js"},
+  "devDependencies":{
+    "three":"0.180.0","gsap":"3.13.0","esbuild":"0.25.12","@gltf-transform/core":"4.2.1","@gltf-transform/extensions":"4.2.1","@gltf-transform/functions":"4.2.1","meshoptimizer":"0.24.0","sharp":"0.34.5","playwright":"1.58.2","basisu":"1.16.3"
+  }
+}

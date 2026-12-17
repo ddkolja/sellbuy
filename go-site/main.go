@@ -122,6 +122,7 @@ func scanProduct(rows pgx.Rows) (product, error) {
 	var description string
 	err := rows.Scan(&p.ID, &p.Slug, &p.Title, &p.Category, &p.Brand, &p.Model, &p.Photo,
 		&description, &p.RegularPrice, &p.PriceKnown, &p.PriceAt, &p.LivePrice)
+	p.Photo = normalizePhoto(p.Photo)
 	p.Description = template.HTML(description)
 	if err == nil {
 		p.URL = template.URL("/product/" + p.Slug + "/")
@@ -371,6 +372,10 @@ func catalog(w http.ResponseWriter, r *http.Request) {
 		}
 		sections[i].Groups = append(sections[i].Groups, g)
 	}
+	// Keep page membership, filters and every configuration unchanged.
+	for _, section := range sections {
+		sort.SliceStable(section.Groups, func(i, j int) bool { return section.Groups[i].Photo != "" && section.Groups[j].Photo == "" })
+	}
 	totalProducts := 0
 	for _, c := range categories {
 		totalProducts += c.Count
@@ -413,8 +418,42 @@ func productPage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "database", 500)
 		return
 	}
+	rows.Close()
+	d := detailsData{product: p}
+	var photos []string
+	err = pool.QueryRow(r.Context(), `SELECT photos FROM site.products WHERE wp_id=$1 AND active`, p.ID).Scan(&photos)
+	if err != nil {
+		http.Error(w, "database", 500)
+		return
+	}
+	for _, photo := range photos {
+		if photo != "" {
+			d.Gallery = append(d.Gallery, normalizePhoto(photo))
+		}
+	}
+	if p.Model != "" {
+		related, err := pool.Query(r.Context(), productSelect+` AND p.category=$1 AND p.brand=$2 AND p.model=$3 ORDER BY p.title,p.wp_id`, p.Category, p.Brand, p.Model)
+		if err != nil {
+			http.Error(w, "database", 500)
+			return
+		}
+		defer related.Close()
+		for related.Next() {
+			q, err := scanProduct(related)
+			if err != nil {
+				http.Error(w, "database", 500)
+				return
+			}
+			d.Variants = append(d.Variants, q)
+		}
+		if related.Err() != nil {
+			http.Error(w, "database", 500)
+			return
+		}
+		d.Choices = choices(p, d.Variants)
+	}
 	var b strings.Builder
-	if err := productTmpl.Execute(&b, p); err != nil {
+	if err := productTmpl.Execute(&b, d); err != nil {
 		http.Error(w, "render", 500)
 		return
 	}

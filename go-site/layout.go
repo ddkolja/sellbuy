@@ -9,14 +9,14 @@ var layout = template.Must(template.New("layout").Parse(`<!doctype html><html la
 <title>{{.Title}} — Veranda BY</title>
 <link rel="canonical" href="https://verandaby.shop{{.Canonical}}">
 <link rel="icon" type="image/png" href="/wp-content/themes/veranda-theme/assets/veranda-logo.png">
-<link rel="stylesheet" href="/static/fonts/fonts.css?v=20261215d">
-<link rel="stylesheet" href="/site.css?v=20261215d"></head><body>
+<link rel="stylesheet" href="/static/fonts/fonts.css?v=pond1">
+<link rel="stylesheet" href="/site.css?v=pond1">{{if eq .Canonical "/"}}<link rel="stylesheet" href="/static/pond/journey.css?v=12">{{end}}</head><body>
 <header class="vh"><div class="vh__inner">
-<a class="vh__brand" href="/">Veranda BY</a>
+<a class="vh__brand" href="/"><img src="/static/pond/veranda-logo.png" alt="Veranda BY"></a>
 <nav class="vh__nav" aria-label="Основное меню"><a href="/catalog/">Каталог</a><a href="/about/">О нас</a><a href="/delivery/">Доставка и оплата</a><a href="/contacts/">Контакты</a></nav>
 <div class="vh__actions">
-<a class="vh__icon" href="/catalog/" aria-label="Поиск по каталогу"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg></a>
-<a class="vh__cart" href="/request/"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8h12l-1 12H7L6 8z"></path><path d="M9 8a3 3 0 016 0"></path></svg><span>Корзина · <span id="cart-count">0</span></span></a>
+<a class="vh__icon" href="/catalog/#search" aria-label="Поиск по каталогу"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg></a>
+<a class="vh__cart" href="/request/"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8h12l-1 12H7L6 8z"></path><path d="M9 8a3 3 0 016 0"></path></svg><span><span class="basket-label">Корзина</span> <span aria-live="polite" id="cart-count">0</span></span></a>
 <button class="menu-toggle" aria-label="Открыть меню" aria-controls="mobile-menu" aria-expanded="false" type="button">☰</button>
 </div>
 </div>
@@ -33,5 +33,5 @@ var layout = template.Must(template.New("layout").Parse(`<!doctype html><html la
 <div class="vf__word" aria-hidden="true">Veranda BY</div>
 <div class="vf__bottom"><span>© {{.Year}} Veranda BY</span><span>Перед покупкой менеджер подтвердит цену и наличие</span></div>
 </div></footer>
-<div class="contact-widget" id="contact-widget"><div class="contact-widget__panel" id="contact-widget-panel" hidden><div class="contact-widget__heading"><strong>Напишите нам</strong><span>Подскажем по товару и проверим цену.</span></div><a class="contact-widget__link" href="https://t.me/veranda_by39" target="_blank" rel="noopener noreferrer">Telegram ↗</a><a class="contact-widget__link" href="tel:+79030002848">Позвонить +7 903 000 28 48 ↗</a><a class="contact-widget__request" href="/request/">Проверить цену товаров в корзине →</a></div><button class="contact-widget__toggle" type="button" aria-controls="contact-widget-panel" aria-expanded="false">Связаться</button></div>
-<script src="/site.js" defer></script></body></html>`))
+<div class="contact-widget" id="contact-widget"><div class="contact-widget__panel" id="contact-widget-panel" hidden><div class="contact-widget__heading"><strong>Напишите нам</strong><span>Подскажем по товару и проверим цену.</span></div><a class="contact-widget__link" href="https://t.me/veranda_by39" target="_blank" rel="noopener noreferrer">Telegram ↗</a><a class="contact-widget__link" href="tel:+79030002848">Позвонить +7 903 000 28 48 ↗</a><a class="contact-widget__request" href="/request/">Проверить цену товаров в корзине →</a></div><button class="contact-widget__toggle" type="button" aria-controls="contact-widget-panel" aria-expanded="false" aria-label="Связаться"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M21 11a9 9 0 0 1-12 8.5L4 21l1.2-5A9 9 0 1 1 21 11Z"/><path d="M8 10h8m-8 4h5"/></svg></button></div>
+<script src="/site.js?v=pond1" defer></script></body></html>`))

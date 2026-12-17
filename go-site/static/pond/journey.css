@@ -1,0 +1,154 @@
+/* Framing matches the approved Iris key visual. Only the homepage loads this file. */
+:root{--pad:5.7vw;--nav:clamp(74px,10.5svh,110px)}
+html{scroll-padding-top:0}
+.vh{position:fixed;inset:0 0 auto;background:none;pointer-events:none}
+.vh>*{pointer-events:auto}
+.vh__inner{max-width:none;padding-inline:var(--pad);height:var(--nav);font-size:clamp(13px,1.03vw,17px)}
+.vh__brand,.vh__brand:after{font-size:clamp(22px,1.96vw,36px);letter-spacing:-.058em}
+.vh__brand img{width:2.4em;height:auto;margin:-.17em -.22em 0 -.49em;clip-path:inset(0 0 18% 0)}
+.vh__nav a,.vh__cart{font-weight:400;font-size:inherit}
+.vh__actions{padding:0 16px;gap:24px;border-radius:28px;background:#ffffffec;min-height:45px}
+.vh__cart:hover{background:none;color:#26734f}
+.vh__cart svg,.vh__icon svg{width:23px;height:23px;stroke-width:1.55}
+body:has(.away) .vh__inner,body:has(.menu-toggle[aria-expanded=true]) .vh__inner{background:#fffffff5}
+body:not(:has(.away)) .contact-widget:not(:focus-within):has([aria-expanded=false]){visibility:hidden}
+.journey{--h:max(650px,100svh);--tint:136 210 182;--power:.65}
+.journey .habitat{height:var(--h);top:0;margin-bottom:calc(-1 * var(--h));z-index:2}
+.habitat canvas{mask-image:none}
+.journey .chapter,.journey:not(.live) .chapter:not(.opening){min-height:var(--h);padding:var(--nav) var(--pad) 5svh;justify-content:start;text-align:left;align-items:center}
+.journey .chapter:nth-of-type(even){justify-content:end}
+.journey .chapter .copy,.journey:not(.live) .chapter:not(.opening) .copy{width:46%;max-width:760px;z-index:3;opacity:1;background:none}
+.journey .chapter :is(h1,h2){font:400 min(6.65vw,11.4svh)/.96 "Times New Roman",serif;letter-spacing:-.048em;text-wrap:initial;margin:0 0 .32em}
+.journey .opening h1{font-size:min(7.35vw,12.25svh);line-height:.918;margin-bottom:.28em;word-spacing:0}
+.opening h1 br{display:initial}
+.journey .chapter p{display:block;font-size:clamp(15px,1.23vw,21px);line-height:1.53;letter-spacing:-.019em;color:#365549;margin:0 0 1.65em}
+.journey .chapter.opening .copy{position:absolute;top:24.4%;left:var(--pad);max-width:none;width:auto}
+.journey .opening .enter{padding:0 24px 0 27px;gap:28px;min-height:56px;font-size:16px;margin:0;font-weight:400}
+.plate,.plate img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:92% 45%}
+.live .plate{visibility:hidden}
+.focus-item,.discover{z-index:4}
+.focus-item{position:absolute;display:flex;align-items:center;right:var(--pad);bottom:5.3%;border-radius:18px;background:#fffffff0;padding:10px 20px 10px 8px;gap:12px;box-shadow:0 10px 38px #12372214}
+.focus-item img{width:80px;height:80px;object-fit:contain;transform:scale(1.13)}
+.focus-item b{font-size:18px;line-height:1.7;letter-spacing:-.04em;font-weight:500;display:block}
+.focus-item span{margin-left:24px;font-size:22px;align-self:start;margin-top:3px}
+.discover{left:var(--pad);bottom:6%;opacity:1!important}
+.discover span{width:43px;height:43px}
+.world{position:absolute;inset:auto auto 0 0;width:min(55vw,var(--h));aspect-ratio:1;background-image:url(worlds.webp);background-size:201% 201%;mask-image:linear-gradient(transparent,#000 13%,#000 89%,transparent);pointer-events:none}
+.world.orbit,.world.pine{right:0;left:auto;transform:scaleX(-1);background-position:100% 0}
+.world.pine{background-position:100% 100%}
+.world.lotus{background-position:0 100%}
+.world:after{content:'';position:absolute;inset:-1px;background:linear-gradient(90deg,transparent 90%,white)}
+.species img,.species .watch{height:clamp(50px,9svh,130px)}
+.species a{font-size:clamp(14px,1.1vw,20px)}
+.makers{gap:1.4svh 1.6vw}
+.makers a{font-size:clamp(20px,min(2vw,4svh),44px)}
+.reach .enter{padding:12px 24px}
+.showcase{--wx:70%;--wy:48%;--tone:191 220 202;overflow:clip;isolation:isolate}
+.showcase:before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse 52% 51% at var(--wx) 50%,rgb(var(--tone) / .76),transparent);pointer-events:none}
+#light{--wx:29%;--wy:48%}
+#light:before{background:radial-gradient(ellipse 35% 36% at var(--wx) var(--wy),white,transparent 65%),radial-gradient(ellipse 61% 50% at var(--wx) 52%,rgb(var(--tint) / var(--power)),transparent),radial-gradient(ellipse 52% 40% at 20% 62%,#35625445,transparent)}
+.journey .showcase .copy{position:static;max-width:none}
+.journey .showcase h2{font-size:clamp(42px,5.6vw,114px)}
+.slide{display:block;font-size:clamp(18px,1.8vw,33px);letter-spacing:-.035em;line-height:1.26;max-width:19em}
+.slide .textlink{display:table;font-size:16px;margin-top:22px;letter-spacing:-.02em}
+.device{display:grid;place-items:center;perspective:1000px}
+.device img{height:100%;width:100%;object-fit:contain;min-height:0;max-height:100%;mix-blend-mode:multiply;transition:transform .65s cubic-bezier(.15,.72,.24,1);transform:rotateY(var(--ry,0deg)) rotateX(var(--rx,0deg)) rotate(var(--angle,-7deg)) scale(var(--zoom,1))}
+.device:hover img,.slide:focus-visible img{--zoom:1.07}
+.enhanced .device{position:absolute;left:var(--wx);top:var(--wy);transform:translate(-50%,-50%);width:35vw;height:48svh;display:block;mix-blend-mode:multiply}
+#light .device{--angle:5deg}
+.controls,.lighting,.lighting label{display:flex;align-items:center;gap:12px}
+.controls{margin-top:32px}
+.showcase button{cursor:pointer;color:var(--ink);border:1px solid #aac2b9;background:white;border-radius:50%;width:50px;height:50px;font-size:24px;line-height:1}
+.controls button:hover{background:#092d23;color:white}
+.lighting{margin-top:4svh;flex-wrap:wrap;font-size:14px}
+.lighting button{width:32px;height:32px;background:rgb(var(--chip));border:3px solid white}
+.lighting [aria-pressed=true]{outline:1px solid #092d23}
+.lighting input{width:min(14vw,200px);cursor:pointer}
+.journey:not(.enhanced) .device img{width:90px;height:90px}
+.journey:not(.enhanced) .slide{margin:18px 0;font-size:16px}
+@media(min-aspect-ratio:2/1){.plate img{object-position:75% 42%}.journey .chapter.opening .copy{top:20%}}
+@media(max-aspect-ratio:5/4),(max-width:980px){
+ .vh__nav{display:none}.menu-toggle{display:block}.vh__actions{gap:16px}
+ .plate{inset:auto -3% 0 auto;width:130%;height:auto;aspect-ratio:1672/941;mask-image:linear-gradient(transparent,#000 16%)}
+ .journey .chapter.opening .copy{top:16%}.journey .opening h1{font-size:8.2vw}
+}
+@media(max-aspect-ratio:4/5),(max-width:760px){
+ :root{--pad:6vw;--nav:74px}
+ .journey{--h:max(760px,100svh)}
+ .vh__inner{gap:10px}.vh__brand,.vh__brand:after{font-size:22px}.vh__actions{gap:18px;padding:0}.vh__cart .basket-label,.discover{display:none}
+ .vh__actions svg{width:21px;height:21px}.menu-toggle{font-size:20px;padding:0}
+ .journey .chapter,.journey:not(.live) .chapter:not(.opening){align-items:start;padding-top:calc(var(--nav) + 2.8svh);padding-bottom:min(85vw,42svh)}
+ .journey .chapter .copy,.journey:not(.live) .chapter:not(.opening) .copy{width:100%;max-width:none}
+ .journey .chapter.opening .copy{top:12.3%}
+ .journey .opening h1{font-size:min(14.3vw,max(50px,7.8svh));line-height:.96;margin-bottom:.3em}
+ .journey .chapter :is(h2),.journey .showcase h2{font-size:clamp(34px,10.8vw,66px);margin-bottom:18px}
+ .journey .chapter p{font-size:14px;line-height:1.45;margin-bottom:1.3em}
+ .journey .opening .enter{min-height:46px;font-size:14px;padding:0 18px 0 20px;gap:19px}
+ .opening .enter svg{width:18px}
+ .plate{right:0;width:100%;height:min(59%,115vw);mask-image:linear-gradient(transparent,#000 18%)}
+ .plate img{object-position:100% 50%}
+ .focus-item{left:var(--pad);right:auto;bottom:3.2%;padding:5px 16px 5px 5px;gap:8px;border-radius:15px}
+ .focus-item img{width:58px;height:58px}.focus-item b{font-size:15px}.focus-item small{font-size:12px}.focus-item span{font-size:18px;margin:5px 0 0 14px}
+ .world{width:min(100vw,51svh)}
+ .species{gap:10px 6px}.species a{font-size:13px}.species img,.species .watch{height:42px}
+ .species small{display:none}.textlink{margin-top:18px;font-size:15px}
+ .makers{gap:10px 16px}.makers a{font-size:clamp(16px,4.6vw,24px)}
+ .reach{gap:12px;font-size:14px}
+ .reach .enter{min-height:44px;font-size:14px;padding:10px 16px}
+ .showcase,#light{--wx:39%;--wy:66%}
+ .showcase:before,#light:before{background:radial-gradient(ellipse 75% 36% at var(--wx) var(--wy),rgb(var(--tone) / .68),transparent)}
+ #light:before{--tone:var(--tint);opacity:var(--power)}
+ .enhanced .device{height:31%;width:60vw}
+ .model{display:block;max-width:18em;min-height:2.6em}
+ .controls{margin-top:16px}.controls button{height:44px;width:44px}
+ .lighting{margin-top:18px;gap:9px}.lighting input{width:29vw}
+ .slide .textlink{font-size:14px;margin-top:6px}
+}
+@media(prefers-reduced-motion:reduce){.journey *{transition:none!important}}
+.wash{position:absolute;inset:0;background:radial-gradient(closest-side at var(--wx) var(--wy),rgb(var(--tone)),transparent);pointer-events:none}
+.device{touch-action:pan-y}
+.model{display:block}
+.journey .chapter .copy{transition:none}
+/* Keep the clickable product in front of the orbit. */
+.showcase{isolation:auto;overflow:visible}
+.journey .showcase .copy{mix-blend-mode:multiply}
+.showcase .device,.showcase .device img{mix-blend-mode:normal}
+.showcase .device{left:64%;width:min(31vw,42svh);height:39svh;top:44%}
+#light .device{left:20%;width:min(23vw,35svh);height:36svh}
+#light:before{background:radial-gradient(ellipse 29% 33% at 20% 43%,white,transparent 71%),radial-gradient(ellipse 47% 47% at 24% 54%,rgb(var(--tint) / var(--power)),transparent),radial-gradient(ellipse 47% 44% at 20% 62%,#35625442,transparent)}
+@media(max-aspect-ratio:4/5),(max-width:760px){
+ .showcase .device,#light .device{left:33%;width:51vw;height:26%;top:65%}
+ #light:before{background:radial-gradient(ellipse 55% 28% at 34% 64%,white,transparent 80%),radial-gradient(ellipse 77% 40% at 30% 67%,rgb(var(--tint) / var(--power)),transparent)}
+}
+/* Framing for the excess whitespace on specific catalog photographs. */
+.device img[src$="/galaxy-s26-fe-blueberry.jpg"]{scale:2.08}
+.device img[src$="/macbook-pro-14-m5-space-black.png"]{scale:2.85}
+.device img[src$="/yandex-street-black.png"]{scale:1.35}
+.device img[src$="/marshall-emberton-iii-black-and-brass.jpg"]{border-radius:50%;scale:1.08;object-fit:cover}
+.device img{pointer-events:none}
+.species a:has([src$="/macbook-pro-14-m5-space-black.png"]) img{scale:2.45;clip-path:inset(34%)}
+@media(min-width:761px) and (min-aspect-ratio:4/5){
+ #selection .device{top:42%;left:64.5%}
+ .journey .showcase .copy{width:41%}
+}
+@media(max-aspect-ratio:4/5),(max-width:760px){
+ .live .chapter:not(.opening) .copy:not(:focus-within){opacity:var(--arrival,1)}
+ .live .chapter:not(.opening):not(.showcase) .copy:not(:focus-within),
+ .live .showcase .copy:not(:focus-within) :is(h2,.model,.textlink,.controls,.lighting){translate:0 var(--rise,0)}
+ .device img[src$="/galaxy-s26-fe-blueberry.jpg"]{scale:1.88}
+ .device img[src$="/macbook-pro-14-m5-space-black.png"]{scale:2.55}
+ .contact-widget__toggle{width:44px;height:44px}
+}
+@media(prefers-reduced-motion:no-preference){html:has(#categories:target){scroll-behavior:smooth}}
+@media(max-width:365px){
+ .vh__brand,.vh__brand:after{font-size:19px}
+ .vh__actions{gap:10px}
+ .journey .opening h1{font-size:13.9vw}
+ .reach{gap:10px}
+}
+@media(min-aspect-ratio:5/4) and (max-aspect-ratio:7/5) and (min-width:981px){
+ .journey .opening h1{font-size:6.42vw}
+}
+@media(min-aspect-ratio:5/4) and (max-width:980px) and (min-width:761px){
+ .journey .opening h1{font-size:7vw}
+}

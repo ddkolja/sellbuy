@@ -87,7 +87,7 @@ func placeOrder(w http.ResponseWriter, r *http.Request) {
 	}
 	if origin := r.Header.Get("Origin"); origin != "" {
 		u, err := url.Parse(origin)
-		if err != nil || u.Host != r.Host || (u.Scheme != "https" && u.Host != "127.0.0.1:8150") {
+		if err != nil || u.Host != r.Host || (u.Scheme != "https" && u.Hostname() != "127.0.0.1") {
 			w.WriteHeader(http.StatusForbidden)
 			return
 		}

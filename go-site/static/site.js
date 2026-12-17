@@ -27,7 +27,10 @@
       const cart = read(); const existing = cart.find(x => x.id === id);
       if (existing) existing.quantity = Math.min(99, existing.quantity + 1);
       else cart.push({ id, name: add.dataset.name || '', quantity: 1 });
-      save(cart); add.textContent = 'В корзине ✓'; setTimeout(() => add.textContent = 'В корзину', 1800);
+      save(cart);
+      add.dataset.original ||= add.textContent;
+      add.textContent = 'В корзине ✓';
+      setTimeout(() => add.textContent = add.dataset.original, 1800);
     }
   });
   const toggle = document.querySelector('.menu-toggle');
@@ -56,4 +59,70 @@
     finally { button.disabled = false; }
   });
   update();
+})();
+
+(() => {
+  const menu = document.getElementById('mobile-menu');
+  const contact = document.getElementById('contact-widget-panel');
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    for (const panel of [menu, contact]) if (panel && !panel.hidden) {
+      panel.hidden = true;
+      const button = document.querySelector('[aria-controls="'+panel.id+'"]');
+      button.setAttribute('aria-expanded', 'false');
+      button.focus();
+    }
+  });
+  const focusSearch = () => {
+    if (location.hash === '#search') document.getElementById('search')?.focus();
+  };
+  window.addEventListener('hashchange', focusSearch);
+  focusSearch();
+  const zoom = document.querySelector('#zoom');
+  document.querySelectorAll('.thumbs a').forEach((a,i) => {
+    a.setAttribute('aria-label','Показать фото '+(i+1));
+    a.onclick = e => {
+      e.preventDefault();
+      document.querySelector('.thumbs [aria-current]')?.removeAttribute('aria-current');
+      a.setAttribute('aria-current','true');
+      zoom.href = a.href;
+      zoom.querySelector('img').src = a.href;
+    };
+  });
+  if (zoom && window.HTMLDialogElement) zoom.onclick = e => {
+    e.preventDefault();
+    const modal = document.createElement('dialog'),close = document.createElement('button');
+    modal.className = 'lightbox';
+    close.textContent = 'Закрыть ×';
+    modal.append(close,zoom.querySelector('img').cloneNode());
+    modal.onclick = () => modal.close();
+    modal.onclose = () => modal.remove();
+    document.body.append(modal);
+    modal.showModal();
+  };
+  for (const list of document.querySelectorAll('.model-variants')) {
+    if (list.children.length < 7) continue;
+    const search = document.createElement('input');
+    search.type = 'search';
+    search.placeholder = 'Цвет, память или SIM';
+    search.setAttribute('aria-label', 'Найти комплектацию');
+    const items = Array.from(list.children);
+    search.oninput = () => {
+      const words = search.value.toLowerCase().trim().split(/\s+/);
+      for (const item of items) item.hidden = !words.every(w => item.textContent.toLowerCase().includes(w));
+      empty.hidden = items.some(item => !item.hidden);
+    };
+    const empty = document.createElement('p');
+    empty.hidden = true;
+    empty.textContent = 'Таких вариантов нет';
+    list.prepend(search,empty);
+  }
+  const form = document.querySelector('#site-order-form');
+  if (form) {
+    const address = form.elements.delivery_address;
+    const sync = () => { address.required = form.elements.delivery_method.value !== 'pickup'; address.minLength = address.required ? 5 : 0; };
+    form.addEventListener('change',sync);
+    form.addEventListener('reset',()=>queueMicrotask(sync));
+    sync();
+  }
 })();
