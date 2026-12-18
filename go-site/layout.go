@@ -10,7 +10,7 @@ var layout = template.Must(template.New("layout").Parse(`<!doctype html><html la
 <link rel="canonical" href="https://verandaby.shop{{.Canonical}}">
 <link rel="icon" type="image/png" href="/wp-content/themes/veranda-theme/assets/veranda-logo.png">
 <link rel="stylesheet" href="/static/fonts/fonts.css?v=pond1">
-<link rel="stylesheet" href="/site.css?v=pond1">{{if eq .Canonical "/"}}<link rel="stylesheet" href="/static/pond/journey.css?v=12">{{end}}</head><body>
+<link rel="stylesheet" href="/site.css?v=pond2">{{if eq .Canonical "/"}}<link rel="stylesheet" href="/static/pond/journey.css?v=12">{{end}}</head><body>
 <header class="vh"><div class="vh__inner">
 <a class="vh__brand" href="/"><img src="/static/pond/veranda-logo.png" alt="Veranda BY"></a>
 <nav class="vh__nav" aria-label="Основное меню"><a href="/catalog/">Каталог</a><a href="/about/">О нас</a><a href="/delivery/">Доставка и оплата</a><a href="/contacts/">Контакты</a></nav>
@@ -26,7 +26,7 @@ var layout = template.Must(template.New("layout").Parse(`<!doctype html><html la
 <footer class="vf"><div class="vf__inner">
 <div class="vf__grid">
 <div><div class="vf__brand">Veranda BY</div><p>Техника с человеческим подходом.</p></div>
-<div><h4>Каталог</h4><a href="/catalog/?cat=%D0%A2%D0%B5%D0%BB%D0%B5%D1%84%D0%BE%D0%BD%D1%8B">Телефоны</a><a href="/catalog/?cat=%D0%9F%D0%BB%D0%B0%D0%BD%D1%88%D0%B5%D1%82%D1%8B">Планшеты</a><a href="/catalog/?cat=%D0%A7%D0%B0%D1%81%D1%8B">Часы</a><a href="/catalog/?cat=%D0%9D%D0%BE%D1%83%D1%82%D0%B1%D1%83%D0%BA%D0%B8">Ноутбуки</a></div>
+<div><h4>Каталог</h4><a href="/catalog/?cat=%D0%A2%D0%B5%D0%BB%D0%B5%D1%84%D0%BE%D0%BD%D1%8B">Телефоны</a><a href="/catalog/?cat=%D0%9F%D0%BB%D0%B0%D0%BD%D1%88%D0%B5%D1%82%D1%8B">Планшеты</a><a href="/catalog/?cat=%D0%A1%D0%BC%D0%B0%D1%80%D1%82-%D1%87%D0%B0%D1%81%D1%8B">Смарт-часы</a><a href="/catalog/?cat=%D0%90%D0%BA%D1%83%D1%81%D1%82%D0%B8%D0%BA%D0%B0">Акустика</a><a href="/catalog/?cat=%D0%9A%D0%BE%D0%BD%D1%81%D0%BE%D0%BB%D0%B8">Консоли</a><a href="/catalog/?cat=%D0%90%D0%BA%D1%81%D0%B5%D1%81%D1%81%D1%83%D0%B0%D1%80%D1%8B">Аксессуары</a></div>
 <div><h4>Магазин</h4><a href="/about/">О нас</a><a href="/delivery/">Доставка и оплата</a><a href="/request/">Корзина</a><a href="/contacts/">Контакты</a></div>
 <div><h4>Контакты</h4><p>Багратионовский проезд, 7к3<br>ТЦ «Горбушкин двор», 1 этаж, B1-039</p><p class="vf__muted">Ежедневно, 10:00–20:00</p><a href="tel:+79030002848">+7 903 000 28 48</a><a href="https://t.me/veranda_by39" target="_blank" rel="noopener noreferrer">t.me/veranda_by39</a></div>
 </div>

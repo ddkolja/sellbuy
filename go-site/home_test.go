@@ -15,13 +15,13 @@ func TestGroupThousands(t *testing.T) {
 }
 
 func TestBuildHomeCategoriesOrderAndSkipsUnknown(t *testing.T) {
-	counts := map[string]int{"Часы": 169, "Телефоны": 447, "Аксессуары": 94, "Ноутбуки": 0}
-	got := buildHomeCategories(counts, map[string]string{"Часы": "/db/watch.jpg"})
-	if len(got) != 2 || got[0].Name != "Телефоны" || got[1].Name != "Часы" {
-		t.Fatalf("categories = %+v, want Телефоны, Часы", got)
+	counts := map[string]int{"Смарт-часы": 169, "Телефоны": 447, "Аксессуары": 94, "Ноутбуки": 0}
+	got := buildHomeCategories(counts, map[string]string{"Смарт-часы": "/db/watch.jpg"})
+	if len(got) != 3 || got[0].Name != "Телефоны" || got[1].Name != "Смарт-часы" || got[2].Name != "Аксессуары" {
+		t.Fatalf("categories = %+v, want Телефоны, Смарт-часы, Аксессуары", got)
 	}
 	if got[1].Photo != "/db/watch.jpg" {
-		t.Fatalf("Часы photo = %q, want DB photo", got[1].Photo)
+		t.Fatalf("Смарт-часы photo = %q, want DB photo", got[1].Photo)
 	}
 }
 
@@ -35,7 +35,7 @@ func TestHomePhotoPrefersTheme(t *testing.T) {
 }
 
 func TestHomeFromRowsUsesRealProducts(t *testing.T) {
-	counts := map[string]int{"Телефоны": 447, "Планшеты": 187, "Часы": 169}
+	counts := map[string]int{"Телефоны": 447, "Планшеты": 187, "Смарт-часы": 169}
 	featured := map[string]homeFeatured{
 		"Телефоны": {Title: "Google Pixel 11", Category: "Телефоны", URL: "/product/google-pixel-11/", Photo: "/db/pixel.png"},
 		"Планшеты": {Title: "iPad Pro 13", Category: "Планшеты", URL: "/product/ipad-pro-13/", Photo: "/db/ipad.png"},

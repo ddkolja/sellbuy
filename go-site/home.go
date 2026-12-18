@@ -31,17 +31,17 @@ type homeData struct {
 const themeAssets = "/wp-content/themes/veranda-theme/assets/"
 
 // Плитки категорий главной в порядке показа. Ключ — site.products.category.
-var homeCategoryOrder = []string{"Телефоны", "Чехлы", "Наушники", "Планшеты", "Часы", "Ноутбуки", "Консоли", "Акустика", "Фототехника"}
+var homeCategoryOrder = showcaseOrder
 
 // Фото из темы имеют приоритет; для остальных категорий берётся фото первого товара категории из БД.
 var themePhotos = map[string]string{
-	"Телефоны": themeAssets + "iphone-18-pro-silver.png",
-	"Чехлы":    themeAssets + "category-cases.png",
-	"Наушники": themeAssets + "category-headphones.png",
+	"Телефоны":   themeAssets + "iphone-18-pro-silver.png",
+	"Аксессуары": themeAssets + "category-cases.png",
+	"Акустика":   themeAssets + "category-headphones.png",
 }
 
 // Категории, из которых берутся карточки «Выбор недели» (последний товар с фото).
-var homeFeaturedCategories = []string{"Телефоны", "Планшеты", "Ноутбуки"}
+var homeFeaturedCategories = []string{"Телефоны", "Планшеты", "Смарт-часы"}
 
 // groupThousands ставит неразрывный пробел между разрядами: 1729 → "1 729".
 func groupThousands(n int) string {
@@ -103,7 +103,7 @@ var homeTmpl = template.Must(template.New("home").Parse(`<main class="journey" i
 <section class="chapter" id="categories"><div class="world wave"></div><div class="copy">
 <h2>Категории</h2>
 <nav class="species" aria-label="Популярные категории">{{range .Categories}}
-<a href="{{.URL}}">{{if .Photo}}<img src="{{.Photo}}" alt="" loading="lazy">{{else if eq .Name "Часы"}}<svg class="watch" width="56" height="66" viewBox="0 0 56 66" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="13" width="38" height="40" rx="12"/><path d="M17 14l2-11h18l2 11M17 52l2 11h18l2-11M28 22v11l9 5M51 24v8"/></svg>{{end}}<span>{{.Name}}</span><small>{{.Count}} позиций</small></a>{{end}}</nav>
+<a href="{{.URL}}">{{if .Photo}}<img src="{{.Photo}}" alt="" loading="lazy">{{else if eq .Name "Смарт-часы"}}<svg class="watch" width="56" height="66" viewBox="0 0 56 66" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="13" width="38" height="40" rx="12"/><path d="M17 14l2-11h18l2 11M17 52l2 11h18l2-11M28 22v11l9 5M51 24v8"/></svg>{{end}}<span>{{.Name}}</span><small>{{.Count}} позиций</small></a>{{end}}</nav>
 <a class="textlink" href="/catalog/">Все категории ↗</a></div></section>
 {{template "show" .Featured}}
 {{template "light" .New}}
@@ -169,42 +169,51 @@ func homeFromRows(counts map[string]int, featured map[string]homeFeatured) homeD
 
 func homePage(w http.ResponseWriter, r *http.Request) {
 	counts := map[string]int{}
-	rows, err := pool.Query(r.Context(), `SELECT category, count(*) FROM site.products WHERE active GROUP BY category`)
+	rows, err := pool.Query(r.Context(), `SELECT category,brand,model,count(*) FROM site.products WHERE active GROUP BY 1,2,3`)
 	if err != nil {
 		http.Error(w, "database", http.StatusInternalServerError)
 		return
 	}
 	for rows.Next() {
-		var name string
+		var c, b, m string
 		var n int
-		if err := rows.Scan(&name, &n); err != nil {
+		if err := rows.Scan(&c, &b, &m, &n); err != nil {
 			rows.Close()
 			http.Error(w, "database", http.StatusInternalServerError)
 			return
 		}
-		counts[name] = n
+		if shop := showcaseCategory(c, b, m); shop != "" {
+			counts[shop] += n
+		}
 	}
 	rows.Close()
 	if rows.Err() != nil {
 		http.Error(w, "database", http.StatusInternalServerError)
 		return
 	}
-	// Последний по wp_id активный товар с фото в каждой категории.
+	// Последний по wp_id активный товар с фото в каждой рубрике витрины.
 	featured := map[string]homeFeatured{}
-	rows, err = pool.Query(r.Context(), `SELECT DISTINCT ON (category) category, slug, title, photos->>0
-		FROM site.products WHERE active AND COALESCE(photos->>0,'') <> '' ORDER BY category, wp_id DESC`)
+	newest := map[string]int64{}
+	rows, err = pool.Query(r.Context(), `SELECT DISTINCT ON (category,brand) category,brand,model,slug,title,photos->>0,wp_id
+		FROM site.products WHERE active AND COALESCE(photos->>0,'') <> '' ORDER BY category,brand,wp_id DESC`)
 	if err != nil {
 		http.Error(w, "database", http.StatusInternalServerError)
 		return
 	}
 	for rows.Next() {
-		var category, slug, title, photo string
-		if err := rows.Scan(&category, &slug, &title, &photo); err != nil {
+		var category, brand, model, slug, title, photo string
+		var id int64
+		if err := rows.Scan(&category, &brand, &model, &slug, &title, &photo, &id); err != nil {
 			rows.Close()
 			http.Error(w, "database", http.StatusInternalServerError)
 			return
 		}
-		featured[category] = homeFeatured{Title: title, Category: category, URL: "/product/" + slug + "/", Photo: normalizePhoto(photo)}
+		shop := showcaseCategory(category, brand, model)
+		if shop == "" || id <= newest[shop] {
+			continue
+		}
+		newest[shop] = id
+		featured[shop] = homeFeatured{Title: title, Category: shop, URL: "/product/" + slug + "/", Photo: normalizePhoto(photo)}
 	}
 	rows.Close()
 	if rows.Err() != nil {
@@ -224,37 +233,51 @@ func homePage(w http.ResponseWriter, r *http.Request) {
 
 	// Prefer the actual catalog image where the legacy theme has an editorial composite.
 	for i, c := range d.Categories {
-		if photo := featured[c.Name].Photo; photo != "" && (c.Name == "Наушники" || c.Name == "Чехлы") {
+		if photo := featured[c.Name].Photo; photo != "" && (c.Name == "Акустика" || c.Name == "Аксессуары") {
 			d.Categories[i].Photo = photo
 		}
 	}
 	// Recently added models, not a claim about a manufacturer's release date.
-	rows, err = pool.Query(r.Context(), `SELECT category,slug,title,photo FROM (
- SELECT DISTINCT ON (category) category,slug,title,photos->>0 AS photo,wp_id FROM site.products
+	rows, err = pool.Query(r.Context(), `SELECT DISTINCT ON (category,brand) category,brand,model,slug,title,photos->>0,wp_id FROM site.products
  WHERE active AND category IN ('Наушники','Часы','Консоли','Акустика','Умные колонки') AND COALESCE(photos->>0,'') <> ''
- ORDER BY category,wp_id DESC) n ORDER BY wp_id DESC LIMIT 3`)
+ ORDER BY category,brand,wp_id DESC`)
 	if err != nil {
 		http.Error(w, "database", 500)
 		return
 	}
+	type fresh struct {
+		f  homeFeatured
+		id int64
+	}
+	latest := map[string]fresh{}
 	for rows.Next() {
-		var f homeFeatured
-		var slug string
-		if err = rows.Scan(&f.Category, &slug, &f.Title, &f.Photo); err != nil {
+		var c, brand, model, slug, title, photo string
+		var id int64
+		if err = rows.Scan(&c, &brand, &model, &slug, &title, &photo, &id); err != nil {
 			rows.Close()
 			http.Error(w, "database", 500)
 			return
 		}
-		f.URL = "/product/" + slug + "/"
-		f.Photo = normalizePhoto(f.Photo)
-		d.New = append(d.New, f)
+		shop := showcaseCategory(c, brand, model)
+		if shop == "" || id <= latest[shop].id {
+			continue
+		}
+		latest[shop] = fresh{homeFeatured{Title: title, Category: shop, URL: "/product/" + slug + "/", Photo: normalizePhoto(photo)}, id}
 	}
 	rows.Close()
 	if rows.Err() != nil {
 		http.Error(w, "database", 500)
 		return
 	}
-	rows, err = pool.Query(r.Context(), `SELECT DISTINCT brand FROM site.products WHERE active AND brand<>''`)
+	var fl []fresh
+	for _, f := range latest {
+		fl = append(fl, f)
+	}
+	sort.Slice(fl, func(i, j int) bool { return fl[i].id > fl[j].id })
+	for i := 0; i < len(fl) && i < 3; i++ {
+		d.New = append(d.New, fl[i].f)
+	}
+	rows, err = pool.Query(r.Context(), `SELECT DISTINCT brand FROM site.products WHERE active AND brand<>'' AND category IN ('Телефоны','Планшеты','Часы','Акустика','Умные колонки','Наушники','Консоли','Игры','Чехлы','Аксессуары') AND lower(brand)<>'pitaka'`)
 	if err != nil {
 		http.Error(w, "database", 500)
 		return

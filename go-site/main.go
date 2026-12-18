@@ -11,7 +11,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -26,6 +25,7 @@ var pool *pgxpool.Pool
 type product struct {
 	ID                                         int64
 	Slug, Title, Category, Brand, Model, Photo string
+	Raw                                        string // категория в базе; Category — рубрика витрины ("" = скрыт)
 	URL                                        template.URL
 	Description                                template.HTML
 	RegularPrice                               float64
@@ -123,78 +123,14 @@ func scanProduct(rows pgx.Rows) (product, error) {
 	err := rows.Scan(&p.ID, &p.Slug, &p.Title, &p.Category, &p.Brand, &p.Model, &p.Photo,
 		&description, &p.RegularPrice, &p.PriceKnown, &p.PriceAt, &p.LivePrice)
 	p.Photo = normalizePhoto(p.Photo)
+	p.Raw = p.Category
+	p.Category = showcaseCategory(p.Raw, p.Brand, p.Model)
 	p.Description = template.HTML(description)
 	if err == nil {
 		p.URL = template.URL("/product/" + p.Slug + "/")
 		p.Price = moscowPrice(p, time.Now())
 	}
 	return p, err
-}
-
-var iphoneRubricRE = regexp.MustCompile(`(?i)\biPhone\s*(\d{1,2})\b`)
-var galaxyRubricRE = regexp.MustCompile(`(?i)\bGalaxy\s*(S\d{2})\b`)
-
-func catalogRubric(category, brand, model string) string {
-	switch category {
-	case "Телефоны":
-		switch brand {
-		case "Apple":
-			return "iPhone"
-		case "Samsung":
-			return "Galaxy"
-		case "Google":
-			return "Pixel"
-		}
-		return brand
-	case "Наушники":
-		if strings.Contains(model, "Max") {
-			return "Полноразмерные"
-		}
-		return "Беспроводные"
-	case "Ноутбуки":
-		if strings.Contains(model, "Pro") {
-			return "MacBook Pro"
-		}
-		return "MacBook Air"
-	case "Планшеты":
-		if strings.Contains(model, "Pro") {
-			return "iPad Pro"
-		}
-		return "iPad Air"
-	case "Часы":
-		if strings.Contains(model, "Ultra") {
-			return "Apple Watch Ultra"
-		}
-		return "Apple Watch Series"
-	case "Фототехника":
-		if brand == "GoPro" {
-			return "Экшн-камеры"
-		}
-		if strings.Contains(model, "Mic") {
-			return "Микрофоны"
-		}
-		return "Камеры DJI"
-	case "Чехлы":
-		if m := iphoneRubricRE.FindStringSubmatch(model); m != nil {
-			return "Для iPhone " + m[1]
-		}
-		if m := galaxyRubricRE.FindStringSubmatch(model); m != nil {
-			return "Для Galaxy " + strings.ToUpper(m[1])
-		}
-		for _, v := range []struct{ needle, label string }{{"iPhone", "Для iPhone"}, {"Galaxy", "Для Galaxy"}, {"iPad", "Для iPad"}, {"AirPods", "Для AirPods"}} {
-			if strings.Contains(strings.ToLower(model), strings.ToLower(v.needle)) {
-				return v.label
-			}
-		}
-		return "Другие чехлы"
-	case "Красота":
-		for _, v := range []struct{ needle, label string }{{"Airwrap", "Стайлеры"}, {"Supersonic", "Фены"}, {"Corrale", "Выпрямители"}} {
-			if strings.Contains(strings.ToLower(model), strings.ToLower(v.needle)) {
-				return v.label
-			}
-		}
-	}
-	return brand
 }
 
 func filterURL(r *http.Request, key, value string) template.URL {
@@ -219,24 +155,27 @@ func filterURL(r *http.Request, key, value string) template.URL {
 }
 
 func catalogCategories(r *http.Request) ([]catalogOption, error) {
-	rows, err := pool.Query(r.Context(), `SELECT category,count(*) FROM site.products WHERE active GROUP BY category
-		ORDER BY CASE category WHEN 'Телефоны' THEN 1 WHEN 'Наушники' THEN 2 WHEN 'Ноутбуки' THEN 3
-		WHEN 'Компьютеры' THEN 4 WHEN 'Планшеты' THEN 5 WHEN 'Часы' THEN 6 WHEN 'Чехлы' THEN 7
-		WHEN 'Фототехника' THEN 8 WHEN 'Акустика' THEN 9 WHEN 'Умные колонки' THEN 10
-		WHEN 'Консоли' THEN 11 WHEN 'Красота' THEN 12 WHEN 'Пылесосы' THEN 13
-		WHEN 'Аксессуары' THEN 14 ELSE 99 END,category`)
+	rows, err := pool.Query(r.Context(), `SELECT category,brand,model,count(*) FROM site.products WHERE active GROUP BY 1,2,3`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var out []catalogOption
+	counts := map[string]int{}
 	for rows.Next() {
-		var o catalogOption
-		if err = rows.Scan(&o.Name, &o.Count); err != nil {
+		var c, b, m string
+		var n int
+		if err = rows.Scan(&c, &b, &m, &n); err != nil {
 			return nil, err
 		}
-		o.Label = o.Name
-		out = append(out, o)
+		if shop := showcaseCategory(c, b, m); shop != "" {
+			counts[shop] += n
+		}
+	}
+	var out []catalogOption
+	for _, name := range showcaseOrder {
+		if counts[name] > 0 {
+			out = append(out, catalogOption{Name: name, Label: name, Count: counts[name]})
+		}
 	}
 	return out, rows.Err()
 }
@@ -248,6 +187,9 @@ func optionsFromCounts(r *http.Request, key, selected string, counts map[string]
 	}
 	if key == "rubric" {
 		sort.Slice(values, func(i, j int) bool {
+			if ri, rj := rubricRank(values[i]), rubricRank(values[j]); ri != rj {
+				return ri < rj
+			}
 			if counts[values[i]] == counts[values[j]] {
 				return values[i] < values[j]
 			}
@@ -268,20 +210,14 @@ func catalog(w http.ResponseWriter, r *http.Request) {
 	category := strings.TrimSpace(r.URL.Query().Get("cat"))
 	brand := strings.TrimSpace(r.URL.Query().Get("brand"))
 	rubric := strings.TrimSpace(r.URL.Query().Get("rubric"))
+	category = oldCategoryNames(category)
 	available := r.URL.Query().Get("available") == "1"
 	if len(q) > 120 || len(category) > 100 || len(brand) > 100 || len(rubric) > 100 {
 		http.Error(w, "invalid filter", 400)
 		return
 	}
-	rows, err := pool.Query(r.Context(), productSelect+` AND ($1='' OR p.category=$1)
-	    AND ($2='' OR p.title ILIKE '%'||$2||'%' OR p.brand ILIKE '%'||$2||'%')
-	    ORDER BY CASE p.category
-	      WHEN 'Телефоны' THEN 1 WHEN 'Наушники' THEN 2 WHEN 'Ноутбуки' THEN 3
-	      WHEN 'Компьютеры' THEN 4 WHEN 'Планшеты' THEN 5 WHEN 'Часы' THEN 6
-	      WHEN 'Чехлы' THEN 7 WHEN 'Фототехника' THEN 8 WHEN 'Акустика' THEN 9
-	      WHEN 'Умные колонки' THEN 10 WHEN 'Консоли' THEN 11 WHEN 'Красота' THEN 12
-	      WHEN 'Пылесосы' THEN 13 WHEN 'Аксессуары' THEN 14 ELSE 99 END,
-	      p.brand,p.model,p.title`, category, q)
+	rows, err := pool.Query(r.Context(), productSelect+` AND ($1='' OR p.title ILIKE '%'||$1||'%' OR p.brand ILIKE '%'||$1||'%')
+	    ORDER BY p.brand,p.model,p.title`, q)
 	if err != nil {
 		http.Error(w, "database", 500)
 		return
@@ -299,7 +235,10 @@ func catalog(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "database", 500)
 			return
 		}
-		itemRubric := catalogRubric(p.Category, p.Brand, p.Model)
+		if p.Category == "" || (category != "" && p.Category != category) {
+			continue
+		}
+		itemRubric := catalogRubric(p.Raw, p.Brand, p.Model)
 		if category != "" {
 			rubricCounts[itemRubric]++
 		}
@@ -335,6 +274,7 @@ func catalog(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "database", 500)
 		return
 	}
+	sort.SliceStable(groups, func(i, j int) bool { return showcaseRank(groups[i].Category) < showcaseRank(groups[j].Category) })
 	categories, err := catalogCategories(r)
 	if err != nil {
 		http.Error(w, "database", 500)
@@ -419,6 +359,10 @@ func productPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rows.Close()
+	if p.Category == "" {
+		http.NotFound(w, r)
+		return
+	}
 	d := detailsData{product: p}
 	var photos []string
 	err = pool.QueryRow(r.Context(), `SELECT photos FROM site.products WHERE wp_id=$1 AND active`, p.ID).Scan(&photos)
@@ -432,7 +376,7 @@ func productPage(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if p.Model != "" {
-		related, err := pool.Query(r.Context(), productSelect+` AND p.category=$1 AND p.brand=$2 AND p.model=$3 ORDER BY p.title,p.wp_id`, p.Category, p.Brand, p.Model)
+		related, err := pool.Query(r.Context(), productSelect+` AND p.category=$1 AND p.brand=$2 AND p.model=$3 ORDER BY p.title,p.wp_id`, p.Raw, p.Brand, p.Model)
 		if err != nil {
 			http.Error(w, "database", 500)
 			return

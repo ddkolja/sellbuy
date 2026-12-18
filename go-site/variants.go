@@ -33,7 +33,7 @@ func fields(p product) [4]string {
 		return [4]string{}
 	}
 	tail := strings.TrimPrefix(p.Title, p.Model+" ")
-	switch p.Category {
+	switch p.rawCategory() {
 	case "Ноутбуки":
 		if a := laptopAttributes.FindStringSubmatch(tail); a != nil {
 			return [4]string{a[4], a[3], a[2], strings.TrimSpace(a[1])}
@@ -58,7 +58,7 @@ func choices(p product, variants []product) []choice {
 	}
 	var result []choice
 	labels := []string{"Цвет", "Память", "SIM"}
-	switch p.Category {
+	switch p.rawCategory() {
 	case "Планшеты":
 		labels[2] = "Связь"
 	case "Часы":
@@ -108,4 +108,12 @@ func (g modelGroup) Landing() product {
 		}
 	}
 	return best
+}
+
+// rawCategory — категория из базы (Category в карточке уже рубрика витрины).
+func (p product) rawCategory() string {
+	if p.Raw != "" {
+		return p.Raw
+	}
+	return p.Category
 }

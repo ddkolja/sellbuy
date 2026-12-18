@@ -19,12 +19,12 @@ func variantsWord(n int) string {
 var catalogTmpl = template.Must(template.New("catalog").Funcs(template.FuncMap{"variants": variantsWord}).Parse(`<main class="page-wrap"><div class="container">
 <div id="veranda-catalog" class="veranda-catalog">
 <div class="catalog-intro"><h1>{{if .Query}}{{.Query}}{{else if .Category}}{{.Category}}{{else}}Каталог{{end}}</h1><a href="/catalog/">Сбросить фильтры</a></div>
-<details class="catalog-directory"><summary>Все категории</summary>
+<div class="catalog-directory">
 <nav class="catalog-category-nav" aria-label="Категории товаров"><a class="catalog-category-link {{if not .Category}}is-active{{end}}" href="/catalog/"><strong>Все товары</strong><span>{{.TotalProducts}}</span></a>
-{{range .Categories}}<a class="catalog-category-link {{if .Active}}is-active{{end}}" href="{{.URL}}"><strong>{{.Label}}</strong><span>{{.Count}}</span></a>{{end}}</nav></details>
+{{range .Categories}}<a class="catalog-category-link {{if .Active}}is-active{{end}}" href="{{.URL}}"><strong>{{.Label}}</strong><span>{{.Count}}</span></a>{{end}}</nav></div>
 {{if .Rubrics}}<nav class="catalog-rubric-nav" aria-label="Разделы каталога"><a class="catalog-rubric-link {{if not .Rubric}}is-active{{end}}" href="{{.RubricAllURL}}">Все разделы</a>{{range .Rubrics}}<a class="catalog-rubric-link {{if .Active}}is-active{{end}}" href="{{.URL}}">{{.Label}} <small>{{.Count}}</small></a>{{end}}</nav>{{end}}
-<form class="catalog-filters" method="get" action="/catalog/"><label><span>Поиск устройства</span><input id="search" name="q" type="search" value="{{.Query}}" placeholder="Модель, цвет или память"></label>
-<label><span>Категория</span><select name="cat"><option value="">Все категории</option>{{range .Categories}}<option value="{{.Name}}" {{if .Active}}selected{{end}}>{{.Label}}</option>{{end}}</select></label>
+<form class="catalog-filters" method="get" action="/catalog/"><label><span>Поиск устройства</span><input id="search" name="q" type="search" value="{{.Query}}" placeholder="Например: iPhone 17 Pro, JBL, Switch"></label>
+{{if .Category}}<input type="hidden" name="cat" value="{{.Category}}">{{end}}{{if .Rubric}}<input type="hidden" name="rubric" value="{{.Rubric}}">{{end}}
 <label><span>Бренд</span><select name="brand"><option value="">Все бренды</option>{{range .Brands}}<option value="{{.Name}}" {{if .Active}}selected{{end}}>{{.Label}}</option>{{end}}</select></label>
 <label class="catalog-available"><input type="checkbox" name="available" value="1" {{if .Available}}checked{{end}}><span>В наличии</span></label><button class="button" type="submit">Показать</button></form>
 {{if .Brands}}<div class="catalog-brand-nav" aria-label="Бренды"><a class="catalog-brand-link" href="{{.BrandAllURL}}">Все бренды</a>{{range .Brands}}<a class="catalog-brand-link {{if .Active}}is-active{{end}}" href="{{.URL}}">{{.Label}} <small>{{.Count}}</small></a>{{end}}</div>{{end}}

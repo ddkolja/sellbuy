@@ -438,3 +438,14 @@ summary{cursor:pointer}
  .journey:not(.live) .flagship{width:min(74vw,44svh)}
  .live .flagship span{font-size:12px;padding:6px 12px;top:125%}
 }
+
+/* Рубрики витрины всегда на виду; на телефоне — одна прокручиваемая строка */
+.catalog-directory .catalog-category-nav{margin:0 0 12px}
+.catalog-category-nav a.is-active span{color:inherit;opacity:.7}
+.catalog-rubric-nav small{opacity:.6}
+@media(max-width:680px){
+ .catalog-category-nav,.catalog-rubric-nav{flex-wrap:nowrap;overflow-x:auto;margin-inline:-20px;padding-inline:20px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+ .catalog-category-nav::-webkit-scrollbar,.catalog-rubric-nav::-webkit-scrollbar{display:none}
+ .catalog-category-nav a,.catalog-rubric-nav a{flex:none;white-space:nowrap}
+ .catalog-filters{grid-template-columns:1fr 1fr}
+}

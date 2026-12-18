@@ -105,6 +105,11 @@ ON CONFLICT (canonical_key) DO UPDATE SET
 UPDATE catalog.variants SET status = 'retired', updated_at = now()
 WHERE verification_ref = 'legacy:pricebot/variant_catalog.py'
   AND canonical_key NOT IN (SELECT canonical_key FROM incoming);
+-- Карантин брендов: парсер сопоставляет прайсы (draft), но витрина, бот и API их не показывают.
+-- Импорт не должен возвращать такие бренды в active.
+UPDATE catalog.models SET status = 'draft' WHERE lower(brand) = 'pitaka' AND status <> 'draft';
+UPDATE catalog.variants v SET status = 'draft', updated_at = now()
+FROM catalog.models m WHERE m.id = v.model_id AND lower(m.brand) = 'pitaka' AND v.status <> 'draft';
 COMMIT;
 '''.replace('__CSV__', str(path))
         psql(script)

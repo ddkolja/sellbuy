@@ -15,7 +15,7 @@ func sitemap(w http.ResponseWriter, r *http.Request) {
 	rows, err := pool.Query(r.Context(), `SELECT path FROM (
 		SELECT CASE WHEN slug='home' THEN '/' ELSE '/'||slug||'/' END AS path FROM site.pages
 		WHERE slug NOT IN ('cart','checkout','request','my-account','shop')
-		UNION ALL SELECT '/product/'||slug||'/' AS path FROM site.products WHERE active
+		UNION ALL SELECT '/product/'||slug||'/' AS path FROM site.products WHERE active AND category IN ('Телефоны','Планшеты','Часы','Акустика','Умные колонки','Наушники','Консоли','Игры','Чехлы','Аксессуары') AND lower(brand)<>'pitaka'
 	) paths ORDER BY path`)
 	if err != nil {
 		http.Error(w, "database", 500)
