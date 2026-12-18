@@ -49,14 +49,15 @@ func registerParserPages(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/parser/rounding/{id}", handleParserRoundingDelete)
 
 	// Перечитать каталог: реально парсер — отдельная служба, здесь только отчёт
-	mux.HandleFunc("POST /api/parser/refresh", handleParserRefreshNoop)
+	mux.HandleFunc("POST /api/parser/refresh", handleParserRefreshInfo)
+	mux.HandleFunc("POST /api/parser/refresh/{id}", handleParserRefreshInfo)
 
 	// CSV-выгрузки (раздел ';', колонки как в Python): '' | /markup | /master | /tilda | /avito
 	mux.HandleFunc("GET /api/parser/export/", handleParserExportCSV)
 	mux.HandleFunc("GET /api/parser/export/markup", handleParserExportCSV)
 
 	// Монитор: offers всего/активных, последние source_messages, время парсера
-	mux.HandleFunc("GET /api/parser/monitor", handleParserMonitorState)
+	mux.HandleFunc("GET /api/parser/monitor", monitorWithLegacyFields(handleParserMonitorState))
 
 	// Связи позиций с сообщениями-источниками (offers → source_messages)
 	mux.HandleFunc("GET /api/parser/links/", handleParserMessageLinks)

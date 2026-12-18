@@ -978,7 +978,7 @@ func initAPI() *http.ServeMux {
 	})
 
 	// Дашборд
-	mux.HandleFunc("/api/dashboard", handleDashboard)
+	mux.HandleFunc("/api/dashboard", dashboardWithLegacyFields(handleDashboard))
 
 	// Клиенты (только admin)
 	mux.HandleFunc("/api/clients", handleClients)
