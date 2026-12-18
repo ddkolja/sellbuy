@@ -228,6 +228,7 @@
     sun: I('<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8"/>'),
     key: I('<circle cx="8" cy="15" r="4.5"/><path d="M11.5 11.5 21 2M15 5l3 3"/>'),
     pulse: I('<path d="M3 12h4l2.5-7 5 14 2.5-7H21"/>'),
+    users: I('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.4c2.2.7 3.5 2.6 3.5 5.6"/>'),
     grid: I('<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>'),
   };
 
@@ -246,6 +247,9 @@
       { id: "monitor", href: "monitor.html", title: "Мониторинг", icon: "pulse" },
       { id: "pricelist", href: "pricelist.html", title: "Мои прайсы", icon: "list" },
       { id: "autopost", href: "autopost.html", title: "Автопостинг", icon: "send" },
+    ]},
+    { group: "Клиенты", items: [
+      { id: "clients", href: "clients.html", title: "Клиенты", icon: "users", admin: true },
     ]},
     { group: "Инструменты", items: [
       { id: "analytics", href: "analytics.html", title: "Аналитика", icon: "chart" },
@@ -297,7 +301,7 @@
       return;
     }
 
-    const NAV_VIS = NAV;
+    const NAV_VIS = NAV.map(g => ({ ...g, items: g.items.filter(i => !i.admin || ROLE === "admin") })).filter(g => g.items.length);
     const navGroups = NAV_VIS.map(g =>
       '<div class="nav-group"><div class="nav-group-label">' + g.group + "</div>" +
       g.items.map(i =>
@@ -327,7 +331,7 @@
     }).join("") +
       '<div class="tab-item" onclick="SB.openSheet()">' + icons.more + "<span>Ещё</span></div>";
 
-    const rest = flat.filter(i => !BOTTOM.includes(i.id));
+    const rest = flat.filter(i => !BOTTOM.includes(i.id) && (!i.admin || ROLE === "admin"));
     const sheet =
       '<div class="sheet-backdrop" onclick="SB.closeSheet()"></div>' +
       '<div class="sheet"><div class="sheet-handle"></div>' +

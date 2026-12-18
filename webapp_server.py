@@ -2387,6 +2387,8 @@ async def run_webapp_server(bot_instance=None, userbot_instance=None):
     app.router.add_get("/static/{filename}", serve_static)
     app.router.add_get("/{filename}", serve_html)
     app.router.add_get("/webapp/{filename}", serve_html)
+    import clients_api
+    clients_api.register(app)
     app.router.add_get("/api/dashboard", api_dashboard)
     app.router.add_get("/api/parser/monitor", api_parser_monitor)
     app.router.add_get("/api/catalog", api_catalog)

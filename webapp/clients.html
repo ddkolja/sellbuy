@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SellBuy — Клиенты</title>
+<script src="/static/telegram-web-app.js"></script>
+<link rel="stylesheet" href="/static/ui.css">
+<style>
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; align-items: center; }
+  .filters input[type=search], .filters select {
+    padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px;
+    background: var(--surface); color: var(--text); font-size: 13.5px; min-width: 0;
+  }
+  .filters input[type=search] { flex: 1 1 180px; }
+  .filters label { font-size: 13px; color: var(--text-2); display: flex; gap: 6px; align-items: center; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+  tr.cl-row { cursor: pointer; }
+  tr.cl-detail td { background: var(--surface-2); }
+  .cl-detail textarea {
+    width: 100%; min-height: 64px; padding: 8px 10px; border: 1px solid var(--border);
+    border-radius: 10px; background: var(--surface); color: var(--text); font: inherit; resize: vertical;
+  }
+  .cl-q { max-width: 340px; color: var(--text-2); font-size: 12.5px; }
+</style>
+</head>
+<body data-page="clients" data-title="Клиенты">
+<main class="app-main">
+
+  <div class="row" style="margin-bottom:16px">
+    <div>
+      <h1>Клиенты</h1>
+      <div class="small" style="color:var(--text-2)">База из папки «Клиенты» в Telegram: интересы и стадия по переписке</div>
+    </div>
+  </div>
+
+  <div class="stat-grid" id="stats"></div>
+
+  <div class="filters">
+    <input type="search" id="q" placeholder="Поиск: имя, @username, запрос">
+    <select id="f-stage">
+      <option value="">Любая стадия</option>
+      <option>постоянный</option><option>покупал</option>
+      <option>интересовался</option><option>спросил один раз</option>
+    </select>
+    <select id="f-act">
+      <option value="">Любая активность</option>
+      <option value="активный">Активные (≤30 дн.)</option>
+      <option value="остывает">Остывают (1–4 мес.)</option>
+      <option value="спящий">Спящие (&gt;4 мес.)</option>
+    </select>
+    <select id="f-int"><option value="">Любой интерес</option></select>
+    <label><input type="checkbox" id="f-other"> не клиенты и спорные</label>
+  </div>
+
+  <div class="table-wrap">
+    <table class="tbl">
+      <thead><tr><th>Клиент</th><th>Стадия</th><th>Интересы</th><th>Последний запрос</th><th>Контакт</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="5" style="color:var(--text-2)">Загрузка…</td></tr></tbody>
+    </table>
+  </div>
+  <div class="muted small" id="count" style="margin-top:8px"></div>
+
+</main>
+<script src="/static/app.js"></script>
+<script>
+let ALL = [];
+const STAGE_CLS = { "постоянный": "success", "покупал": "success", "интересовался": "info", "спросил один раз": "neutral" };
+const ACT_CLS = { "активный": "success", "остывает": "warn", "спящий": "neutral" };
+const $ = (id) => document.getElementById(id);
+
+function actKey(a) { return (a || "").split(" ")[0]; }
+function ago(d) {
+  if (!d) return "—";
+  const days = Math.floor((Date.now() - new Date(d)) / 864e5);
+  if (days <= 0) return "сегодня";
+  if (days === 1) return "вчера";
+  if (days < 31) return days + " дн. назад";
+  if (days < 365) return Math.floor(days / 30) + " мес. назад";
+  return "больше года назад";
+}
+
+function render() {
+  const q = $("q").value.trim().toLowerCase();
+  const st = $("f-stage").value, ac = $("f-act").value, it = $("f-int").value, other = $("f-other").checked;
+  const list = ALL.filter(c => {
+    if (other ? c.role === "клиент" : c.role !== "клиент") return false;
+    if (st && c.stage !== st) return false;
+    if (ac && actKey(c.activity) !== ac) return false;
+    if (it && !c.interests.split(", ").includes(it)) return false;
+    if (q && !(c.name + " @" + c.username + " " + c.interests + " " + c.last_query + " " + c.note).toLowerCase().includes(q)) return false;
+    return true;
+  });
+  $("rows").innerHTML = list.length ? list.map(c => {
+    const stage = other ? c.role : c.stage;
+    return `<tr class="cl-row" data-id="${c.tg_id}">
+      <td><b>${SB.esc(c.name || "—")}</b>${c.username ? `<div class="muted small">@${SB.esc(c.username)}</div>` : ""}</td>
+      <td><span class="badge ${STAGE_CLS[c.stage] || "neutral"}">${SB.esc(stage)}</span>
+          ${c.activity ? `<div style="margin-top:4px"><span class="badge ${ACT_CLS[actKey(c.activity)] || "neutral"}">${SB.esc(c.activity)}</span></div>` : ""}</td>
+      <td><div class="chips">${c.interests ? c.interests.split(", ").map(i => `<span class="badge neutral">${SB.esc(i)}</span>`).join("") : '<span class="muted">—</span>'}</div></td>
+      <td class="cl-q">${SB.esc(c.last_query) || "—"}${c.note ? `<div class="small" style="margin-top:4px">📝 ${SB.esc(c.note)}</div>` : ""}</td>
+      <td class="muted small">${ago(c.last_date)}<div>${c.messages} сообщ.</div></td>
+    </tr>`;
+  }).join("") : '<tr><td colspan="5" class="muted">Никого не найдено</td></tr>';
+  $("count").textContent = "Показано: " + list.length;
+}
+
+function toggleDetail(tr) {
+  const next = tr.nextElementSibling;
+  if (next && next.classList.contains("cl-detail")) { next.remove(); return; }
+  const c = ALL.find(x => x.tg_id == tr.dataset.id);
+  const d = document.createElement("tr");
+  d.className = "cl-detail";
+  d.innerHTML = `<td colspan="5">
+    <div class="row wrap" style="gap:12px;margin-bottom:8px">
+      <span class="small muted">Первый контакт: ${SB.esc(c.first_date || "—")}</span>
+      ${c.phone ? `<span class="small">📞 ${SB.esc(c.phone)}</span>` : ""}
+      ${c.username ? `<a class="small" target="_blank" rel="noopener" href="https://t.me/${encodeURIComponent(c.username)}">Открыть в Telegram</a>` : ""}
+      ${c.referral ? '<span class="badge info">пришёл по рекомендации</span>' : ""}
+    </div>
+    <textarea placeholder="Заметка о клиенте">${SB.esc(c.note)}</textarea>
+    <div class="row" style="margin-top:8px"><button class="btn btn-sm">Сохранить заметку</button></div>
+  </td>`;
+  d.querySelector("button").onclick = async (e) => {
+    const note = d.querySelector("textarea").value;
+    e.target.disabled = true;
+    try {
+      const r = await SB.api("/api/clients/note", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tg_id: c.tg_id, note }) });
+      if (r.ok) { c.note = note; SB.toast("Заметка сохранена"); render(); }
+    } finally { e.target.disabled = false; }
+  };
+  tr.after(d);
+}
+
+async function load() {
+  let d;
+  try { d = await SB.api("/api/clients"); } catch (e) { return; }
+  ALL = d.clients;
+  const s = d.summary;
+  $("stats").innerHTML = [
+    ["Клиентов", s.clients, `всего записей ${s.total}`],
+    ["Активные за 30 дней", s.active, ""],
+    ["Покупали", s.bought, ""],
+    ["Спящие (&gt;4 мес.)", s.dormant, "кому стоит напомнить о себе"],
+  ].map(([l, v, sub]) => `<div class="stat"><div class="stat-label">${l}</div><div class="stat-value">${SB.fmt(v)}</div><div class="stat-sub">${sub}</div></div>`).join("");
+  const ints = [...new Set(ALL.flatMap(c => c.interests ? c.interests.split(", ") : []))].sort();
+  $("f-int").innerHTML = '<option value="">Любой интерес</option>' + ints.map(i => `<option>${SB.esc(i)}</option>`).join("");
+  render();
+}
+
+["q", "f-stage", "f-act", "f-int", "f-other"].forEach(id => $(id).addEventListener(id === "q" ? "input" : "change", render));
+$("rows").addEventListener("click", (e) => {
+  if (e.target.closest("a, button, textarea")) return;
+  const tr = e.target.closest("tr.cl-row");
+  if (tr) toggleDetail(tr);
+});
+load();
+</script>
+</body>
+</html>
