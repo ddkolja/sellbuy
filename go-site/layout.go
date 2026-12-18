@@ -10,7 +10,7 @@ var layout = template.Must(template.New("layout").Parse(`<!doctype html><html la
 <link rel="canonical" href="https://verandaby.shop{{.Canonical}}">
 <link rel="icon" type="image/png" href="/wp-content/themes/veranda-theme/assets/veranda-logo.png">
 <link rel="stylesheet" href="/static/fonts/fonts.css?v=pond1">
-<link rel="stylesheet" href="/site.css?v=pond2">{{if eq .Canonical "/"}}<link rel="stylesheet" href="/static/pond/journey.css?v=12">{{end}}</head><body>
+<link rel="stylesheet" href="/site.css?v=pond3">{{if eq .Canonical "/"}}<link rel="stylesheet" href="/static/pond/journey.css?v=12">{{end}}</head><body>
 <header class="vh"><div class="vh__inner">
 <a class="vh__brand" href="/"><img src="/static/pond/veranda-logo.png" alt="Veranda BY"></a>
 <nav class="vh__nav" aria-label="Основное меню"><a href="/catalog/">Каталог</a><a href="/about/">О нас</a><a href="/delivery/">Доставка и оплата</a><a href="/contacts/">Контакты</a></nav>

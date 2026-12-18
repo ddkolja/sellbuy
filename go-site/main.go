@@ -26,6 +26,7 @@ type product struct {
 	ID                                         int64
 	Slug, Title, Category, Brand, Model, Photo string
 	Raw                                        string // категория в базе; Category — рубрика витрины ("" = скрыт)
+	SKU                                        string
 	URL                                        template.URL
 	Description                                template.HTML
 	RegularPrice                               float64
@@ -108,7 +109,7 @@ func moscowPrice(p product, now time.Time) int64 {
 
 const productSelect = `SELECT p.wp_id,p.slug,p.title,p.category,p.brand,p.model,
     COALESCE(p.photos->>0,''),p.description_html,p.regular_price::float8,p.price_known,p.price_at,
-    live.retail_price_rub
+    live.retail_price_rub,p.sku
     FROM site.products p
     LEFT JOIN (
         SELECT v.display_name, min(co.retail_price_rub) AS retail_price_rub
@@ -121,7 +122,7 @@ func scanProduct(rows pgx.Rows) (product, error) {
 	var p product
 	var description string
 	err := rows.Scan(&p.ID, &p.Slug, &p.Title, &p.Category, &p.Brand, &p.Model, &p.Photo,
-		&description, &p.RegularPrice, &p.PriceKnown, &p.PriceAt, &p.LivePrice)
+		&description, &p.RegularPrice, &p.PriceKnown, &p.PriceAt, &p.LivePrice, &p.SKU)
 	p.Photo = normalizePhoto(p.Photo)
 	p.Raw = p.Category
 	p.Category = showcaseCategory(p.Raw, p.Brand, p.Model)

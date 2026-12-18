@@ -40,7 +40,7 @@ var productTmpl = template.Must(template.New("product").Parse(`<main class="page
 <div class="site-product"><div class="gallery">
 <div class="site-product__image">{{if .Gallery}}<a id="zoom" href="{{index .Gallery 0}}" aria-label="Увеличить фотографию"><img src="{{index .Gallery 0}}" alt="{{.Title}}"></a>{{else}}<span>{{.Brand}} · Фото пока нет</span>{{end}}</div>
 {{if gt (len .Gallery) 1}}<nav aria-label="Фотографии товара" class="thumbs">{{range $i,$p:=.Gallery}}<a href="{{$p}}" {{if eq $i 0}}aria-current="true"{{end}}><img loading="lazy" src="{{$p}}" alt="Фото {{$.Title}}"></a>{{end}}</nav>{{end}}</div>
-<div class="product-info"><small>{{.Brand}} / {{.Category}}</small><h1>{{.Title}}</h1>
+<div class="product-info"><small>{{.Brand}} / {{.Category}}</small><h1>{{.Title}}</h1>{{if .SKU}}<p class="site-product__sku">Артикул: {{.SKU}}</p>{{end}}
 <p class="site-product__price">{{if .Price}}{{.Price}} ₽ <small>В наличии</small>{{else}}Цена по запросу{{end}}</p>
 {{range .Choices}}<div class="choices"><h2>{{.Label}}</h2>{{range .Options}}<a href="{{.Product.URL}}" {{if .Current}}aria-current="page"{{end}}>{{.Value}}</a>{{end}}</div>{{end}}
 {{if gt (len .Variants) 1}}<details class="quick"><summary>Все комплектации ({{len .Variants}})</summary><div class="model-variants">{{range .Variants}}<a href="{{.URL}}" {{if eq .ID $.ID}}aria-current="page"{{end}}>{{.Title}} <strong>{{if .Price}}{{.Price}} ₽{{else}}По запросу{{end}}</strong></a>{{end}}</div></details>{{end}}

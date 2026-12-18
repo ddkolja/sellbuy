@@ -449,3 +449,4 @@ summary{cursor:pointer}
  .catalog-category-nav a,.catalog-rubric-nav a{flex:none;white-space:nowrap}
  .catalog-filters{grid-template-columns:1fr 1fr}
 }
+.site-product__sku{margin:-4px 0 12px;font-size:13px;color:var(--muted);letter-spacing:.02em}
