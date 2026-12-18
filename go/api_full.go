@@ -980,6 +980,10 @@ func initAPI() *http.ServeMux {
 	// Дашборд
 	mux.HandleFunc("/api/dashboard", handleDashboard)
 
+	// Клиенты (только admin)
+	mux.HandleFunc("/api/clients", handleClients)
+	mux.HandleFunc("/api/clients/note", handleClientNote)
+
 	// Аналитика
 	mux.HandleFunc("/api/analytics/overview", handleAnalyticsOverview)
 	mux.HandleFunc("/api/analytics/v2/overview", handleAnalyticsOverview)
